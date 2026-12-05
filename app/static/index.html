@@ -142,17 +142,19 @@
   <article class="card">
     <div class="card-head">
       <h2>Positionen</h2>
-      <span class="hint">Klick auf eine Position, um Kurs-Ticker oder Namen anzupassen</span>
+      <span class="hint">Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen</span>
     </div>
     <div class="table-wrap">
       <table class="table" id="holdings">
         <thead><tr>
           <th>Asset</th><th class="num">Menge</th><th class="num">Ø Kaufkurs</th><th class="num">Kurs</th>
           <th class="num">24h</th><th class="num">Wert</th><th class="num">G/V</th><th class="num">Anteil</th>
+          <th class="num" id="thTarget" hidden>Bis Ziel</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
+    <p class="target-sum" id="targetSum" hidden></p>
   </article>
 
   <article class="card">
@@ -384,6 +386,8 @@
       <span class="hint">Fonds mit ISIN (z.B. 3a-Vorsorgefonds): Der Ticker wird automatisch über die Yahoo-Suche gefunden.</span>
     </label>
     <label class="field">Manueller Kurs (optional, überschreibt Live-Kurs)<input id="aManual" type="number" step="any" inputmode="decimal"></label>
+    <label class="field" id="aTargetField">Wunschanzahl (optional)<input id="aTarget" type="number" step="any" min="0" inputmode="decimal">
+      <span class="hint" id="aTargetHint"></span></label>
     <label class="field">News-Suchbegriff (optional)<input id="aNews" maxlength="80">
       <span class="hint">Wonach im News-Ticker gesucht wird, z.B. „Bitcoin“ oder „Vanguard Total World“. Leer = Name der Position.</span></label>
     <label class="field">Kategorie

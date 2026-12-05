@@ -317,6 +317,12 @@ Suffixes: `.SW` SIX, `.L` London, `.DE` Xetra, `.AS` Amsterdam, `.PA` Paris, no 
 
 The server needs internet access to `query1.finance.yahoo.com` for this.
 
+## Target quantity (goal per holding)
+Click a holding → enter a *Target quantity*, e.g. 1 BTC or 100 units of VWRA. While you type, the dialog shows how
+much is missing and what it costs at the current price. The *Holdings* table then gets a *To target* column with the
+missing amount, the missing quantity and your progress, plus the cost to reach all targets below it. Fees are not
+included. Targets apply per portfolio; clear the field to remove a target.
+
 ## Pillar 3a: Finpension and VIAC
 
 - **Finpension:** export the transaction report as CSV and import it (detected automatically).

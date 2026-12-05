@@ -465,10 +465,22 @@ class Handler(BaseHTTPRequestHandler):
             mp = fnum(b.get("manual_price"), None)
             if mp is not None and mp < 0:
                 raise ValueError("Ungültige Zahl")
+            # Wunschanzahl (Ziel) gilt pro Portfolio; leer oder 0 = kein Ziel
+            has_target = "target_qty" in b
+            tq = fnum(b.get("target_qty"), None) if has_target else None
+            if tq is not None and tq < 0:
+                raise ValueError("Ungültige Zahl")
+            pid = self._pid(b) if has_target else None
             with db_tx() as con:
                 con.execute("UPDATE assets SET name=?, ticker=?, manual_price=?, asset_class=?, news_query=? WHERE symbol=?",
                             (b.get("name", ""), (b.get("ticker") or "").strip(), mp,
                              b.get("asset_class", "etf"), (b.get("news_query") or "").strip()[:80], sym))
+                if has_target:
+                    if tq:
+                        con.execute("INSERT OR REPLACE INTO targets(portfolio_id, symbol, quantity) VALUES (?,?,?)",
+                                    (pid, sym, tq))
+                    else:
+                        con.execute("DELETE FROM targets WHERE portfolio_id=? AND symbol=?", (pid, sym))
             spawn(refresh_prices)
             return self._send(200, {"ok": True})
         except Exception as e:  # noqa: BLE001
@@ -780,6 +792,8 @@ class Handler(BaseHTTPRequestHandler):
     @staticmethod
     def _cleanup_assets(con):
         con.execute("DELETE FROM assets WHERE symbol NOT IN (SELECT DISTINCT asset FROM transactions)")
+        con.execute("DELETE FROM targets WHERE symbol NOT IN (SELECT symbol FROM assets) "
+                    "OR portfolio_id NOT IN (SELECT id FROM portfolios)")
 
     def _import(self, body, commit):
         if body.get("files"):

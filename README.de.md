@@ -304,6 +304,12 @@ Endungen: `.SW` SIX, `.L` London, `.DE` Xetra, `.AS` Amsterdam, `.PA` Paris, ohn
 
 Der Container braucht dafür Internetzugang zu `query1.finance.yahoo.com`.
 
+## Wunschanzahl (Ziel pro Position)
+Position anklicken → *Wunschanzahl* eintragen, z.B. 1 BTC oder 100 Anteile VWRA. Schon beim Tippen zeigt der Dialog,
+wie viel noch fehlt und was das zum aktuellen Kurs kostet. In der Tabelle *Positionen* erscheint dann die Spalte
+*Bis Ziel* mit dem fehlenden Betrag, der fehlenden Menge und dem Fortschritt; darunter die Kosten bis zu allen Zielen.
+Gebühren sind nicht eingerechnet. Das Ziel gilt pro Portfolio; Feld leeren = Ziel entfernen.
+
 ## Säule 3a: Finpension und VIAC
 
 - **Finpension:** Transaktionsreport als CSV exportieren und importieren (wird automatisch erkannt).

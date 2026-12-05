@@ -94,8 +94,8 @@ def main():
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 
-    def call(path, body=None, expect=200):
-        req = urllib.request.Request(BASE + path, method="POST" if body is not None else "GET",
+    def call(path, body=None, expect=200, method=None):
+        req = urllib.request.Request(BASE + path, method=method or ("POST" if body is not None else "GET"),
                                      data=json.dumps(body).encode() if body is not None else None,
                                      headers={"Content-Type": "application/json", "Origin": BASE})
         try:
@@ -151,6 +151,20 @@ def main():
         assert total > 0 and len(txs) == total, (total, len(txs))
         s = call("/api/summary")
         assert s.get("holdings"), "Übersicht ohne Positionen"
+        # Wunschanzahl: fehlende Menge und Kosten zum aktuellen Kurs, gilt nur im gewählten Portfolio
+        h = next(x for x in s["holdings"] if not x.get("is_cash") and x["quantity"] > 0 and x["unit_base"])
+        path = "/api/assets/" + urllib.parse.quote(h["symbol"], safe="")
+        keep = {k: h[k] or "" for k in ("name", "ticker", "asset_class", "news_query")}
+        call(path, dict(keep, target_qty=h["quantity"] + 2), method="PUT")
+        t = next(x for x in call("/api/summary")["holdings"] if x["symbol"] == h["symbol"])
+        assert abs(t["target_missing"] - 2) < 1e-9 and abs(t["target_cost"] - 2 * t["unit_base"]) < 1e-6, t
+        call(path, dict(keep, target_qty=-1), expect=400, method="PUT")
+        call(path, dict(keep, target_qty=h["quantity"] / 2), method="PUT")
+        t2 = call("/api/summary")
+        t = next(x for x in t2["holdings"] if x["symbol"] == h["symbol"])
+        assert t["target_missing"] == 0 and t["target_cost"] == 0 and t2["kpis"]["target_count"] == 1, t
+        call(path, dict(keep, target_qty=""), method="PUT")
+        assert call("/api/summary")["kpis"]["target_count"] == 0
         auth_flow(call, rc)
         print(f"✓ Server-Modus: {total} Transaktionen importiert, {len(s['holdings'])} Positionen")
     finally:

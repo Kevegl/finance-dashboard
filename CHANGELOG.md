@@ -3,6 +3,19 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.4.0
+
+### Neu
+- **Wunschanzahl pro Position:** Position anklicken und eintragen, wie viele Einheiten du gerne hättest (z.B. 1 BTC).
+  Der Dialog zeigt schon beim Tippen, wie viel fehlt und was das zum aktuellen Kurs kostet. In den *Positionen*
+  erscheint die Spalte *Bis Ziel* mit fehlendem Betrag, fehlender Menge und Fortschrittsbalken, darunter die Kosten bis
+  zu allen Zielen (ohne Gebühren). Ziele gelten pro Portfolio und sind in der Sicherung enthalten.
+
+*English:* New: target quantity per holding – click a holding and enter how many units you would like to own. The
+dialog shows the missing quantity and its cost at the current price; the holdings table gets a *To target* column with
+progress and the total cost to reach all targets (excluding fees). Targets apply per portfolio and are included in
+backups.
+
 ## 1.3.4
 
 ### Behoben

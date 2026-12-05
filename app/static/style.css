@@ -212,6 +212,10 @@ div.ret { display: block; }
 .up { color: var(--up); }
 .down { color: var(--down); }
 .src-tag { font-size: 11.5px; color: var(--muted); }
+/* Wunschanzahl: Fortschritt zum Ziel */
+.tbar { height: 3px; width: 72px; margin: 4px 0 0 auto; border-radius: 2px; background: var(--border); overflow: hidden; }
+.tbar i { display: block; height: 100%; background: var(--up); border-radius: inherit; }
+.target-sum { margin: 10px 0 0; font-size: 14px; text-align: right; }
 .warn { color: #b97800; }
 .pill {
   display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;

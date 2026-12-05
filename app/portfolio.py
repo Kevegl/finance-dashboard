@@ -1,5 +1,6 @@
 """Portfolio-Berechnung: Bestände, Kostenbasis (Durchschnittskosten), Erträge, Kontoguthaben, Historie."""
 import bisect
+import math
 from datetime import date, datetime, timedelta
 
 import config
@@ -65,6 +66,8 @@ def compute_summary(pid):
         for a in assets.values():       # früher gespeicherte unbrauchbare Kurse (z.B. unendlich) ignorieren
             a["manual_price"] = sane_price(a.get("manual_price"))
         meta = {r["ticker"]: dict(r) for r in con.execute("SELECT * FROM price_meta")}
+        targets = {r[0]: r[1] for r in con.execute("SELECT symbol, quantity FROM targets WHERE portfolio_id=?", (pid,))
+                   if isinstance(r[1], (int, float)) and math.isfinite(r[1]) and r[1] > 0}
 
         def series(t):
             return Series([(r[0], r[1]) for r in con.execute(
@@ -167,7 +170,14 @@ def compute_summary(pid):
             if dp:
                 day_delta += p["qty"] * (dp[1] - dp[0]) * (rate if rate is not None else 1.0)
                 day_known = True
+        # Wunschanzahl: fehlende Menge und deren Kosten zum aktuellen Kurs (ohne Gebühren)
+        tq = targets.get(sym)
+        unit_base = price * (rate if rate is not None else 1.0) if price else None
+        missing = max(0.0, tq - p["qty"]) if tq else None
         holdings.append(dict(
+            target_qty=tq, target_missing=missing, unit_base=unit_base,
+            target_cost=missing * unit_base if missing is not None and unit_base is not None else None,
+            target_cost_ccy=missing * price if missing is not None and price else None,
             symbol=sym, name=a.get("name") or sym, asset_class=a.get("asset_class", "etf"),
             ticker=a.get("ticker", ""), manual_price=a.get("manual_price"), color_slot=a.get("color_slot", 0),
             news_query=a.get("news_query") or "",
@@ -205,7 +215,8 @@ def compute_summary(pid):
             holdings.append(h)
         h.update(name="Kontoguthaben", asset_class="cash", quantity=cash if abs(cash) >= 0.005 else 0.0,
                  price=1.0, price_ccy=config.BASE, price_source="Konto", change_24h=None, value=cash, cost=cash, gain=0.0, gain_pct=None,
-                 avg_price=1.0, avg_ccy=config.BASE, is_cash=True)
+                 avg_price=1.0, avg_ccy=config.BASE, is_cash=True,
+                 target_qty=None, target_missing=None, unit_base=None, target_cost=None, target_cost_ccy=None)
     holdings.sort(key=lambda h: -h["value"])
     total_value = sum(h["value"] for h in holdings)
     total_cost = sum(h["cost"] for h in holdings if h["quantity"] > 0 and not h.get("is_cash"))
@@ -284,6 +295,8 @@ def compute_summary(pid):
                   realized=sum(h["realized"] for h in holdings),
                   dividends=sum(h["dividends"] for h in holdings), taxes=sum(h["taxes"] for h in holdings),
                   count=len(txs),
+                  target_cost=sum(h["target_cost"] or 0.0 for h in holdings if not h.get("is_cash")),
+                  target_count=sum(1 for h in holdings if h.get("target_qty") and not h.get("is_cash")),
                   day_change=day_delta if day_known else None,
                   day_change_pct=(day_delta / (total_value - day_delta) * 100)
                   if day_known and total_value - day_delta > 0 else None,

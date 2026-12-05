@@ -434,8 +434,21 @@ function renderAlloc(s) {
 }
 
 /* ---------- Positionen ---------- */
+function targetCell(h) {
+  if (!h.target_qty) return `<td class="num" title="${esc(L("Kein Ziel – Position anklicken, um eine Wunschanzahl festzulegen", "No target – click the holding to set a target quantity"))}">–</td>`;
+  const have = Math.max(0, h.quantity);
+  if (!(h.target_missing > 0)) return `<td class="num up">✓ ${L("erreicht", "reached")}<div class="src-tag">${L("Ziel", "Target")} ${qtyS(h.target_qty)}</div></td>`;
+  const prog = Math.min(100, have / h.target_qty * 100);
+  const foreign = h.price_ccy && h.price_ccy !== (state.summary?.base || "CHF") && h.target_cost_ccy != null ? ` = ${amt(h.target_cost_ccy, h.price_ccy)}` : "";
+  const tip = L(`Ziel ${qty(h.target_qty)}, vorhanden ${qty(have)}, fehlen ${qty(h.target_missing)}. Kosten zum aktuellen Kurs ohne Gebühren${foreign}.`,
+    `Target ${qty(h.target_qty)}, held ${qty(have)}, missing ${qty(h.target_missing)}. Cost at the current price, excluding fees${foreign}.`);
+  return `<td class="num" title="${esc(state.hide ? "" : tip)}"><b>${h.target_cost == null ? "–" : amt(h.target_cost)}</b>
+    <div class="src-tag">${L("noch", "need")} ${qtyS(h.target_missing)} · ${num(prog, 0)} %</div>
+    <div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(prog)}" aria-label="${esc(L("Fortschritt zum Ziel", "Progress to target"))}"><i style="width:${prog.toFixed(1)}%"></i></div></td>`;
+}
 function renderHoldings(s, intro) {
   let n = 0;
+  const showTarget = s.holdings.some((h) => h.target_qty && !h.is_cash);
   // Rendite-Zelle: Gewinne steigen von unten, Verluste fallen von oben ein (gestaffelt, max. 300 ms Verzögerung)
   const ret = (cls, html, tag = "span") => intro && cls
     ? `<${tag} class="ret ret-in ${cls}" style="--d:${Math.min(300, 120 + 30 * n++)}ms">${html}</${tag}>` : html;
@@ -446,7 +459,7 @@ function renderHoldings(s, intro) {
         <span class="t"><b>${L("Kontoguthaben", "Cash balance")}</b><small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num"><b>${amt(h.value)}</b></td><td class="num">–</td>
-      <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td></tr>`;
+      <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     const gcls = h.gain > 0 ? "up" : h.gain < 0 ? "down" : "";
     const c24 = closed || h.change_24h == null ? null : Math.round(h.change_24h * 100) / 100 || 0;   // kein «−0 %»
     const c24cls = c24 > 0 ? "up" : c24 < 0 ? "down" : "";
@@ -462,10 +475,16 @@ function renderHoldings(s, intro) {
       <td class="num ${c24cls}" title="${esc(c24tip)}">${c24 == null ? "–" : ret(c24cls, (c24 > 0 ? "▲ " : c24 < 0 ? "▼ " : "") + pct(c24))}</td>
       <td class="num"><b>${amt(h.value)}</b></td>
       <td class="num ${gcls}">${closed ? "–<div class=\"src-tag\"></div>" : ret(gcls, `${signed(h.gain)}<div class="src-tag">${pct(h.gain_pct)}</div>`, "div")}</td>
-      <td class="num">${closed ? "–" : num(h.weight, 1) + " %"}</td>
+      <td class="num">${closed ? "–" : num(h.weight, 1) + " %"}</td>${showTarget ? targetCell(h) : ""}
     </tr>`;
   }).join("");
   $("#holdings tbody").innerHTML = rows;
+  $("#thTarget").hidden = !showTarget;
+  const ts = $("#targetSum"), k = s.kpis;
+  ts.hidden = !showTarget;
+  if (showTarget) ts.innerHTML = k.target_cost > 0
+    ? `${L("Kosten bis zu allen Zielen", "Cost to reach all targets")}: <b>${amt(k.target_cost)}</b> <span class="hint">${L("zum aktuellen Kurs, ohne Gebühren", "at current prices, excluding fees")}</span>`
+    : `<span class="up">✓ ${L("Alle Ziele erreicht", "All targets reached")}</span>`;
   for (const tr of document.querySelectorAll("#holdings tbody tr")) tr.onclick = () => openAsset(tr.dataset.sym);
 }
 
@@ -698,14 +717,33 @@ function openAsset(sym) {
   $("#aManual").value = h.manual_price ?? "";
   $("#aClass").value = h.asset_class || "etf";
   $("#aNews").value = h.news_query || "";
+  $("#aTarget").value = h.target_qty ?? "";
+  $("#aTargetField").hidden = !!h.is_cash;
+  targetHint();
   $("#aErr").hidden = !h.price_error;
   $("#aErr").textContent = h.price_error ? L("Kursabruf fehlgeschlagen: ", "Price lookup failed: ") + h.price_error : "";
   $("#dlgAsset").showModal();
 }
+function targetHint() {
+  const h = state.summary?.holdings.find((x) => x.symbol === state.editSymbol);
+  const el = $("#aTargetHint"), v = Number($("#aTarget").value);
+  if (!h || !$("#aTarget").value || !(v > 0)) {
+    el.textContent = L("Wie viele Einheiten du gerne hättest – angezeigt wird, was dir zum aktuellen Kurs noch fehlt. Leer = kein Ziel.",
+      "How many units you would like to hold – shows what the rest costs at the current price. Empty = no target.");
+    return;
+  }
+  const miss = v - Math.max(0, h.quantity);
+  if (miss <= 0) el.textContent = L(`Ziel erreicht – du hast bereits ${qtyS(h.quantity)}.`, `Target reached – you already hold ${qtyS(h.quantity)}.`);
+  else if (h.unit_base == null) el.textContent = L(`Es fehlen ${qtyS(miss)}. Ohne Kurs lassen sich die Kosten nicht berechnen.`,
+    `${qtyS(miss)} missing. Without a price the cost cannot be calculated.`);
+  else el.textContent = L(`Es fehlen ${qtyS(miss)} – kostet ca. ${amt(miss * h.unit_base)} zum aktuellen Kurs (ohne Gebühren).`,
+    `${qtyS(miss)} missing – costs about ${amt(miss * h.unit_base)} at the current price (excluding fees).`);
+}
 async function saveAsset() {
-  await api(`/api/assets/${encodeURIComponent(state.editSymbol)}`, { method: "PUT", body: {
-    name: $("#aName").value.trim(), ticker: $("#aTicker").value.trim(),
-    manual_price: $("#aManual").value, asset_class: $("#aClass").value, news_query: $("#aNews").value.trim() } });
+  const body = { name: $("#aName").value.trim(), ticker: $("#aTicker").value.trim(),
+    manual_price: $("#aManual").value, asset_class: $("#aClass").value, news_query: $("#aNews").value.trim() };
+  if (!$("#aTargetField").hidden) Object.assign(body, { target_qty: $("#aTarget").value, portfolio: state.pid });
+  await api(`/api/assets/${encodeURIComponent(state.editSymbol)}`, { method: "PUT", body });
   $("#dlgAsset").close();
   toast(L("Gespeichert – Kurse werden geladen…", "Saved – loading prices…"));
   loadNews(true);
@@ -809,6 +847,7 @@ $("#btnImport").onclick = openImport;
 $("#btnAdd").onclick = openTxNew;
 $("#txSave").onclick = saveTx;
 $("#aSave").onclick = () => saveAsset().catch((e) => toast(e.message));
+$("#aTarget").oninput = targetHint;
 $("#impCommit").onclick = commitImport;
 $("#impFile").onchange = (e) => handleFiles(e.target.files);
 $("#impProvider").onchange = () => { $("#impMapping").hidden = true; preview(); };

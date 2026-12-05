@@ -53,7 +53,8 @@ const EN = {
   "1J": "1Y",
   "Aufteilung": "Allocation",
   "Positionen": "Holdings",
-  "Klick auf eine Position, um Kurs-Ticker oder Namen anzupassen": "Click a holding to adjust its price ticker, name or news search term",
+  "Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen": "Click a holding to adjust its price ticker, name, news search term or target quantity",
+  "Bis Ziel": "To target",
   "Menge": "Quantity",
   "Ø Kaufkurs": "Avg. cost",
   "Kurs": "Price",
@@ -160,6 +161,7 @@ const EN = {
     "Exchange suffix: .SW = SIX, .L = London, .DE = Xetra, .AS = Amsterdam, none = USA",
   "Manueller Kurs (optional, überschreibt Live-Kurs)": "Manual price (optional, overrides live price)",
   "News-Suchbegriff (optional)": "News search term (optional)",
+  "Wunschanzahl (optional)": "Target quantity (optional)",
   "Wonach im News-Ticker gesucht wird, z.B. „Bitcoin“ oder „Vanguard Total World“. Leer = Name der Position.":
     "What the news ticker searches for, e.g. “Bitcoin” or “Vanguard Total World”. Empty = holding name.",
   "Kategorie": "Category",
