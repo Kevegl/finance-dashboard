@@ -29,9 +29,11 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
    bzw. die PDF-Belege speichern. Bei anderen Anbietern geht jede CSV-Datei.
 2. **Importieren** – Datei ins Dashboard ziehen. Es erkennt den Anbieter, zeigt eine Vorschau und überspringt
    Einträge, die schon vorhanden sind. Erst mit dem Klick auf *Importieren* wird etwas gespeichert.
-3. **Überblick behalten** – Kurse und Wechselkurse werden automatisch aktualisiert. Oben siehst du Gesamtwert,
-   investiertes Geld und Gewinn, darunter die Entwicklung über die Zeit, die Aufteilung und alle Positionen –
-   jeweils mit der Kursveränderung der letzten 24 Stunden in Prozent.
+3. **Überblick behalten** – Kurse und Wechselkurse werden automatisch aktualisiert. Oben siehst du Gesamtwert
+   (mit der Veränderung zum Vortag), investiertes Geld und Gewinn, darunter die Entwicklung über die Zeit, die
+   Aufteilung und alle Positionen – jeweils mit der Kursveränderung der letzten 24 Stunden in Prozent.
+4. **Ziele setzen** – pro Position eine [Wunschanzahl](#wunschanzahl-ziel-pro-position) eintragen und sehen, was dir
+   zum aktuellen Kurs noch fehlt.
 
 <table>
   <tr>
@@ -301,6 +303,11 @@ Tipp: Bei IBKR das Statement für ein ganzes Jahr bzw. seit Kontoeröffnung expo
 Beim Import wird der Yahoo-Ticker automatisch gesetzt, wenn möglich (BTC → `BTC-CHF`, IBKR mit Börse LSE → `VWRA.L`, SIX → `CHSPI.SW` …).
 Fehlt ein Ticker, wird mit dem letzten Kaufkurs bewertet – ein Hinweis erscheint oben. Klick auf die Position, um den Ticker zu setzen oder einen manuellen Kurs einzutragen.
 Endungen: `.SW` SIX, `.L` London, `.DE` Xetra, `.AS` Amsterdam, `.PA` Paris, ohne Endung = USA.
+
+Die Spalte *24h* zeigt die Veränderung gegenüber dem vorherigen Schlusskurs (in Kurswährung). Vor Handelsbeginn und
+am Wochenende ist das die Veränderung des letzten Handelstags. Die Zahl unter *Gesamtwert* vergleicht ebenso den
+letzten Kurs mit dem des vorherigen Handelstags («zum Vortag»); Ein- und Auszahlungen zählen nicht mit. Fonds der
+Säule 3a haben oft nur einen, verzögert veröffentlichten Kurs pro Handelstag.
 
 Der Container braucht dafür Internetzugang zu `query1.finance.yahoo.com`.
 

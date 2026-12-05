@@ -33,9 +33,11 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
    (VIAC). For other providers any CSV file works.
 2. **Import** – drag the file into the dashboard. It recognises the provider, shows a preview and skips entries that
    already exist. Nothing is saved until you click *Import*.
-3. **Keep the overview** – prices and exchange rates update automatically. At the top you see total value, money
-   invested and profit, below that the development over time, the allocation and all positions –
-   each with its price change over the last 24 hours in percent.
+3. **Keep the overview** – prices and exchange rates update automatically. At the top you see total value (with the
+   change vs. the previous day), money invested and profit, below that the development over time, the allocation and
+   all positions – each with its price change over the last 24 hours in percent.
+4. **Set goals** – enter a [target quantity](#target-quantity-goal-per-holding) per holding and see what is still
+   missing at the current price.
 
 <table>
   <tr>
@@ -314,6 +316,11 @@ On import the Yahoo ticker is set automatically where possible (BTC → `BTC-CHF
 `VWRA.L`, SIX → `CHSPI.SW` …). If a ticker is missing, the position is valued at the last purchase price – a notice
 appears at the top. Click the position to set the ticker or enter a manual price.
 Suffixes: `.SW` SIX, `.L` London, `.DE` Xetra, `.AS` Amsterdam, `.PA` Paris, no suffix = USA.
+
+The *24h* column shows the change vs. the previous close (in the quote currency). Before the market opens and at
+weekends this is the change on the last trading day. The figure below *Total value* likewise compares the latest price
+with the previous trading day's (“vs. previous day”); deposits and withdrawals are not counted. Pillar 3a funds often
+publish only one price per trading day, and with a delay.
 
 The server needs internet access to `query1.finance.yahoo.com` for this.
 
