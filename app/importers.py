@@ -745,12 +745,84 @@ def parse_documents(docs):
     return out, skipped, ("viac" if providers == {"viac"} else "pdf")
 
 # --------------------------------------------------------------------------
+# Sparkonto: Kontoauszug einer Bank als CSV (z.B. Will Be: Buchungsdatum, Buchungstext, Betrag, Saldo in CHF)
+# --------------------------------------------------------------------------
+SAVINGS_DEFAULT_ACCOUNT = "Will Be"
+
+
+def is_bank_statement(rows):
+    h = {norm(c) for c in rows[0]}
+    return {"buchungsdatum", "buchungstext", "betrag"} <= h and bool({"saldoinchf", "saldo", "valutadatum"} & h)
+
+
+_ADDR_ZIP = re.compile(r"\b\d{4,5}\s+\S")
+_COUNTRY = re.compile(r"^(switzerland|schweiz|suisse|svizzera|ch|liechtenstein|li|deutschland|de)$", re.I)
+
+
+def _bank_note(text):
+    """Kurze Notiz aus dem mehrzeiligen Buchungstext: Art der Buchung (1. Zeile) und ein allfälliger Zahlungszweck.
+    Name und Adresse (Zeilen bis zur PLZ bzw. zum Land) und die Auftragsnummer werden weggelassen."""
+    lines = [x.strip() for x in str(text or "").splitlines() if x.strip()]
+    if not lines:
+        return ""
+    head, rest = lines[0], [x for x in lines[1:] if not re.match(r"auftragsnummer\b", x, re.I)]
+    cut = 0
+    for i, x in enumerate(rest):
+        if _ADDR_ZIP.search(x) or _COUNTRY.match(x):
+            cut = i + 1
+    extra = [x for x in rest[cut:] if not _COUNTRY.match(x)]
+    return " – ".join([head] + extra)[:120]
+
+
+def parse_bank_statement(rows, account=None):
+    head = rows[0]
+    ix = {k: find_col(head, *c) for k, c in {
+        "date": ("buchungsdatum",), "valuta": ("valutadatum",), "planned": ("geplante umsätze",),
+        "text": ("buchungstext",), "amount": ("betrag",), "ref": ("referenz-nr.", "referenz")}.items()}
+    acc = (account or "").strip()[:40] or SAVINGS_DEFAULT_ACCOUNT
+    pdate = date_parser_for([cell(r, ix["date"]) for r in rows[1:]])
+    out, skipped = [], []
+    for n, r in enumerate(rows[1:], start=2):
+        if ix["planned"] is not None and cell(r, ix["planned"]).strip():
+            skipped.append(f"Zeile {n}: geplante Buchung übersprungen")
+            continue
+        d = pdate(cell(r, ix["date"])) or (pdate(cell(r, ix["valuta"])) if ix["valuta"] is not None else None)
+        if not d:
+            skipped.append(f"Zeile {n}: Datum unlesbar")
+            continue
+        raw = cell(r, ix["amount"])
+        amt = parse_num(raw)
+        if amt is None:
+            skipped.append(f"Zeile {n}: unvollständig")
+            continue
+        if not amt:
+            continue
+        m = re.search(r"\b([A-Z]{3})\b", raw)
+        ccy = m.group(1) if m and m.group(1) in FIAT else "CHF"
+        text = cell(r, ix["text"])
+        first = (text.strip().splitlines() or [""])[0].strip().lower()
+        if first.startswith(("abschluss", "zins", "kontoabschluss")):
+            typ = "interest" if amt > 0 else "fee"
+        elif re.search(r"geb[üu]hr|spesen", first):
+            typ = "fee"
+        else:
+            typ = "deposit" if amt > 0 else "withdrawal"
+        out.append(dict(date=d, type=typ, asset=acc, name=acc, asset_class="cash", quantity=0.0, price=0.0,
+                        currency=ccy, fee=0.0, total=amt,
+                        source=acc, note=_bank_note(text)))
+    out.sort(key=lambda x: x["date"])
+    return out, skipped
+
+
+# --------------------------------------------------------------------------
 # Einstiegspunkt
 # --------------------------------------------------------------------------
 
 def detect(rows):
     if is_finpension(rows):
         return "finpension"
+    if is_bank_statement(rows):
+        return "bank"
     if is_ibkr_statement(rows):
         return "ibkr"
     if is_ibkr_flex(rows):
@@ -760,7 +832,7 @@ def detect(rows):
     return "generic"
 
 
-def parse(text, provider="auto", mapping=None, defaults=None):
+def parse(text, provider="auto", mapping=None, defaults=None, account=None):
     rows = read_rows(text)
     if len(rows) < 2:
         raise ImportErrorDetail("Die Datei enthält keine Daten.")
@@ -771,6 +843,10 @@ def parse(text, provider="auto", mapping=None, defaults=None):
         txs, skipped = parse_relai(rows)
     elif detected == "finpension":
         txs, skipped = parse_finpension(rows)
+    elif detected == "bank":
+        if not is_bank_statement(rows):
+            raise ImportErrorDetail("Kontoauszug nicht erkannt (Spalten 'Buchungsdatum', 'Buchungstext' und 'Betrag' fehlen).")
+        txs, skipped = parse_bank_statement(rows, account)
     else:
         auto = guess_mapping(rows[0])
         if not mapping and all(auto.get(k) for k in ("date", "asset", "quantity", "total", "source")):

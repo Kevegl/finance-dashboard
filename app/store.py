@@ -131,6 +131,8 @@ BACKUP_TABLES = {
                      "total", "source", "note", "hash", "created_at"],
     "price_meta": ["ticker", "currency", "fetched_at", "error"],
     "targets": ["portfolio_id", "symbol", "quantity"],
+    "pots": ["id", "portfolio_id", "name", "target", "sort"],
+    "pot_moves": ["id", "portfolio_id", "date", "account", "from_pot", "to_pot", "amount", "note"],
 }
 
 
@@ -156,7 +158,7 @@ def restore_backup(data):
         raise ValueError("Die Sicherung enthält keine Portfolios.")
     counts = {}
     with db_tx() as con:
-        for table in ("transactions", "assets", "portfolios", "prices", "price_meta", "targets"):
+        for table in ("transactions", "assets", "portfolios", "prices", "price_meta", "targets", "pots", "pot_moves"):
             con.execute(f"DELETE FROM {table}")
         for table, cols in BACKUP_TABLES.items():
             src_cols = data.get(table + "_columns") or cols
@@ -226,6 +228,14 @@ def init_db():
         CREATE TABLE IF NOT EXISTS targets (
             portfolio_id INTEGER NOT NULL, symbol TEXT NOT NULL, quantity REAL NOT NULL,
             PRIMARY KEY (portfolio_id, symbol)
+        );
+        CREATE TABLE IF NOT EXISTS pots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, portfolio_id INTEGER NOT NULL, name TEXT NOT NULL,
+            target REAL, sort INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS pot_moves (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, portfolio_id INTEGER NOT NULL, date TEXT NOT NULL,
+            account TEXT NOT NULL, from_pot INTEGER, to_pot INTEGER, amount REAL NOT NULL, note TEXT DEFAULT ''
         );
         """)
         # Migration: Mehrere Portfolios (portfolio_id + Eindeutigkeit des Import-Hashes pro Portfolio)

@@ -216,6 +216,29 @@ div.ret { display: block; }
 .tbar { height: 3px; width: 72px; margin: 4px 0 0 auto; border-radius: 2px; background: var(--border); overflow: hidden; }
 .tbar i { display: block; height: 100%; background: var(--up); border-radius: inherit; }
 .target-sum { margin: 10px 0 0; font-size: 14px; text-align: right; }
+/* Töpfe (Sparkonten) */
+.pot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.pot { --pc: var(--s1); display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface); min-width: 0; }
+.pot.free { --pc: var(--border); background: var(--surface-2); border-style: dashed; }
+.pot-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pot-head i { width: 10px; height: 10px; border-radius: 3px; background: var(--pc); flex: none; }
+.pot-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; flex: 1; }
+.pot-head .del { padding: 2px 6px; opacity: .55; }
+@media (hover: none) { .pot-moves .del { opacity: 1; } }
+.pot:hover .del, .pot .del:focus-visible { opacity: 1; }
+.pot-amt { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.pot small { color: var(--muted); font-size: 12px; }
+.pot small.pot-acc { font-size: 11.5px; }
+.pot-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.pot-bar i { display: block; height: 100%; border-radius: inherit; }
+.pot-act { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
+.pot-act .btn { flex: 1; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.pot-moves { margin-top: 14px; }
+.pot-moves summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.pot-moves .table { margin-top: 6px; }
+.pot-moves tr:hover .del { opacity: 1; }
+#potsCard .err { margin: 0 0 12px; }
 .warn { color: #b97800; }
 .pill {
   display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;

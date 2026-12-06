@@ -1,0 +1,84 @@
+"Buchungsdatum","Geplante Umsätze","Buchungstext","Referenz-Nr.","Valutadatum","Betrag","Betrag in Referenzwährung","Saldo in CHF","Beleg","Kategorie","Umrechnungskurs"
+"26.01.2026","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000015","100000015","26.01.2026","CHF 400.00","","7'644.10","","",""
+"31.12.2025","","Abschluss
+Periode 30.09.2025-31.12.2025
+Auftragsnummer: 100000014","100000014","31.12.2025","CHF 12.65","","7'244.10","","",""
+"27.10.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000013","100000013","27.10.2025","CHF 1'500.00","","7'231.45","","",""
+"30.09.2025","","Abschluss
+Periode 30.06.2025-30.09.2025
+Auftragsnummer: 100000012","100000012","30.09.2025","CHF 10.40","","5'731.45","","",""
+"18.08.2025","","E-Banking Zahlung
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Zahlung Sparkonto
+
+Auftragsnummer: 100000011","100000011","18.08.2025","CHF - 750.00","","5'721.05","","",""
+"25.07.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000010","100000010","25.07.2025","CHF 400.00","","6'471.05","","",""
+"30.06.2025","","Abschluss
+Periode 31.03.2025-30.06.2025
+Auftragsnummer: 100000009","100000009","30.06.2025","CHF 11.20","","6'071.05","","",""
+"26.05.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000008","100000008","26.05.2025","CHF 400.00","","6'059.85","","",""
+"25.04.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Ferien
+Auftragsnummer: 100000007","100000007","25.04.2025","CHF 650.00","","5'659.85","","",""
+"31.03.2025","","Abschluss
+Periode 31.12.2024-31.03.2025
+Auftragsnummer: 100000006","100000006","31.03.2025","CHF 9.85","","5'009.85","","",""
+"25.03.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000005","100000005","25.03.2025","CHF 400.00","","5'000.00","","",""
+"10.03.2025","","E-Banking Zahlung
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Zahlung Sparkonto
+
+Auftragsnummer: 100000004","100000004","10.03.2025","CHF - 1'200.00","","4'600.00","","",""
+"25.02.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000003","100000003","25.02.2025","CHF 400.00","","5'800.00","","",""
+"25.01.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000002","100000002","25.01.2025","CHF 400.00","","5'400.00","","",""
+"15.01.2025","","Gutschrift
+Max Muster
+Musterweg 1
+8000 Zürich
+Switzerland
+Auftragsnummer: 100000001","100000001","15.01.2025","CHF 5'000.00","","5'000.00","","",""

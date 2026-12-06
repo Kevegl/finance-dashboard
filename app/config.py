@@ -10,7 +10,7 @@ import local_update
 
 TX_TYPES = ("buy", "sell", "dividend", "tax", "interest", "fee", "deposit", "withdrawal", "transfer")
 FLOW_TYPES = ("deposit", "withdrawal", "transfer")
-PF_KINDS = ("standard", "3a")
+PF_KINDS = ("standard", "3a", "savings")      # savings = Sparkonten mit Töpfen
 
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"

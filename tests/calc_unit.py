@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "app"))
 import config     # noqa: E402
 import importers  # noqa: E402
 import portfolio  # noqa: E402
+import pots       # noqa: E402
 import prices     # noqa: E402
 import server     # noqa: E402
 import store      # noqa: E402
@@ -367,6 +368,95 @@ class LoginLock(unittest.TestCase):
         for t in threads:
             t.join()
         self.assertEqual(codes.count(401), server.MAX_FAILS, codes)
+
+
+class SavingsPots(unittest.TestCase):
+    """Sparkonto-Portfolio: Kontoauszug-Import (erfundene Beispieldatei), Saldo/Zinsen und Töpfe."""
+
+    def setUp(self):
+        with store.db_tx() as con:
+            self.pid = con.execute("INSERT INTO portfolios(name, sort, kind) VALUES ('Sparen', 9, 'savings')").lastrowid
+
+    def import_sample(self, account):
+        text = (ROOT / "beispiel-csv" / "sparkonto_willbe.csv").read_text(encoding="utf-8-sig")
+        r = importers.parse(text, account=account)
+        self.assertEqual(r["provider"], "bank")
+        self.assertEqual(r["skipped"], [])
+        txs = store.with_hashes(r["transactions"])
+        with store.db_tx() as con:
+            for t in txs:
+                store.ensure_asset(con, t)
+                con.execute("""INSERT INTO transactions (portfolio_id,date,type,asset,quantity,price,currency,fee,total,
+                               source,note,hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                            (self.pid, t["date"], t["type"], t["asset"], 0, 0, t["currency"], 0, t["total"],
+                             t["source"], t["note"], t["hash"]))
+        return txs
+
+    def test_import_types_and_notes(self):
+        txs = self.import_sample("Konto A")
+        types = [t["type"] for t in txs]
+        self.assertEqual((types.count("deposit"), types.count("withdrawal"), types.count("interest")), (9, 2, 4))
+        self.assertTrue(all(t["asset"] == "Konto A" and t["asset_class"] == "cash" for t in txs))
+        notes = {t["note"] for t in txs}
+        self.assertIn("Gutschrift – Ferien", notes)              # Zahlungszweck bleibt, Adresse nicht
+        self.assertIn("Abschluss – Periode 31.12.2024-31.03.2025", notes)
+        self.assertFalse(any("Muster" in n or "8000" in n for n in notes), notes)
+        self.assertAlmostEqual(sum(t["total"] for t in txs), 7644.10, places=2)   # = Saldo der letzten Zeile
+
+    def test_summary_and_pots(self):
+        self.import_sample("Konto A")
+        s = portfolio.compute_summary(self.pid)
+        self.assertEqual(s["kind"], "savings")
+        self.assertAlmostEqual(s["kpis"]["value"], 7644.10, places=2)
+        self.assertAlmostEqual(s["kpis"]["interest"], 44.10, places=2)
+        self.assertAlmostEqual(s["kpis"]["gain_total"], 44.10, places=2)   # Gewinn = Zinsen
+        self.assertAlmostEqual(s["kpis"]["flows"]["net"], 7600.0, places=2)
+        acc = holding(s, "Konto A")
+        self.assertTrue(acc["is_account"])
+        self.assertAlmostEqual(acc["value"], 7644.10, places=2)
+        self.assertAlmostEqual(s["history"][-1][1], 7644.10, places=2)
+        self.assertAlmostEqual(s["pots"]["free"], 7644.10, places=2)
+        with store.db_tx() as con:
+            a = pots.create_pot(con, self.pid, {"name": "Ferien", "target": "3000"})
+            b = pots.create_pot(con, self.pid, {"name": "Notgroschen"})
+            pots.add_move(con, self.pid, {"account": "Konto A", "to": a, "amount": 2000})
+            with self.assertRaises(ValueError):          # mehr als frei
+                pots.add_move(con, self.pid, {"account": "Konto A", "to": b, "amount": 6000})
+            with self.assertRaises(ValueError):          # unbekanntes Konto
+                pots.add_move(con, self.pid, {"account": "X", "to": b, "amount": 1})
+            pots.add_move(con, self.pid, {"account": "Konto A", "from": a, "to": b, "amount": 500})
+            with self.assertRaises(ValueError):          # Topf hat nur noch 1500
+                pots.add_move(con, self.pid, {"account": "Konto A", "from": a, "to": b, "amount": 1600})
+        st = portfolio.compute_summary(self.pid)["pots"]
+        by = {p["name"]: p for p in st["pots"]}
+        self.assertEqual((by["Ferien"]["amount"], by["Notgroschen"]["amount"]), (1500.0, 500.0))
+        self.assertEqual(by["Ferien"]["progress"], 50.0)
+        self.assertAlmostEqual(st["free"], 7644.10 - 2000, places=2)
+        first = st["moves"][-1]["id"]            # neueste zuerst -> letzte = erste Verschiebung
+        with store.db_tx() as con:
+            with self.assertRaises(ValueError):      # 500 davon liegen schon im Notgroschen
+                pots.delete_move(con, self.pid, first)
+            pots.delete_pot(con, self.pid, a)        # Ferien weg: Notgroschen behält seine 500
+        st = portfolio.compute_summary(self.pid)["pots"]
+        self.assertEqual([(p["name"], p["amount"]) for p in st["pots"]], [("Notgroschen", 500.0)])
+        self.assertAlmostEqual(st["free"], 7644.10 - 500, places=2)
+        self.assertEqual(st["over"], [])
+
+    def test_two_accounts(self):
+        self.import_sample("Konto A")
+        self.import_sample("Konto B")
+        s = portfolio.compute_summary(self.pid)
+        self.assertEqual(sorted(h["symbol"] for h in s["holdings"]), ["Konto A", "Konto B"])
+        self.assertAlmostEqual(s["kpis"]["value"], 2 * 7644.10, places=2)
+        with store.db_tx() as con:
+            p = pots.create_pot(con, self.pid, {"name": "Auto"})
+            pots.add_move(con, self.pid, {"account": "Konto A", "to": p, "amount": 1000})
+            pots.add_move(con, self.pid, {"account": "Konto B", "to": p, "amount": 250.5})
+        st = portfolio.compute_summary(self.pid)["pots"]
+        self.assertEqual(st["pots"][0]["amount"], 1250.5)
+        self.assertEqual(st["pots"][0]["by_account"], {"Konto A": 1000.0, "Konto B": 250.5})
+        free = {a["symbol"]: a["free"] for a in st["accounts"]}
+        self.assertAlmostEqual(free["Konto B"], 7644.10 - 250.5, places=2)
 
 
 if __name__ == "__main__":

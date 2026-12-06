@@ -3,6 +3,28 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.5.0
+
+### Neu
+- **Sparkonten mit Töpfen:** Neue Portfolio-Art *Sparkonten mit Töpfen*. Kontoauszüge als CSV (z.B. Will Be) werden
+  automatisch erkannt und importiert – Gutschriften als Einzahlungen, Zahlungen als Auszahlungen, Abschlüsse als
+  Zinsen; Name und Adresse aus dem Buchungstext werden nicht gespeichert. Mehrere Sparkonten pro Portfolio (Name des
+  Kontos im Import-Dialog). Wertentwicklung wie bei der Säule 3a: Gesamtwert, selbst einbezahlt, Gewinn seit Beginn
+  (= Zinsen) und Verlauf; jedes Konto ist eine Position mit seinem Zins.
+- **Töpfe:** Das Guthaben der Sparkonten lässt sich auf Töpfe wie «Notgroschen» oder «Ferien» verteilen, optional mit
+  Sparziel und Fortschritt. Geld kann von jedem Konto in Töpfe, zwischen Töpfen und zurück verschoben werden;
+  Verschiebungen sind rückgängig zu machen. Töpfe sind in der Sicherung enthalten.
+
+### Verbessert
+- Manuell erfasste Transaktionen in Sparkonto-Portfolios behalten die Schreibweise des Kontonamens und werden einem
+  bestehenden Konto gleichen Namens zugeordnet.
+
+*English:* New: portfolio type *Savings accounts with pots*. Bank statements as CSV (e.g. Will Be) are detected and
+imported automatically (credits → deposits, payments → withdrawals, account closings → interest), several accounts per
+portfolio, performance including interest like pillar 3a. The balance can be split into pots (e.g. emergency fund,
+holidays) with optional savings goals; money can be moved from any account into pots, between pots and back, and
+transfers can be undone. Pots are included in backups.
+
 ## 1.4.0
 
 ### Neu

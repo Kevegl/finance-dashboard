@@ -199,6 +199,7 @@ function render() {
   renderKpis(s, intro);
   renderChart(intro);
   renderAlloc(s);
+  renderPots(s);
   renderHoldings(s, intro);
   renderSources(s);
   renderTxs();
@@ -213,11 +214,11 @@ function renderBanner(s) {
   if (s.kind === "3a" && !s.flow_txs && s.kpis.count)
     msgs.push(L(`Für „Selbst einbezahlt“ und „Gewinn seit Beginn“ fehlen noch die Einzahlungen – Finpension-CSV bzw. VIAC-Belege importieren oder Einzahlungen erfassen.`,
       `“Paid in” and “gain since start” need the deposits – import the Finpension CSV / VIAC statements or add deposits.`));
-  if (s.kind !== "3a" && s.flow_txs)
-    msgs.push(L(`Dieses Portfolio enthält Einzahlungen bzw. Transfers. Ist es eine Säule 3a? Dann unter ${set} als „Säule 3a“ markieren.`,
-      `This portfolio contains deposits or transfers. Is it a pillar 3a account? Then mark it as “Pillar 3a” under ${set}.`));
+  if (s.kind === "standard" && s.flow_txs)
+    msgs.push(L(`Dieses Portfolio enthält Einzahlungen bzw. Transfers. Ist es eine Säule 3a oder ein Sparkonto? Dann unter ${set} als „Säule 3a“ bzw. „Sparkonten“ markieren.`,
+      `This portfolio contains deposits or transfers. Is it a pillar 3a or savings account? Then mark it as “Pillar 3a” or “Savings” under ${set}.`));
   // 3a-Fonds haben meist keinen Börsenkurs – Bewertung zum letzten Kauf ist dort normal, kein Hinweis nötig
-  if (noTicker.length && s.kind !== "3a") msgs.push(L(`Für ${syms} gibt es keinen Live-Kurs – bewertet wird mit dem letzten Kaufkurs. Klicke auf die Position, um einen Ticker zu setzen.`,
+  if (noTicker.length && s.kind === "standard") msgs.push(L(`Für ${syms} gibt es keinen Live-Kurs – bewertet wird mit dem letzten Kaufkurs. Klicke auf die Position, um einen Ticker zu setzen.`,
     `No live price for ${syms} – valued at the last purchase price. Click the holding to set a ticker.`));
   const fx = `<b>${s.fx_missing.map(esc).join(", ")}</b> → ${esc(s.base)}`;
   if (s.fx_missing.length) msgs.push(L(`Wechselkurse für ${fx} fehlen noch (Kurs-Aktualisierung abwarten oder Internetzugang des Servers prüfen).`,
@@ -272,17 +273,19 @@ function renderKpis(s, intro) {
     ? L(`Höchster Gewinn ${signed(peak[1] - peak[2])} am ${dateCH(peak[0])}`, `Highest gain ${signed(peak[1] - peak[2])} on ${dateCH(peak[0])}`) : "";
   const interest = k.interest || 0;
   $("#kIncome").textContent = amt(k.dividends + interest + k.taxes + k.realized - acct);
-  const parts = [L("Dividenden ", "Dividends ") + amt(k.dividends)];
+  const savings = s.kind === "savings";
+  const parts = savings ? [] : [L("Dividenden ", "Dividends ") + amt(k.dividends)];
   if (interest) parts.push(L("Zinsen ", "Interest ") + amt(interest));
   if (k.taxes) parts.push(L("Quellensteuer ", "Withholding tax ") + signed(k.taxes));
   if (acct) parts.push(L("Kontogebühren ", "Account fees ") + signed(-acct));
-  parts.push(L("realisiert ", "realised ") + signed(k.realized));
+  if (!savings) parts.push(L("realisiert ", "realised ") + signed(k.realized));
+  else if (!interest) parts.push(L("Noch keine Zinsen", "No interest yet"));
   $("#kIncomeHint").textContent = parts.join(" · ");
   // Veränderung seit Vortag
   const h = s.history;
   let top = null;
   for (const p of h) if (!top || p[1] > top[1]) top = p;
-  $("#kValuePeak").textContent = (f && Math.abs(f.cash) >= 0.005 ? L("inkl. Konto ", "incl. cash ") + amt(f.cash) + " · " : "")
+  $("#kValuePeak").textContent = (f && !savings && Math.abs(f.cash) >= 0.005 ? L("inkl. Konto ", "incl. cash ") + amt(f.cash) + " · " : "")
     + (top && top[1] > 0 ? L(`Höchster Wert ${amt(top[1])} am ${dateCH(top[0])}`, `Peak value ${amt(top[1])} on ${dateCH(top[0])}`) : "");
   const dv = $("#kValueDelta");
   if (k.day_change != null) {
@@ -418,10 +421,10 @@ function renderAlloc(s) {
   assignColors(s.holdings);
   const hs = s.holdings.filter((h) => h.quantity > 0 && h.value > 0);
   if (!hs.length) { $("#alloc").innerHTML = `<p class="hint">${L("Keine offenen Positionen.", "No open positions.")}</p>`; return; }
-  const stack = hs.map((h) => `<div style="flex:${h.weight};background:${colorOf(h)}" title="${esc(h.is_cash ? L("Kontoguthaben", "Cash balance") : titleOf(h))} ${num(h.weight, 1)} %"></div>`).join("");
+  const stack = hs.map((h) => `<div style="flex:${h.weight};background:${colorOf(h)}" title="${esc(h.is_account ? h.name : h.is_cash ? L("Kontoguthaben", "Cash balance") : titleOf(h))} ${num(h.weight, 1)} %"></div>`).join("");
   const rows = hs.map((h) => `<div class="alloc-row">
       <i style="background:${colorOf(h)}"></i>
-      <span class="nm" title="${esc(h.name || h.symbol)}">${h.is_cash ? esc(L("Kontoguthaben", "Cash balance"))
+      <span class="nm" title="${esc(h.name || h.symbol)}">${h.is_account ? esc(h.name) : h.is_cash ? esc(L("Kontoguthaben", "Cash balance"))
         : isIsin(h.symbol) ? esc(titleOf(h)) : `${esc(h.symbol)}<small>${esc(h.name !== h.symbol ? h.name : "")}</small>`}</span>
       <span class="pc">${num(h.weight, 1)} %<small>${amt(h.value, null, { dec: 0 })}</small></span>
     </div>`).join("");
@@ -454,6 +457,13 @@ function renderHoldings(s, intro) {
     ? `<${tag} class="ret ret-in ${cls}" style="--d:${Math.min(300, 120 + 30 * n++)}ms">${html}</${tag}>` : html;
   const rows = s.holdings.map((h) => {
     const closed = h.quantity <= 0;
+    if (h.is_account) return `<tr data-sym="${esc(h.symbol)}" style="${closed ? "opacity:.55" : ""}">
+      <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">${esc(h.price_ccy || "CHF")}</span>
+        <span class="t" title="${esc(h.name)}"><b>${esc(h.name)}</b><small>${L("Sparkonto", "Savings account")}${h.name !== h.symbol ? " · " + esc(h.symbol) : ""}</small></span></div></td>
+      <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
+      <td class="num"><b>${amt(h.value)}</b></td>
+      <td class="num ${h.gain > 0 ? "up" : h.gain < 0 ? "down" : ""}" title="${esc(L("Zinsen minus Gebühren, in % der Einzahlungen", "Interest minus fees, in % of deposits"))}">${signed(h.gain)}<div class="src-tag">${L("Zins", "Interest")} ${h.gain_pct == null ? "" : pct(h.gain_pct)}</div></td>
+      <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     if (h.is_cash) return `<tr data-sym="CASH" style="${closed ? "opacity:.55" : ""}">
       <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">CHF</span>
         <span class="t"><b>${L("Kontoguthaben", "Cash balance")}</b><small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
@@ -580,6 +590,7 @@ function openImport() {
   state.importText = null; state.importFiles = null; state.importRes = null;
   $("#impFile").value = ""; $("#dropText").textContent = L("CSV-, PDF- oder ZIP-Dateien hierher ziehen oder klicken", "Drop CSV, PDF or ZIP files here or click");
   $("#impResult").innerHTML = ""; $("#impMapping").hidden = true; $("#impCommit").disabled = true;
+  showAccountField();
   $("#dlgImport").showModal();
 }
 window.openImport = openImport;
@@ -615,8 +626,13 @@ async function handleFiles(list) {
   preview();
 }
 function importBody(extra) {
-  return state.importFiles ? { files: state.importFiles, portfolio: state.pid }
-    : Object.assign({ text: state.importText, portfolio: state.pid }, extra);
+  const account = $("#impAccount").value.trim();
+  return state.importFiles ? { files: state.importFiles, portfolio: state.pid, account }
+    : Object.assign({ text: state.importText, portfolio: state.pid, account }, extra);
+}
+const curKind = () => state.portfolios.find((p) => p.id === state.pid)?.kind || "standard";
+function showAccountField(provider) {
+  $("#impAccountField").hidden = !(curKind() === "savings" || $("#impProvider").value === "bank" || provider === "bank");
 }
 
 function mappingPayload() {
@@ -666,7 +682,8 @@ function renderMapping(r) {
 
 function renderPreview(r) {
   const tx = r.transactions;
-  const pname = { relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
+  showAccountField(r.provider);
+  const pname = { bank: L("Kontoauszug (Sparkonto)", "Bank statement (savings account)"), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
     pdf: L("PDF-Belege", "PDF statements"), mixed: L("Mehrere Formate", "Several formats"), generic: L("Eigenes Format", "Custom format"), standard: L("Standard-Format", "Standard format") }[r.provider] || r.provider;
   const rows = tx.slice(0, 200).map((t) => `<tr class="${t.duplicate ? "dup" : ""}">
       <td>${dateCH(t.date)}</td><td>${esc(typeName(t.type))}</td><td title="${esc(t.name || "")}">${esc(t.asset)}${t.name && t.name !== t.asset ? `<div class="hint">${esc(t.name)}</div>` : ""}</td>
@@ -681,6 +698,8 @@ function renderPreview(r) {
       ${r.count_dup ? `<span class="chip"><b>${r.count_dup}</b> ${L("bereits vorhanden", "already present")}</span>` : ""}
       ${r.skipped.length ? `<span class="chip"><b>${r.skipped.length}</b> ${L("übersprungen", "skipped")}</span>` : ""}
     </div>
+    ${r.provider === "bank" && curKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
+      "Tip: use a portfolio of type “Savings accounts with pots” for savings accounts – deposits and interest are then counted correctly and you can create pots.")}</p>` : ""}
     ${tx.length ? `<div class="preview"><table class="table"><thead><tr><th>${L("Datum", "Date")}</th><th>${L("Typ", "Type")}</th><th>Asset</th>
       <th class="num">${L("Menge", "Quantity")}</th><th class="num">${L("Kurs", "Price")}</th><th class="num">${L("Gebühr", "Fee")}</th><th class="num">${L("Betrag", "Amount")}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>` : `<p class="hint">${L("Keine importierbaren Transaktionen gefunden.", "No importable transactions found.")}</p>`}
@@ -719,6 +738,7 @@ function openAsset(sym) {
   $("#aNews").value = h.news_query || "";
   $("#aTarget").value = h.target_qty ?? "";
   $("#aTargetField").hidden = !!h.is_cash;
+  for (const id of ["#aTicker", "#aManual", "#aNews"]) $(id).closest("label").hidden = !!h.is_account;
   targetHint();
   $("#aErr").hidden = !h.price_error;
   $("#aErr").textContent = h.price_error ? L("Kursabruf fehlgeschlagen: ", "Price lookup failed: ") + h.price_error : "";
@@ -780,6 +800,144 @@ async function saveTx() {
     $("#dlgTx").close(); f.reset(); toast(id ? L("Transaktion aktualisiert", "Transaction updated") : L("Transaktion gespeichert", "Transaction saved"));
     await load(); setTimeout(load, 4000);
   } catch (e) { toast(e.message); }
+}
+
+/* ---------- Töpfe (Sparkonto-Portfolios) ---------- */
+const POT_FREE = "free";
+const potColor = (i) => slotColor(i % 8);
+function renderPots(s) {
+  const P = s.pots;
+  const card = $("#potsCard");
+  card.hidden = s.kind !== "savings" || !P;
+  if (card.hidden) return;
+  const accName = Object.fromEntries(P.accounts.map((a) => [a.symbol, a.name]));
+  const multi = P.accounts.length > 1;
+  const total = P.allocated + Math.max(0, P.free);
+  const parts = P.pots.map((p, i) => ({ v: p.amount, c: potColor(i), n: p.name }));
+  if (P.free > 0) parts.push({ v: P.free, c: cssVar("--border"), n: L("Nicht zugeteilt", "Unallocated") });
+  const stack = total > 0 ? `<div class="stack" role="img" aria-label="${esc(L("Aufteilung auf Töpfe", "Split across pots"))}">${parts.filter((x) => x.v > 0)
+    .map((x) => `<div style="flex:${x.v};background:${x.c}" title="${esc(x.n)} ${num(x.v / total * 100, 1)} %"></div>`).join("")}</div>` : "";
+  const byAcc = (by) => multi ? `<small class="pot-acc">${Object.entries(by).map(([a, v]) => `${esc(accName[a] || a)} ${amt(v, null, { dec: 0 })}`).join(" · ")}</small>` : "";
+  const tiles = P.pots.map((p, i) => {
+    const prog = p.target ? `<div class="pot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.progress)}"
+        aria-label="${esc(L("Fortschritt zum Sparziel", "Progress to savings goal"))}"><i style="width:${p.progress.toFixed(1)}%;background:${potColor(i)}"></i></div>
+      <small>${p.progress >= 100 ? `<span class="up">✓ ${L("Ziel erreicht", "Goal reached")}</span> · ${amt(p.target, null, { dec: 0 })}`
+        : L(`${num(p.progress, 0)} % von ${amt(p.target, null, { dec: 0 })} · noch ${amt(p.target - p.amount, null, { dec: 0 })}`,
+          `${num(p.progress, 0)} % of ${amt(p.target, null, { dec: 0 })} · ${amt(p.target - p.amount, null, { dec: 0 })} to go`)}</small>` : "";
+    return `<div class="pot" style="--pc:${potColor(i)}">
+        <div class="pot-head"><i></i><b title="${esc(p.name)}">${esc(p.name)}</b>
+          <button class="del edit" data-pot-edit="${p.id}" title="${L("Topf bearbeiten", "Edit pot")}" aria-label="${L("Topf bearbeiten", "Edit pot")}: ${esc(p.name)}">✎</button></div>
+        <div class="pot-amt">${amt(p.amount)}</div>${prog}${byAcc(p.by_account)}
+        <div class="pot-act"><button class="btn small ghost" data-pot-in="${p.id}">${L("+ Einlegen", "+ Add")}</button>
+          <button class="btn small ghost" data-pot-out="${p.id}" ${p.amount > 0 ? "" : "disabled"}>${L("− Entnehmen", "− Take out")}</button></div>
+      </div>`;
+  }).join("");
+  const freeBy = Object.fromEntries(P.accounts.map((a) => [a.symbol, a.free]));
+  const freeTile = `<div class="pot free">
+      <div class="pot-head"><i></i><b>${L("Nicht zugeteilt", "Unallocated")}</b></div>
+      <div class="pot-amt">${amt(P.free)}</div>
+      <small>${L("Frei verfügbar, inkl. Zinsen", "Freely available, incl. interest")}</small>${byAcc(freeBy)}
+    </div>`;
+  const empty = P.pots.length ? "" : `<p class="hint">${L("Noch keine Töpfe. Lege mit „+ Topf“ z.B. „Notgroschen“ oder „Ferien“ an und verschiebe Geld hinein.",
+    "No pots yet. Use “+ Pot” to create e.g. “Emergency fund” or “Holidays” and move money into them.")}</p>`;
+  const over = P.over.length ? `<p class="err">${L(`Auf ${P.over.map((a) => `„${esc(accName[a] || a)}“`).join(", ")} ist mehr in Töpfen als auf dem Konto liegt (z.B. nach einer Auszahlung). Bitte Geld aus einem Topf entnehmen.`,
+    `${P.over.map((a) => `“${esc(accName[a] || a)}”`).join(", ")} has more money in pots than on the account (e.g. after a withdrawal). Please take money out of a pot.`)}</p>` : "";
+  const potName = (id) => (id == null ? L("Nicht zugeteilt", "Unallocated") : null);
+  const moves = P.moves.length ? `<details class="pot-moves"><summary>${L(`Verschiebungen (${P.moves.length})`, `Transfers (${P.moves.length})`)}</summary>
+      <div class="table-wrap"><table class="table"><tbody>${P.moves.map((m) => `<tr>
+        <td>${dateCH(m.date)}</td><td>${esc(m.from_name || potName(m.from_pot) || "–")} → ${esc(m.to_name || potName(m.to_pot) || "–")}${multi ? `<div class="src-tag">${esc(accName[m.account] || m.account)}</div>` : ""}</td>
+        <td class="hint">${esc(m.note || "")}</td><td class="num">${amt(m.amount)}</td>
+        <td class="num"><button class="del" data-move-del="${m.id}" title="${L("Rückgängig machen", "Undo")}" aria-label="${L("Verschiebung rückgängig machen", "Undo transfer")}">↺</button></td></tr>`).join("")}
+      </tbody></table></div></details>` : "";
+  $("#pots").innerHTML = `${stack}${over}<div class="pot-grid">${tiles}${freeTile}</div>${empty}${moves}`;
+  for (const b of document.querySelectorAll("[data-pot-edit]")) b.onclick = () => openPot(Number(b.dataset.potEdit));
+  for (const b of document.querySelectorAll("[data-pot-in]")) b.onclick = () => openPotMove({ to: Number(b.dataset.potIn) });
+  for (const b of document.querySelectorAll("[data-pot-out]")) b.onclick = () => openPotMove({ from: Number(b.dataset.potOut) });
+  for (const b of document.querySelectorAll("[data-move-del]")) b.onclick = async () => {
+    if (!(await confirmDialog(L("Verschiebung rückgängig machen?", "Undo transfer?"),
+      L("Der Betrag geht zurück an die Quelle.", "The amount goes back to where it came from."), L("Rückgängig", "Undo")))) return;
+    try {
+      await api("/api/pots/move/delete", { method: "POST", body: { id: Number(b.dataset.moveDel), portfolio: state.pid } });
+      toast(L("Verschiebung rückgängig gemacht", "Transfer undone")); load();
+    } catch (e) { toast(e.message); }
+  };
+}
+function openPot(id = null) {
+  const p = id == null ? null : state.summary.pots.pots.find((x) => x.id === id);
+  state.editPot = p ? p.id : null;
+  $("#potTitle").textContent = p ? L("Topf bearbeiten", "Edit pot") : L("Neuer Topf", "New pot");
+  $("#potName").value = p ? p.name : "";
+  $("#potTarget").value = p?.target ?? "";
+  $("#potDelete").hidden = !p;
+  $("#dlgPot").showModal(); $("#potName").focus();
+}
+async function savePot() {
+  const name = $("#potName").value.trim();
+  if (!name) return $("#potName").focus();
+  const body = { name, target: $("#potTarget").value, portfolio: state.pid };
+  try {
+    if (state.editPot != null) await api("/api/pots/update", { method: "POST", body: { ...body, id: state.editPot } });
+    else await api("/api/pots", { method: "POST", body });
+    $("#dlgPot").close();
+    toast(state.editPot != null ? L("Topf gespeichert", "Pot saved") : L(`Topf „${name}“ angelegt`, `Pot “${name}” created`));
+    load();
+  } catch (e) { toast(e.message); }
+}
+async function deletePot() {
+  const p = state.summary.pots.pots.find((x) => x.id === state.editPot);
+  if (!p) return;
+  $("#dlgPot").close();
+  if (!(await confirmDialog(L(`Topf „${p.name}“ löschen?`, `Delete pot “${p.name}”?`),
+    L("Das Geld im Topf wird wieder „nicht zugeteilt“. Kontostand und Transaktionen bleiben unverändert.",
+      "The money in the pot becomes “unallocated” again. Account balance and transactions stay unchanged.")))) return;
+  try {
+    await api("/api/pots/delete", { method: "POST", body: { id: p.id, portfolio: state.pid } });
+    toast(L("Topf gelöscht", "Pot deleted")); load();
+  } catch (e) { toast(e.message); }
+}
+/* Verfügbarer Betrag einer Quelle (nicht zugeteilt oder Topf) auf einem Konto */
+function potAvail(acc, from) {
+  const P = state.summary.pots;
+  if (from === POT_FREE) return P.accounts.find((a) => a.symbol === acc)?.free ?? 0;
+  return P.pots.find((p) => String(p.id) === from)?.by_account[acc] ?? 0;
+}
+function potMoveHint() {
+  const v = potAvail($("#pmAccount").value, $("#pmFrom").value);
+  $("#pmAvail").innerHTML = `${L("Verfügbar", "Available")}: <a href="#" id="pmAll">${amt(Math.max(0, v))}</a>`;
+  $("#pmAll").onclick = (e) => { e.preventDefault(); if (v > 0) $("#pmAmount").value = v.toFixed(2); };
+}
+function openPotMove({ from = null, to = null } = {}) {
+  const P = state.summary.pots;
+  if (!P.pots.length) { toast(L("Lege zuerst einen Topf an.", "Create a pot first.")); return openPot(); }
+  const opts = `<option value="${POT_FREE}">${L("Nicht zugeteilt", "Unallocated")}</option>`
+    + P.pots.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  $("#pmFrom").innerHTML = opts; $("#pmTo").innerHTML = opts;
+  $("#pmFrom").value = from != null ? String(from) : POT_FREE;
+  $("#pmTo").value = to != null ? String(to) : from != null ? POT_FREE : String(P.pots[0].id);
+  const accs = P.accounts;
+  $("#pmAccount").innerHTML = accs.map((a) => `<option value="${esc(a.symbol)}">${esc(a.name)}</option>`).join("");
+  // Konto vorschlagen, auf dem in der gewählten Quelle am meisten liegt
+  const best = [...accs].sort((a, b) => potAvail(b.symbol, $("#pmFrom").value) - potAvail(a.symbol, $("#pmFrom").value))[0];
+  if (best) $("#pmAccount").value = best.symbol;
+  $("#pmAccount").closest("label").hidden = accs.length < 2;
+  $("#pmAmount").value = ""; $("#pmNote").value = "";
+  $("#pmDate").value = new Date().toISOString().slice(0, 10);
+  $("#pmErr").hidden = true;
+  potMoveHint();
+  $("#dlgPotMove").showModal(); $("#pmAmount").focus();
+}
+async function savePotMove() {
+  const from = $("#pmFrom").value, to = $("#pmTo").value, err = $("#pmErr");
+  const fail = (m) => { err.textContent = m; err.hidden = false; };
+  if (from === to) return fail(L("Quelle und Ziel sind gleich.", "Source and destination are the same."));
+  const amount = Number($("#pmAmount").value);
+  if (!(amount > 0)) return fail(L("Bitte einen Betrag eingeben.", "Please enter an amount."));
+  try {
+    await api("/api/pots/move", { method: "POST", body: { portfolio: state.pid, account: $("#pmAccount").value,
+      from: from === POT_FREE ? null : Number(from), to: to === POT_FREE ? null : Number(to),
+      amount, date: $("#pmDate").value, note: $("#pmNote").value.trim() } });
+    $("#dlgPotMove").close(); toast(L("Geld verschoben", "Money moved")); load();
+  } catch (e) { fail(e.message); }
 }
 
 /* ---------- Theme ---------- */
@@ -850,7 +1008,16 @@ $("#aSave").onclick = () => saveAsset().catch((e) => toast(e.message));
 $("#aTarget").oninput = targetHint;
 $("#impCommit").onclick = commitImport;
 $("#impFile").onchange = (e) => handleFiles(e.target.files);
-$("#impProvider").onchange = () => { $("#impMapping").hidden = true; preview(); };
+$("#impProvider").onchange = () => { $("#impMapping").hidden = true; showAccountField(); preview(); };
+$("#impAccount").onchange = () => preview();
+$("#btnPotNew").onclick = () => openPot();
+$("#btnPotMove").onclick = () => openPotMove();
+$("#potSave").onclick = savePot;
+$("#potDelete").onclick = deletePot;
+$("#potName").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); savePot(); } };
+$("#pmSave").onclick = savePotMove;
+$("#pmAccount").onchange = potMoveHint;
+$("#pmFrom").onchange = potMoveHint;
 const drop = $("#drop");
 ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
@@ -1264,7 +1431,7 @@ function placeTabInd() {
 function renderTabs() {
   const nav = $("#pfTabs");
   const html = state.portfolios.map((p) => `<span class="pf-tab-wrap ${p.id === state.pid ? "on" : ""}"><button class="pf-tab ${p.id === state.pid ? "on" : ""}" role="tab"
-      aria-selected="${p.id === state.pid}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind">3a</span>' : ""}</button><button class="pf-del" data-del="${p.id}" title="${L("Portfolio löschen", "Delete portfolio")}" aria-label="${L("Portfolio löschen", "Delete portfolio")}: ${esc(p.name)}">✕</button></span>`).join("")
+      aria-selected="${p.id === state.pid}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : ""}</button><button class="pf-del" data-del="${p.id}" title="${L("Portfolio löschen", "Delete portfolio")}" aria-label="${L("Portfolio löschen", "Delete portfolio")}: ${esc(p.name)}">✕</button></span>`).join("")
     + `<button class="pf-tab add" id="pfAdd" title="${L("Portfolio hinzufügen", "Add portfolio")}" aria-label="${L("Portfolio hinzufügen", "Add portfolio")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
   // Unveränderte Tabs nicht neu aufbauen – sonst bricht der laufende Übergang des Unterstrichs ab
   if (nav._html === html && tabInd.isConnected) return placeTabInd();
@@ -1310,7 +1477,9 @@ async function createPortfolio(name = "", { open = true } = {}) {
 async function setPortfolioKind(pid, kind) {
   await api("/api/portfolios/kind", { method: "POST", body: { id: pid, kind } });
   await loadPortfolios(); renderPfList();
-  toast(kind === "3a" ? L("Als Säule 3a markiert", "Marked as pillar 3a") : L("Als normales Portfolio markiert", "Marked as standard portfolio"));
+  toast(kind === "3a" ? L("Als Säule 3a markiert", "Marked as pillar 3a")
+    : kind === "savings" ? L("Als Sparkonten mit Töpfen markiert", "Marked as savings accounts with pots")
+    : L("Als normales Portfolio markiert", "Marked as standard portfolio"));
 }
 function savePid() { try { localStorage.setItem("fd-pid", String(state.pid)); } catch {} }
 async function switchPortfolio(pid) {
@@ -1385,8 +1554,9 @@ function renderPfList() {
       <span class="pf-name">${esc(p.name)}${p.id === state.pid ? ` <span class="active-chip">${L("geöffnet", "open")}</span>` : ""}</span>
       <span class="hint">${p.count} ${L("Transaktionen", "transactions")}</span>
       <select class="inline" data-act="kind" aria-label="${L("Art des Portfolios", "Portfolio type")}">
-        <option value="standard" ${p.kind !== "3a" ? "selected" : ""}>${L("Normal", "Standard")}</option>
-        <option value="3a" ${p.kind === "3a" ? "selected" : ""}>${L("Säule 3a", "Pillar 3a")}</option></select>
+        <option value="standard" ${p.kind === "standard" || !p.kind ? "selected" : ""}>${L("Normal", "Standard")}</option>
+        <option value="3a" ${p.kind === "3a" ? "selected" : ""}>${L("Säule 3a", "Pillar 3a")}</option>
+        <option value="savings" ${p.kind === "savings" ? "selected" : ""}>${L("Sparkonten", "Savings")}</option></select>
       <span class="pf-actions">
         ${p.id === state.pid ? "" : `<button class="btn small ghost" data-act="open">${L("Öffnen", "Open")}</button>`}
         <button class="btn small ghost" data-act="rename">${L("Umbenennen", "Rename")}</button>

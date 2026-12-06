@@ -48,6 +48,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
 from prices import refresh_prices
 from news import portfolio_news
 from portfolio import compute_summary
+import pots
 from uploads import parse_uploaded_files
 from updates import HTTPD, local_update_checker, request_exit, request_update, update_status
 
@@ -407,6 +408,11 @@ class Handler(BaseHTTPRequestHandler):
         "/api/account/logout-others": "_post_account",
         "/api/users/delete": "_post_users_delete",
         "/api/users/registration": "_post_users_registration",
+        "/api/pots": "_post_pots",
+        "/api/pots/update": "_post_pots",
+        "/api/pots/delete": "_post_pots",
+        "/api/pots/move": "_post_pots",
+        "/api/pots/move/delete": "_post_pots",
     }
 
     def do_GET(self):
@@ -741,6 +747,23 @@ class Handler(BaseHTTPRequestHandler):
             con.execute("UPDATE portfolios SET kind=? WHERE id=?", (kind, int(body["id"])))
         return self._send(200, {"ok": True, "kind": kind})
 
+    def _post_pots(self, path, body):
+        """Töpfe eines Sparkonto-Portfolios anlegen, ändern, löschen und Geld zwischen ihnen verschieben."""
+        pid = self._pid(body)
+        res = {"ok": True}
+        with db_tx() as con:
+            if path == "/api/pots":
+                res["id"] = pots.create_pot(con, pid, body)
+            elif path == "/api/pots/update":
+                pots.update_pot(con, pid, body)
+            elif path == "/api/pots/delete":
+                pots.delete_pot(con, pid, body.get("id"))
+            elif path == "/api/pots/move":
+                pots.add_move(con, pid, body)
+            else:
+                pots.delete_move(con, pid, body.get("id"))
+        return self._send(200, res)
+
     def _post_portfolios_rename(self, path, body):
         name = (body.get("name") or "").strip()[:40]
         if not name:
@@ -754,6 +777,8 @@ class Handler(BaseHTTPRequestHandler):
         with db_tx() as con:
             last = con.execute("SELECT COUNT(*) FROM portfolios").fetchone()[0] <= 1
             con.execute("DELETE FROM transactions WHERE portfolio_id=?", (pid,))
+            con.execute("DELETE FROM pot_moves WHERE portfolio_id=?", (pid,))
+            con.execute("DELETE FROM pots WHERE portfolio_id=?", (pid,))
             con.execute("DELETE FROM portfolios WHERE id=?", (pid,))
             if last:   # Es braucht immer ein Portfolio -> leeres Hauptportfolio neu anlegen
                 con.execute("INSERT INTO portfolios(name, sort) VALUES ('Hauptportfolio', 0)")
@@ -796,13 +821,15 @@ class Handler(BaseHTTPRequestHandler):
                     "OR portfolio_id NOT IN (SELECT id FROM portfolios)")
 
     def _import(self, body, commit):
+        account = str(body.get("account") or "").strip()[:40] or None    # Name des Sparkontos (Kontoauszug)
         if body.get("files"):
-            res = parse_uploaded_files(body["files"])
+            res = parse_uploaded_files(body["files"], account)
         else:
             text = body.get("text") or ""
             if not text.strip():
                 raise ValueError("Leere Datei")
-            res = importers.parse(text, body.get("provider") or "auto", body.get("mapping"), body.get("defaults"))
+            res = importers.parse(text, body.get("provider") or "auto", body.get("mapping"), body.get("defaults"),
+                                  account)
         valid = []
         for t in res["transactions"]:
             why = import_problem(t)
@@ -834,18 +861,34 @@ class Handler(BaseHTTPRequestHandler):
         res["count_dup"] = len(txs) - res["count_new"]
         return self._send(200, res)
 
+    @staticmethod
+    def _account_name(con, pid, b, tx):
+        """Sparkonto-Portfolios: Kontoname wie eingegeben (nicht in Grossbuchstaben) bzw. wie das bestehende Konto
+        gleichen Namens geschrieben – sonst würde aus «Will Be» beim Erfassen ein zweites Konto «WILL BE»."""
+        row = con.execute("SELECT COALESCE(kind,'standard') FROM portfolios WHERE id=?", (pid,)).fetchone()
+        if not row or row[0] != "savings":
+            return
+        raw = str(b.get("asset") or "").strip()[:40] or tx["asset"]
+        for (a,) in con.execute("SELECT DISTINCT asset FROM transactions WHERE portfolio_id=?", (pid,)):
+            if a.upper() == raw.upper():
+                raw = a
+                break
+        tx.update(asset=raw, asset_class="cash")
+
     def _add_manual(self, b):
         tx = normalize_tx(b, config.BASE)
         tx.update(source=str(b.get("source") or "Manuell"), asset_class=b.get("asset_class", "etf"),
                   name=b.get("name", ""))
-        with_hashes([tx])
-        tx["hash"] += f"-{time.time()}"
+        pid = self._pid(b)
         with db_tx() as con:
+            self._account_name(con, pid, b, tx)
+            with_hashes([tx])
+            tx["hash"] += f"-{time.time()}"
             ensure_asset(con, tx)
             con.execute("""INSERT INTO transactions
                            (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash)
                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
-                        (self._pid(b), tx["date"], tx["type"], tx["asset"], tx["quantity"], tx["price"],
+                        (pid, tx["date"], tx["type"], tx["asset"], tx["quantity"], tx["price"],
                          tx["currency"], tx["fee"], tx["total"], tx["source"], tx["note"], tx["hash"]))
         spawn(refresh_prices)
         return self._send(200, {"ok": True})
@@ -853,9 +896,12 @@ class Handler(BaseHTTPRequestHandler):
     def _edit_tx(self, tx_id, b):
         tx = normalize_tx(b, config.BASE)
         with db_tx() as con:
-            if not con.execute("SELECT 1 FROM transactions WHERE id=?", (tx_id,)).fetchone():
+            row = con.execute("SELECT portfolio_id FROM transactions WHERE id=?", (tx_id,)).fetchone()
+            if not row:
                 return self._send(404, {"error": "Transaktion nicht gefunden"})
-            ensure_asset(con, dict(asset=tx["asset"], asset_class=b.get("asset_class", "etf"), name=""))
+            tx["asset_class"] = b.get("asset_class", "etf")
+            self._account_name(con, row[0], b, tx)
+            ensure_asset(con, dict(asset=tx["asset"], asset_class=tx["asset_class"], name=""))
             con.execute("""UPDATE transactions SET date=?, type=?, asset=?, quantity=?, price=?, currency=?,
                            fee=?, total=?, source=?, note=? WHERE id=?""",
                         (tx["date"], tx["type"], tx["asset"], tx["quantity"], tx["price"], tx["currency"], tx["fee"],

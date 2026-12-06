@@ -10,6 +10,7 @@ plus any other CSV through column mapping, and PDF statements from Finpension an
 - Live prices and exchange rates from Yahoo Finance (no API key), refreshed every 4 h
 - Valuation in your base currency (default CHF), cost basis by the average-cost method
 - Duplicate detection: the same file (or an IBKR statement plus a Flex Query) can be imported repeatedly
+- Savings accounts with pots: import bank statements (e.g. Will Be), track interest and split the balance into pots
 - Light/dark mode, works on phones too
 - Savings tips & retirement: tax estimate, pillar 3a status, FIRE and pension calculators, deadlines (canton of Zurich)
 - UI in German and English
@@ -37,7 +38,7 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
    change vs. the previous day), money invested and profit, below that the development over time, the allocation and
    all positions – each with its price change over the last 24 hours in percent.
 4. **Set goals** – enter a [target quantity](#target-quantity-goal-per-holding) per holding and see what is still
-   missing at the current price.
+   missing at the current price. Savings accounts get [pots](#savings-accounts-and-pots) with a savings goal.
 
 <table>
   <tr>
@@ -329,6 +330,22 @@ Click a holding → enter a *Target quantity*, e.g. 1 BTC or 100 units of VWRA. 
 much is missing and what it costs at the current price. The *Holdings* table then gets a *To target* column with the
 missing amount, the missing quantity and your progress, plus the cost to reach all targets below it. Fees are not
 included. Targets apply per portfolio; clear the field to remove a target.
+
+## Savings accounts and pots
+For savings accounts, create a portfolio of type **Savings accounts with pots** (tab *+* or *Settings → Portfolios*).
+
+- **Import:** export the account statement as CSV (e.g. from Will Be; columns *Buchungsdatum*, *Buchungstext*,
+  *Betrag*, *Saldo in CHF*) and import it – it is detected automatically. The import dialog has a *Savings account
+  name* (default “Will Be”), so several savings accounts can live in the same portfolio. Credits become deposits,
+  payments become withdrawals and account closings (“Abschluss”) become interest. Name and address from the booking
+  text are not stored. Manual deposits: *+ Transaction*, type *Deposit*, asset = account name.
+- **Performance:** as for pillar 3a – total value, *Paid in*, *Gain since start* (= interest minus fees) and the
+  development over time. Each account appears as its own holding with its interest.
+- **Pots:** use *+ Pot* to create e.g. “Emergency fund”, “Holidays” or “Car”, optionally with a savings goal and a
+  progress bar. *Move money* (or *+ Add* / *− Take out* on a pot) moves an amount of one account from “unallocated”
+  into a pot, between pots or back. A pot can hold money from several accounts. The money stays on the account –
+  balance and interest do not change; new interest goes to “unallocated”. Transfers can be undone; a deleted pot
+  releases its money. If a withdrawal leaves more money in the pots than on the account, a notice appears.
 
 ## Pillar 3a: Finpension and VIAC
 

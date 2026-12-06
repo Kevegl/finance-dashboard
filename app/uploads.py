@@ -27,7 +27,7 @@ def pdf_text(data):
     return r.stdout.decode("utf-8", "replace")
 
 
-def parse_uploaded_files(files):
+def parse_uploaded_files(files, account=None):
     """files: [{name, data(base64)}] mit PDFs, ZIPs (mit PDFs/CSVs) oder CSVs."""
     pdfs, csvs, seen = [], [], set()
     total = [0]
@@ -86,7 +86,7 @@ def parse_uploaded_files(files):
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:       # z.B. Excel-Export unter Windows
             text = raw.decode("cp1252", "replace")
-        r = importers.parse(text)
+        r = importers.parse(text, account=account)
         if r["needs_mapping"]:
             skipped.append(f"{n}: Format nicht erkannt – CSV einzeln importieren und Spalten zuordnen")
             continue

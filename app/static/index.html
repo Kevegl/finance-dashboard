@@ -139,6 +139,20 @@
     </article>
   </section>
 
+  <article class="card" id="potsCard" hidden>
+    <div class="card-head">
+      <div>
+        <h2>Töpfe</h2>
+        <span class="hint">Verteile das Guthaben deiner Sparkonten auf Töpfe – das Geld bleibt auf dem Konto.</span>
+      </div>
+      <div class="filters">
+        <button class="btn small ghost" id="btnPotMove">Geld verschieben</button>
+        <button class="btn small" id="btnPotNew">+ Topf</button>
+      </div>
+    </div>
+    <div id="pots"></div>
+  </article>
+
   <article class="card">
     <div class="card-head">
       <h2>Positionen</h2>
@@ -356,8 +370,12 @@
           <option value="relai">Relai (Bitcoin)</option>
           <option value="ibkr">Interactive Brokers (Activity Statement / Flex Query)</option>
           <option value="finpension">Finpension 3a (CSV)</option>
+          <option value="bank">Sparkonto – Kontoauszug (CSV, z.B. Will Be)</option>
           <option value="generic">Anderer Anbieter – Spalten zuordnen</option>
         </select>
+      </label>
+      <label class="field" id="impAccountField" hidden>Name des Sparkontos
+        <input id="impAccount" maxlength="40" placeholder="Will Be">
       </label>
     </div>
     <label class="drop" id="drop">
@@ -408,7 +426,7 @@
     <label class="field">Datum<input type="date" name="date" required></label>
     <label class="field">Typ<select name="type"><option value="buy">Kauf</option><option value="sell">Verkauf</option><option value="dividend">Dividende</option><option value="tax">Quellensteuer</option><option value="interest">Zins</option><option value="fee">Gebühr</option><option value="deposit">Einzahlung</option><option value="withdrawal">Auszahlung</option><option value="transfer">Transfer</option></select></label>
     <label class="field">Asset / Symbol<input name="asset" required placeholder="BTC, VWRA …"></label>
-    <label class="field">Kategorie<select name="asset_class"><option value="etf">ETF / Fonds</option><option value="stock">Aktie</option><option value="crypto">Krypto</option><option value="bond">Anleihe</option><option value="other">Andere</option></select></label>
+    <label class="field">Kategorie<select name="asset_class"><option value="etf">ETF / Fonds</option><option value="stock">Aktie</option><option value="crypto">Krypto</option><option value="bond">Anleihe</option><option value="cash">Konto / Cash</option><option value="other">Andere</option></select></label>
     <label class="field">Menge<input type="number" step="any" name="quantity" inputmode="decimal"></label>
     <label class="field">Kurs<input type="number" step="any" name="price" inputmode="decimal"></label>
     <label class="field">Gebühr<input type="number" step="any" name="fee" inputmode="decimal" value="0"></label>
@@ -434,11 +452,47 @@
         <span><b>Normales Portfolio</b><small>Aktien, ETFs, Krypto … Gewinn = Wert minus investiertes Kapital.</small></span></label>
       <label class="kind-opt"><input type="radio" name="pfKind" value="3a">
         <span><b>Säule 3a / Vorsorgekonto</b><small>Mit Einzahlungen und Kontoguthaben. Zeigt „Selbst einbezahlt“ und „Gewinn seit Beginn“ – Fondswechsel und Transfers sind neutral.</small></span></label>
+      <label class="kind-opt"><input type="radio" name="pfKind" value="savings">
+        <span><b>Sparkonten mit Töpfen</b><small>Ein oder mehrere Sparkonten (z.B. Will Be) mit Zinsen. Das Guthaben lässt sich auf Töpfe wie „Ferien“ oder „Notgroschen“ verteilen.</small></span></label>
     </div>
   </div>
   <div class="dlg-foot">
     <button class="btn ghost" id="pfNewCancel">Abbrechen</button>
     <button class="btn primary" id="pfNewOk">Anlegen</button>
+  </div>
+</dialog>
+
+<!-- Topf anlegen / bearbeiten -->
+<dialog id="dlgPot" class="dlg confirm">
+  <form class="dlg-head" method="dialog"><h3 id="potTitle">Neuer Topf</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
+  <div class="dlg-body">
+    <label class="field">Name<input id="potName" maxlength="40" placeholder="z.B. Ferien, Notgroschen, Auto"></label>
+    <label class="field">Sparziel (optional)<input id="potTarget" type="number" step="any" min="0" inputmode="decimal">
+      <span class="hint">Betrag, den du in diesem Topf ansparen möchtest. Leer = kein Ziel.</span></label>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost danger" id="potDelete" hidden>Topf löschen</button>
+    <button class="btn ghost" data-close="dlgPot">Abbrechen</button>
+    <button class="btn primary" id="potSave">Speichern</button>
+  </div>
+</dialog>
+
+<!-- Geld zwischen Töpfen verschieben -->
+<dialog id="dlgPotMove" class="dlg">
+  <form class="dlg-head" method="dialog"><h3>Geld verschieben</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
+  <div class="dlg-body form-grid">
+    <label class="field" style="grid-column: 1 / -1">Sparkonto<select id="pmAccount"></select></label>
+    <label class="field">Von<select id="pmFrom"></select></label>
+    <label class="field">Nach<select id="pmTo"></select></label>
+    <label class="field">Betrag<input id="pmAmount" type="number" step="0.01" min="0" inputmode="decimal">
+      <span class="hint" id="pmAvail"></span></label>
+    <label class="field">Datum<input id="pmDate" type="date"></label>
+    <label class="field" style="grid-column: 1 / -1">Notiz<input id="pmNote" maxlength="120"></label>
+    <p class="err" id="pmErr" hidden style="grid-column: 1 / -1"></p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" data-close="dlgPotMove">Abbrechen</button>
+    <button class="btn primary" id="pmSave">Verschieben</button>
   </div>
 </dialog>
 

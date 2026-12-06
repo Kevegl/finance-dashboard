@@ -8,6 +8,7 @@ from config import FLOW_TYPES
 from validate import import_problem, sane_price
 from store import db_tx, get_setting
 from prices import Series
+import pots as pots_mod
 
 
 def cash_effect(t, amount):
@@ -192,8 +193,37 @@ def compute_summary(pid):
         ))
     # Portfolios mit erfassten Ein-/Auszahlungen (z.B. Säule 3a): Kontoguthaben und eigene Einlagen
     flow_txs = any(t["type"] in FLOW_TYPES for t in txs)
-    has_flows = kind == "3a" and flow_txs      # nur 3a-Portfolios rechnen mit Einzahlungen und Kontoguthaben
+    # 3a- und Sparkonto-Portfolios rechnen mit Einzahlungen und Kontoguthaben
+    has_flows = (kind == "3a" and flow_txs) or (kind == "savings" and bool(txs))
     flows = None
+    accounts = {}
+    if kind == "savings":
+        # Sparkonten: jedes Konto (Asset) ist eine Position mit Saldo; Gewinn = Zinsen minus Gebühren
+        for t in txs:
+            a = accounts.setdefault(t["asset"], dict(balance=0.0, net=0.0, interest=0.0, fees=0.0, sources=set()))
+            eff = cash_effect(t, t["total_base"])
+            a["balance"] += eff
+            a["sources"].add(t["source"])
+            if t["type"] in FLOW_TYPES:
+                a["net"] += eff
+            elif t["type"] == "interest":
+                a["interest"] += t["total_base"]
+            elif t["type"] == "fee":
+                a["fees"] += abs(t["total_base"])
+        holdings = []
+        for sym, a in accounts.items():
+            meta_a = assets.get(sym, {})
+            bal = a["balance"] if abs(a["balance"]) >= 0.005 else 0.0
+            gain = a["interest"] - a["fees"]
+            holdings.append(dict(
+                symbol=sym, name=meta_a.get("name") or sym, asset_class="cash", ticker="", manual_price=None,
+                color_slot=meta_a.get("color_slot", 0), news_query="", quantity=bal, cost=a["net"],
+                avg_price=None, avg_ccy=config.BASE, price=1.0, price_ccy=config.BASE, price_source="Konto",
+                change_24h=None, price_error=None, value=bal, gain=gain,
+                gain_pct=gain / a["net"] * 100 if a["net"] > 0 else None,
+                realized=0.0, dividends=0.0, taxes=0.0, interest=a["interest"], acct_fees=a["fees"],
+                sources=sorted(a["sources"]), basis_missing=False, is_cash=True, is_account=True,
+                target_qty=None, target_missing=None, unit_base=None, target_cost=None, target_cost_ccy=None))
     if has_flows:
         cash = sum(cash_effect(t, t["total_base"]) for t in txs)
         if -1.0 < cash < 0:     # Rundungsreste aus Belegen (z.B. −0.11 nach Saldierung) – kein echtes Minus
@@ -206,17 +236,20 @@ def compute_summary(pid):
         flows = dict(cash=cash, deposits=dep, withdrawals=wd, transfer_in=t_in, transfer_out=t_out,
                      own=dep - wd, net=net)
         h = next((x for x in holdings if x["symbol"] == "CASH"), None)
-        if h is None:
+        if kind == "savings":
+            pass                       # Kontoguthaben steht bereits je Konto in den Positionen
+        elif h is None:
             a = assets.get("CASH", {})
             h = dict(symbol="CASH", name=a.get("name") or "Konto", asset_class="cash", ticker="", manual_price=None,
                      color_slot=a.get("color_slot", 7), news_query="", cost=0.0, avg_price=None, avg_ccy=config.BASE,
                      price_error=None, realized=0.0, dividends=0.0, taxes=0.0, interest=0.0, acct_fees=0.0,
                      sources=[])
             holdings.append(h)
-        h.update(name="Kontoguthaben", asset_class="cash", quantity=cash if abs(cash) >= 0.005 else 0.0,
-                 price=1.0, price_ccy=config.BASE, price_source="Konto", change_24h=None, value=cash, cost=cash, gain=0.0, gain_pct=None,
-                 avg_price=1.0, avg_ccy=config.BASE, is_cash=True,
-                 target_qty=None, target_missing=None, unit_base=None, target_cost=None, target_cost_ccy=None)
+        if kind != "savings":
+            h.update(name="Kontoguthaben", asset_class="cash", quantity=cash if abs(cash) >= 0.005 else 0.0,
+                     price=1.0, price_ccy=config.BASE, price_source="Konto", change_24h=None, value=cash, cost=cash,
+                     gain=0.0, gain_pct=None, avg_price=1.0, avg_ccy=config.BASE, is_cash=True,
+                     target_qty=None, target_missing=None, unit_base=None, target_cost=None, target_cost_ccy=None)
     holdings.sort(key=lambda h: -h["value"])
     total_value = sum(h["value"] for h in holdings)
     total_cost = sum(h["cost"] for h in holdings if h["quantity"] > 0 and not h.get("is_cash"))
@@ -279,6 +312,11 @@ def compute_summary(pid):
         if history and holdings:  # letzter Punkt = aktuelle Bewertung
             history[-1][1] = round(total_value, 2)
 
+    pot_info = None
+    if kind == "savings":
+        with db_tx() as con:
+            pot_info = pots_mod.pot_state(con, pid, {s: round(a["balance"], 2) for s, a in accounts.items()},
+                                          {h["symbol"]: h["name"] for h in holdings})
     pos_value = total_value - (flows["cash"] if flows else 0.0)
     stale = [m["ticker"] for m in meta.values() if m.get("error")]
     last_ok = max([m["fetched_at"] for m in meta.values() if m.get("fetched_at") and not m.get("error")] or [0])
@@ -310,4 +348,5 @@ def compute_summary(pid):
         price_errors=stale, fx_missing=fx_missing, invalid_tx=len(invalid_tx),
         basis_missing=sorted(h["symbol"] for h in holdings if h.get("basis_missing")),
         last_refresh=last_ok or None,
+        pots=pot_info,
     )

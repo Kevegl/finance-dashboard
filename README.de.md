@@ -11,6 +11,7 @@ Importiert CSV-Exporte von **Relai** (Bitcoin) und **Interactive Brokers** (ETFs
 - Bewertung in Basiswährung (Standard CHF), Kostenbasis nach Durchschnittskosten-Methode
 - Duplikat-Erkennung: dieselbe Datei (oder IBKR-Statement + Flex Query) kann mehrfach importiert werden
 - Hell/Dunkel-Modus, funktioniert auch auf dem Handy
+- Sparkonten mit Töpfen: Kontoauszüge (z.B. Will Be) importieren, Zinsen verfolgen und das Guthaben auf Töpfe verteilen
 - Spartipps & Vorsorge: Steuer-Schätzung, 3a-Stand, FIRE-/Pensionsrechner und Fristen (Kanton Zürich)
 
 Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. Probleme oder Wünsche bitte als
@@ -33,7 +34,7 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
    (mit der Veränderung zum Vortag), investiertes Geld und Gewinn, darunter die Entwicklung über die Zeit, die
    Aufteilung und alle Positionen – jeweils mit der Kursveränderung der letzten 24 Stunden in Prozent.
 4. **Ziele setzen** – pro Position eine [Wunschanzahl](#wunschanzahl-ziel-pro-position) eintragen und sehen, was dir
-   zum aktuellen Kurs noch fehlt.
+   zum aktuellen Kurs noch fehlt. Für Sparkonten gibt es [Töpfe](#sparkonten-und-töpfe) mit Sparziel.
 
 <table>
   <tr>
@@ -316,6 +317,23 @@ Position anklicken → *Wunschanzahl* eintragen, z.B. 1 BTC oder 100 Anteile VWR
 wie viel noch fehlt und was das zum aktuellen Kurs kostet. In der Tabelle *Positionen* erscheint dann die Spalte
 *Bis Ziel* mit dem fehlenden Betrag, der fehlenden Menge und dem Fortschritt; darunter die Kosten bis zu allen Zielen.
 Gebühren sind nicht eingerechnet. Das Ziel gilt pro Portfolio; Feld leeren = Ziel entfernen.
+
+## Sparkonten und Töpfe
+Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+* oder *Einstellungen → Portfolios*).
+
+- **Import:** Den Kontoauszug als CSV exportieren (z.B. bei Will Be; Spalten *Buchungsdatum*, *Buchungstext*,
+  *Betrag*, *Saldo in CHF*) und importieren – wird automatisch erkannt. Im Import-Dialog steht der *Name des
+  Sparkontos* (Standard „Will Be“); so lassen sich mehrere Sparkonten im selben Portfolio führen. Gutschriften werden
+  zu Einzahlungen, Zahlungen zu Auszahlungen und Abschlüsse zu Zinsen. Name und Adresse aus dem Buchungstext werden
+  nicht gespeichert. Einzahlungen von Hand: *+ Transaktion*, Typ *Einzahlung*, Asset = Name des Kontos.
+- **Wertentwicklung:** wie bei der Säule 3a – Gesamtwert, *Selbst einbezahlt*, *Gewinn seit Beginn* (= Zinsen minus
+  Gebühren) und der Verlauf über die Zeit. Jedes Konto erscheint als eigene Position mit seinem Zins.
+- **Töpfe:** Mit *+ Topf* z.B. „Notgroschen“, „Ferien“ oder „Auto“ anlegen, optional mit Sparziel und
+  Fortschrittsbalken. Mit *Geld verschieben* (bzw. *+ Einlegen* / *− Entnehmen* am Topf) einen Betrag eines Kontos
+  aus „nicht zugeteilt“ in einen Topf, zwischen Töpfen oder zurück verschieben. Ein Topf kann Geld von mehreren Konten
+  enthalten. Das Geld bleibt auf dem Konto – Kontostand und Zinsen ändern sich nicht; neue Zinsen landen bei „nicht
+  zugeteilt“. Verschiebungen lassen sich rückgängig machen; ein gelöschter Topf gibt sein Geld wieder frei.
+  Liegt nach einer Auszahlung mehr in den Töpfen als auf dem Konto, erscheint ein Hinweis.
 
 ## Säule 3a: Finpension und VIAC
 

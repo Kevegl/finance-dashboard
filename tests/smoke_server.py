@@ -87,6 +87,32 @@ def auth_flow(call, rc):
     print("✓ Anmeldeprotokoll, Zwei-Faktor, Wiederherstellungscode, Sperre, Sicherung ohne auth_*")
 
 
+def savings_flow(call):
+    """Sparkonto-Portfolio mit Kontoauszug (erfundene Beispieldatei) und Töpfen über die API."""
+    pid = call("/api/portfolios", {"name": "Sparen", "kind": "savings"})["id"]
+    text = (ROOT / "beispiel-csv" / "sparkonto_willbe.csv").read_text(encoding="utf-8-sig")
+    prev = call("/api/import/preview", {"text": text, "portfolio": pid, "account": "Sparkonto"})
+    assert prev["provider"] == "bank" and prev["count_new"] == 15, prev
+    r = call("/api/import/commit", {"text": text, "portfolio": pid, "account": "Sparkonto"})
+    assert r["imported"] == 15, r
+    s = call(f"/api/summary?p={pid}")
+    assert s["kind"] == "savings" and abs(s["kpis"]["value"] - 7644.10) < 0.005, s["kpis"]
+    pot = call("/api/pots", {"portfolio": pid, "name": "Ferien", "target": 2000})["id"]
+    call("/api/pots/move", {"portfolio": pid, "account": "Sparkonto", "to": pot, "amount": 800})
+    call("/api/pots/move", {"portfolio": pid, "account": "Sparkonto", "to": pot, "amount": 99999}, expect=400)
+    call("/api/pots/update", {"portfolio": pid, "id": pot, "name": "Reisen", "target": 1600})
+    st = call(f"/api/summary?p={pid}")["pots"]
+    assert st["pots"][0]["name"] == "Reisen" and st["pots"][0]["amount"] == 800 and st["pots"][0]["progress"] == 50, st
+    call("/api/pots/move/delete", {"portfolio": pid, "id": st["moves"][0]["id"]})
+    call("/api/pots/delete", {"portfolio": pid, "id": pot})
+    st = call(f"/api/summary?p={pid}")["pots"]
+    assert st["pots"] == [] and st["moves"] == [] and abs(st["free"] - 7644.10) < 0.005, st
+    backup = call("/api/backup")
+    assert "pots" in backup and "pot_moves" in backup
+    call("/api/portfolios/delete", {"id": pid})
+    print("  Sparkonto mit Töpfen: OK")
+
+
 def main():
     data = tempfile.mkdtemp(prefix="fd-server-")
     env = {k: v for k, v in os.environ.items() if k not in ("FD_LOCAL", "FD_DOCKER", "FD_REPO_DIR")}
@@ -140,6 +166,8 @@ def main():
 
         total = 0
         for f in sorted((ROOT / "beispiel-csv").glob("*.csv")):
+            if f.name.startswith("sparkonto"):        # Sparkonto: unten in einem eigenen Portfolio
+                continue
             body = {"text": f.read_text(encoding="utf-8-sig")}
             prev = call("/api/import/preview", body)
             if prev.get("needs_mapping"):
@@ -165,6 +193,7 @@ def main():
         assert t["target_missing"] == 0 and t["target_cost"] == 0 and t2["kpis"]["target_count"] == 1, t
         call(path, dict(keep, target_qty=""), method="PUT")
         assert call("/api/summary")["kpis"]["target_count"] == 0
+        savings_flow(call)
         auth_flow(call, rc)
         print(f"✓ Server-Modus: {total} Transaktionen importiert, {len(s['holdings'])} Positionen")
     finally:
