@@ -1,0 +1,4 @@
+Gutschrift / Belastung;Datum;Valuta;Buchungstext;Zusatzinfos Buchung;Name Auftraggeber / Begünstigter;Adresse Auftraggeber / Begünstigter;Konto / Bank;Mitteilung / Referenz;Zusatzinfos Transaktion;Betrag;Saldo
+Gutschrift per 31.12.2025;31.12.2025;31.12.2025;Zinsabschluss;;;;;;;2.80;1102.80
+Belastung per 20.09.2025;20.09.2025;20.09.2025;Zahlungsausgang;;Max Muster;Musterweg 1 8000 Zürich;CH0000;Übertrag;;-400.00;1100.00
+Gutschrift per 01.07.2025;01.07.2025;01.07.2025;Zahlungseingang;;Max Muster;Musterweg 1 8000 Zürich;CH0000;Sparen;;1500.00;1500.00

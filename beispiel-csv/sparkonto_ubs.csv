@@ -1,0 +1,17 @@
+Kontonummer:;0000 00123456.40X;
+IBAN:;CH00 0000 0000 0000 0000 0;
+Von:;2025-07-01;
+Bis:;2025-12-31;
+Anfangssaldo:;0.00;
+Schlusssaldo:;6'038.15;
+Bewertet in:;CHF;
+Anzahl Transaktionen in diesem Zeitraum:;5;
+
+Abschlussdatum;Abschlusszeit;Buchungsdatum;Valutadatum;Währung;Belastung;Gutschrift;Einzelbetrag;Saldo;Transaktions-Nr.;Beschreibung1;Beschreibung2;Beschreibung3;Fussnoten
+2025-12-31;;2025-12-31;2025-12-31;CHF;;8.70;;6038.15;9930000000000005;Zins;;;
+2025-12-31;;2025-12-31;2025-12-31;CHF;-3.05;;;6029.45;9930000000000004;Verrechnungssteuer;;;
+2025-11-03;10:12:44;2025-11-03;2025-11-03;CHF;-1500.00;;;6032.50;9930000000000003;Übertrag;Auf Privatkonto;;
+2025-10-01;;2025-10-01;2025-10-01;CHF;;2500.00;;7532.50;9930000000000002;Sammelgutschrift;;;
+;;;;;;;1500.00;;;Muster Lohn;;;
+;;;;;;;1000.00;;;Bonus;;;
+2025-07-01;;2025-07-01;2025-07-01;CHF;;5032.50;;5032.50;9930000000000001;Gutschrift;Eröffnung;;

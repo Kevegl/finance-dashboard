@@ -1,0 +1,9 @@
+Kontoauszug bis: 31.12.2025 ;;;
+Kontonummer: 000.000.00;;;
+Bezeichnung: Sparkonto;;;
+Saldo: CHF 1804.55;;;
+
+Datum;Buchungstext;Betrag;Valuta
+31.12.25;Zinsgutschrift;4.55;31.12.25
+10.10.25;Zahlung an Privatkonto;-200.00;10.10.25
+01.07.25;Zahlungseingang;2000.00;01.07.25

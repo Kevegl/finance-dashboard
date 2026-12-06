@@ -442,6 +442,29 @@ class SavingsPots(unittest.TestCase):
         self.assertAlmostEqual(st["free"], 7644.10 - 500, places=2)
         self.assertEqual(st["over"], [])
 
+    def test_swiss_bank_formats(self):
+        """Erfundene Kontoauszüge im Format verschiedener Schweizer Banken: Bank erkannt, Summe = Schlusssaldo."""
+        expect = {"zkb": ("ZKB", 9314.35, 4), "ubs": ("UBS", 6038.15, 5), "ubs_en": ("UBS", 3506.15, 3),
+                  "postfinance": ("PostFinance", 2601.10, 4), "raiffeisen": ("Raiffeisen", 2205.40, 3),
+                  "migrosbank": ("Migros Bank / Valiant", 1804.55, 3), "neon": ("Neon", 750.0, 2),
+                  "yuh": ("Yuh", 1050.0, 2), "bcv": ("BCV", 1253.25, 3), "bekb": ("BEKB", 1102.80, 3),
+                  "bancastato": ("BancaStato", 1501.90, 3), "willbe": ("Will Be", 7644.10, 15)}
+        for key, (bank, total, n) in expect.items():
+            with self.subTest(bank=key):
+                text = (ROOT / "beispiel-csv" / f"sparkonto_{key}.csv").read_text(encoding="utf-8-sig")
+                r = importers.parse(text)
+                self.assertEqual((r["provider"], r["bank"], r["skipped"]), ("bank", bank, []))
+                self.assertEqual(len(r["transactions"]), n)
+                self.assertAlmostEqual(sum(t["total"] for t in r["transactions"]), total, places=2)
+                self.assertTrue(all(t["asset"] == bank for t in r["transactions"]))   # Standardname = Bank
+                if key not in ("neon", "yuh"):          # diese Beispiele enthalten keinen Zins
+                    self.assertIn("interest", {t["type"] for t in r["transactions"]})
+        ubs = importers.parse((ROOT / "beispiel-csv" / "sparkonto_ubs.csv").read_text(encoding="utf-8-sig"))
+        self.assertEqual([t["type"] for t in ubs["transactions"]][-1], "tax")       # Verrechnungssteuer
+        # Wertpapier-Dateien bleiben bei ihrem Importer
+        gen = importers.parse((ROOT / "beispiel-csv" / "generisch_beispiel.csv").read_text(encoding="utf-8-sig"))
+        self.assertNotEqual(gen["provider"], "bank")
+
     def test_two_accounts(self):
         self.import_sample("Konto A")
         self.import_sample("Konto B")

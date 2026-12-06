@@ -95,7 +95,7 @@ function assignColors(holdings) {
 }
 const colorOf = (h) => slotColor(COLOR[h.symbol] ?? h.color_slot);
 const typeName = (t) => ({ buy: L("Kauf", "Buy"), sell: L("Verkauf", "Sell"), dividend: L("Dividende", "Dividend"),
-  tax: L("Quellensteuer", "Withholding tax"), interest: L("Zins", "Interest"), fee: L("Gebühr", "Fee"),
+  tax: state.summary?.kind === "savings" ? L("Verrechnungssteuer", "Withholding tax") : L("Quellensteuer", "Withholding tax"), interest: L("Zins", "Interest"), fee: L("Gebühr", "Fee"),
   deposit: L("Einzahlung", "Deposit"), withdrawal: L("Auszahlung", "Withdrawal"), transfer: "Transfer" }[t] || t);
 const className = (c) => ({ etf: L("ETF / Fonds", "ETF / Funds"), stock: L("Aktien", "Stocks"), crypto: L("Krypto", "Crypto"),
   bond: L("Anleihen", "Bonds"), cash: "Cash", other: L("Andere", "Other") }[c] || c);
@@ -276,7 +276,7 @@ function renderKpis(s, intro) {
   const savings = s.kind === "savings";
   const parts = savings ? [] : [L("Dividenden ", "Dividends ") + amt(k.dividends)];
   if (interest) parts.push(L("Zinsen ", "Interest ") + amt(interest));
-  if (k.taxes) parts.push(L("Quellensteuer ", "Withholding tax ") + signed(k.taxes));
+  if (k.taxes) parts.push((savings ? L("Verrechnungssteuer ", "Withholding tax ") : L("Quellensteuer ", "Withholding tax ")) + signed(k.taxes));
   if (acct) parts.push(L("Kontogebühren ", "Account fees ") + signed(-acct));
   if (!savings) parts.push(L("realisiert ", "realised ") + signed(k.realized));
   else if (!interest) parts.push(L("Noch keine Zinsen", "No interest yet"));
@@ -591,6 +591,7 @@ function openImport() {
   $("#impFile").value = ""; $("#dropText").textContent = L("CSV-, PDF- oder ZIP-Dateien hierher ziehen oder klicken", "Drop CSV, PDF or ZIP files here or click");
   $("#impResult").innerHTML = ""; $("#impMapping").hidden = true; $("#impCommit").disabled = true;
   showAccountField();
+  $("#impAccount").placeholder = L("leer = Name der Bank", "empty = name of the bank");
   $("#dlgImport").showModal();
 }
 window.openImport = openImport;
@@ -683,7 +684,8 @@ function renderMapping(r) {
 function renderPreview(r) {
   const tx = r.transactions;
   showAccountField(r.provider);
-  const pname = { bank: L("Kontoauszug (Sparkonto)", "Bank statement (savings account)"), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
+  if (r.provider === "bank" && r.bank) $("#impAccount").placeholder = r.bank === "Bankkonto" ? L("Sparkonto", "Savings account") : r.bank;
+  const pname = { bank: L(`Kontoauszug ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(Bank)"}`, `Bank statement ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(bank)"}`), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
     pdf: L("PDF-Belege", "PDF statements"), mixed: L("Mehrere Formate", "Several formats"), generic: L("Eigenes Format", "Custom format"), standard: L("Standard-Format", "Standard format") }[r.provider] || r.provider;
   const rows = tx.slice(0, 200).map((t) => `<tr class="${t.duplicate ? "dup" : ""}">
       <td>${dateCH(t.date)}</td><td>${esc(typeName(t.type))}</td><td title="${esc(t.name || "")}">${esc(t.asset)}${t.name && t.name !== t.asset ? `<div class="hint">${esc(t.name)}</div>` : ""}</td>

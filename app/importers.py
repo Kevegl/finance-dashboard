@@ -747,12 +747,81 @@ def parse_documents(docs):
 # --------------------------------------------------------------------------
 # Sparkonto: Kontoauszug einer Bank als CSV (z.B. Will Be: Buchungsdatum, Buchungstext, Betrag, Saldo in CHF)
 # --------------------------------------------------------------------------
-SAVINGS_DEFAULT_ACCOUNT = "Will Be"
+SAVINGS_DEFAULT_ACCOUNT = "Sparkonto"
+
+# Spaltennamen der Schweizer Banken (DE/FR/IT/EN), normalisiert mit norm(). Reihenfolge = Priorität.
+# Quellen der Formate: Will Be (echter Export), Open-Source-Parser kokonut-ch/SwissBankCsvParser und bank2ynab.
+BANK_COLS = {
+    "date": ["buchungsdatum", "bookingdate", "booked at", "datum", "date", "dataregistrazione",
+             "datadiregistrazione", "data", "abschlussdatum", "tradedate", "dataoperazione",
+             "datadelloperazione", "executiondate", "datedecomptabilisation", "datedcriture"],
+    "valuta": ["valutadatum", "valuta", "valuedate", "valutadate", "datadivaluta", "datavaluta", "datevaleur"],
+    "text": ["buchungstext", "avisierungstext", "notificationtext", "textedenotification", "testodiavviso",
+             "beschreibung1", "description1", "descrizione1", "text", "testodicontabilizzazione",
+             "transactions", "activityname", "description", "beschreibung", "libell", "libelle"],
+    "extra": ["zahlungszweck", "mitteilungreferenz", "details", "beschreibung2", "description2", "descrizione2",
+              "subject", "zusatzinfosbuchung"],
+    "amount": ["betrag", "amount", "creditdebitamount", "importodellatransazione", "montant", "importo"],
+    "debit": ["belastung", "belastungchf", "lastschriftinchf", "lastschrift", "debitinchf", "debit", "dbitenchf",
+              "debitenchf", "addebiti", "addebito", "addebitoinchf", "soll"],
+    "credit": ["gutschrift", "gutschriftchf", "gutschriftinchf", "creditinchf", "credit", "crditenchf",
+               "creditenchf", "accrediti", "accredito", "accreditoinchf", "haben"],
+    "single": ["einzelbetrag", "individualamount", "importosingolo", "montantindividuel"],
+    "currency": ["whrung", "whg", "ccy", "currency", "moneta", "devise", "debitcurrency"],
+    "planned": ["geplanteumstze"],
+}
+BANK_COLS = {k: [norm(c) for c in v] for k, v in BANK_COLS.items()}
+# Spalten von Wertpapier- oder Krypto-Exporten: solche Dateien sind kein Kontoauszug
+_SECURITIES = {"menge", "anzahl", "quantity", "kurs", "price", "symbol", "ticker", "isin", "wertpapier", "btcamount",
+               "buyamount", "shares", "stck"}
+# Erkennung der Bank (für die Anzeige und als Standardname des Kontos): (Name, nötige Spalten, Vorspann-Text)
+BANKS = [
+    ("Will Be", {"geplanteumstze", "buchungstext"}, None),
+    ("ZKB", {"zkbreferenz"}, None),
+    ("ZKB", {"belastungchf", "gutschriftchf"}, None),
+    ("UBS", {"einzelbetrag"}, None), ("UBS", {"individualamount"}, None), ("UBS", {"transaktionsnr"}, None),
+    ("UBS", {"ntransazione"}, None), ("UBS", {"ndetransaction"}, None), ("UBS", {"bankingrelationship"}, None),
+    ("PostFinance", {"avisierungstext"}, None), ("PostFinance", {"notificationtext"}, None),
+    ("PostFinance", {"textedenotification"}, None), ("PostFinance", {"lastschriftinchf"}, None),
+    ("PostFinance", {"testodiavviso"}, None),
+    ("Raiffeisen", {"bookedat", "creditdebitamount"}, None),
+    ("Neon", {"originalamount", "spaces"}, None),
+    ("Yuh", {"activitytype", "debitcurrency"}, None),
+    ("BCV", {"executiondate", "transactions"}, None),
+    ("BEKB", {"gutschriftbelastung"}, None),
+    ("BancaStato", {"addebiti", "accrediti"}, None),
+    ("Migros Bank / Valiant", {"datum", "buchungstext", "betrag", "valuta"}, "kontonummer"),
+]
+
+
+def _bank_header(rows, limit=40):
+    """Sucht die Kopfzeile eines Kontoauszugs (auch nach Vorspann-Zeilen wie «Konto:;CH…»).
+    Liefert (zeilennummer, {rolle: spalte}, bankname) oder None."""
+    for i, r in enumerate(rows[:limit]):
+        h = [norm(c) for c in r]
+        hs = set(h)
+        if len([c for c in h if c]) < 3:
+            continue
+
+        def col(role):
+            for cand in BANK_COLS[role]:
+                if cand in h:
+                    return h.index(cand)
+            return None
+        ix = {k: col(k) for k in BANK_COLS}
+        has_amount = ix["amount"] is not None or ix["debit"] is not None or ix["credit"] is not None
+        if ix["date"] is None or not has_amount:
+            continue
+        pre = " ".join(" ".join(x) for x in rows[:i]).lower()
+        bank = next((name for name, need, pre_kw in BANKS if need <= hs and (not pre_kw or pre_kw in norm(pre))), None)
+        if not bank and (ix["text"] is None or hs & _SECURITIES):
+            continue
+        return i, ix, bank or "Bankkonto"
+    return None
 
 
 def is_bank_statement(rows):
-    h = {norm(c) for c in rows[0]}
-    return {"buchungsdatum", "buchungstext", "betrag"} <= h and bool({"saldoinchf", "saldo", "valutadatum"} & h)
+    return _bank_header(rows) is not None
 
 
 _ADDR_ZIP = re.compile(r"\b\d{4,5}\s+\S")
@@ -760,8 +829,8 @@ _COUNTRY = re.compile(r"^(switzerland|schweiz|suisse|svizzera|ch|liechtenstein|l
 
 
 def _bank_note(text):
-    """Kurze Notiz aus dem mehrzeiligen Buchungstext: Art der Buchung (1. Zeile) und ein allfälliger Zahlungszweck.
-    Name und Adresse (Zeilen bis zur PLZ bzw. zum Land) und die Auftragsnummer werden weggelassen."""
+    """Kurze Notiz aus dem (evtl. mehrzeiligen) Buchungstext: Art der Buchung (1. Zeile) und ein allfälliger
+    Zahlungszweck. Name und Adresse (Zeilen bis zur PLZ bzw. zum Land) und die Auftragsnummer werden weggelassen."""
     lines = [x.strip() for x in str(text or "").splitlines() if x.strip()]
     if not lines:
         return ""
@@ -774,44 +843,66 @@ def _bank_note(text):
     return " – ".join([head] + extra)[:120]
 
 
+_INTEREST = re.compile(r"^(konto)?abschluss|zins|interest|int[ée]r[êe]ts?|interess|habenzins", re.I)
+_TAX = re.compile(r"verrechnungssteuer|withholding|imp[ôo]t anticip|imposta preventiva", re.I)
+_FEE = re.compile(r"geb[üu]hr|spesen|preis f[üu]r|kontof[üu]hrung|frais|\bfees?\b|commission|spese|kosten", re.I)
+
+
+def _bank_type(text, amt):
+    t = str(text or "").strip()
+    if _TAX.search(t):
+        return "tax"
+    if _INTEREST.search(t):
+        return "interest" if amt > 0 else "fee"
+    if _FEE.search(t) and amt < 0:
+        return "fee"
+    return "deposit" if amt > 0 else "withdrawal"
+
+
 def parse_bank_statement(rows, account=None):
-    head = rows[0]
-    ix = {k: find_col(head, *c) for k, c in {
-        "date": ("buchungsdatum",), "valuta": ("valutadatum",), "planned": ("geplante umsätze",),
-        "text": ("buchungstext",), "amount": ("betrag",), "ref": ("referenz-nr.", "referenz")}.items()}
-    acc = (account or "").strip()[:40] or SAVINGS_DEFAULT_ACCOUNT
-    pdate = date_parser_for([cell(r, ix["date"]) for r in rows[1:]])
+    """Kontoauszug einer Schweizer Bank (Will Be, ZKB, UBS, PostFinance, Raiffeisen, Migros Bank, Valiant, Neon,
+    Yuh, BCV, BEKB, BancaStato u.a.) -> Ein-/Auszahlungen, Zinsen und Gebühren eines Kontos."""
+    found = _bank_header(rows)
+    if not found:
+        raise ImportErrorDetail("Kontoauszug nicht erkannt (Spalten 'Buchungsdatum', 'Buchungstext' und 'Betrag' fehlen).")
+    hi, ix, bank = found
+    head = rows[hi]
+    acc = (account or "").strip()[:40] or (bank if bank != "Bankkonto" else SAVINGS_DEFAULT_ACCOUNT)
+    data = rows[hi + 1:]
+    pdate = date_parser_for([cell(r, ix["date"]) for r in data])
+    hdr_ccy = next((m.group(1) for c in head for m in [re.search(r"\b([A-Z]{3})\b", c)] if m and m.group(1) in FIAT), None)
     out, skipped = [], []
-    for n, r in enumerate(rows[1:], start=2):
+    for n, r in enumerate(data, start=hi + 2):
         if ix["planned"] is not None and cell(r, ix["planned"]).strip():
             skipped.append(f"Zeile {n}: geplante Buchung übersprungen")
             continue
+        raw_amt = cell(r, ix["amount"]) if ix["amount"] is not None else ""
+        deb = parse_num(cell(r, ix["debit"])) if ix["debit"] is not None else None
+        cre = parse_num(cell(r, ix["credit"])) if ix["credit"] is not None else None
+        if deb or cre:
+            amt = (abs(cre) if cre else 0.0) - (abs(deb) if deb else 0.0)
+        else:
+            amt = parse_num(raw_amt)
         d = pdate(cell(r, ix["date"])) or (pdate(cell(r, ix["valuta"])) if ix["valuta"] is not None else None)
+        if not amt:
+            continue            # Fortsetzungs-, Detail- (Einzelbetrag), Summen-, Leer- und Fusszeilen
         if not d:
             skipped.append(f"Zeile {n}: Datum unlesbar")
             continue
-        raw = cell(r, ix["amount"])
-        amt = parse_num(raw)
-        if amt is None:
-            skipped.append(f"Zeile {n}: unvollständig")
-            continue
-        if not amt:
-            continue
-        m = re.search(r"\b([A-Z]{3})\b", raw)
-        ccy = m.group(1) if m and m.group(1) in FIAT else "CHF"
-        text = cell(r, ix["text"])
-        first = (text.strip().splitlines() or [""])[0].strip().lower()
-        if first.startswith(("abschluss", "zins", "kontoabschluss")):
-            typ = "interest" if amt > 0 else "fee"
-        elif re.search(r"geb[üu]hr|spesen", first):
-            typ = "fee"
-        else:
-            typ = "deposit" if amt > 0 else "withdrawal"
-        out.append(dict(date=d, type=typ, asset=acc, name=acc, asset_class="cash", quantity=0.0, price=0.0,
-                        currency=ccy, fee=0.0, total=amt,
-                        source=acc, note=_bank_note(text)))
+        ccy = cell(r, ix["currency"]).upper() if ix["currency"] is not None else ""
+        if ccy not in FIAT:
+            m = re.search(r"\b([A-Z]{3})\b", raw_amt)
+            ccy = m.group(1) if m and m.group(1) in FIAT else (hdr_ccy or "CHF")
+        text = cell(r, ix["text"]) if ix["text"] is not None else ""
+        note = _bank_note(text)
+        extra = cell(r, ix["extra"]).strip() if ix["extra"] is not None else ""
+        if extra and extra not in note:
+            note = (note + " – " + extra.splitlines()[0].strip() if note else extra)[:120]
+        out.append(dict(date=d, type=_bank_type(text.strip().splitlines()[0] if text.strip() else extra, amt),
+                        asset=acc, name=acc, asset_class="cash", quantity=0.0, price=0.0,
+                        currency=ccy, fee=0.0, total=amt, source=acc, note=note))
     out.sort(key=lambda x: x["date"])
-    return out, skipped
+    return out, skipped, bank
 
 
 # --------------------------------------------------------------------------
@@ -821,14 +912,14 @@ def parse_bank_statement(rows, account=None):
 def detect(rows):
     if is_finpension(rows):
         return "finpension"
-    if is_bank_statement(rows):
-        return "bank"
     if is_ibkr_statement(rows):
         return "ibkr"
     if is_ibkr_flex(rows):
         return "ibkr"
     if is_relai(rows):
         return "relai"
+    if is_bank_statement(rows):
+        return "bank"
     return "generic"
 
 
@@ -837,6 +928,7 @@ def parse(text, provider="auto", mapping=None, defaults=None, account=None):
     if len(rows) < 2:
         raise ImportErrorDetail("Die Datei enthält keine Daten.")
     detected = detect(rows) if provider in (None, "", "auto") else provider
+    bank = None
     if detected == "ibkr":
         txs, skipped = parse_ibkr_statement(rows) if is_ibkr_statement(rows) else parse_ibkr_flex(rows)
     elif detected == "relai":
@@ -844,9 +936,7 @@ def parse(text, provider="auto", mapping=None, defaults=None, account=None):
     elif detected == "finpension":
         txs, skipped = parse_finpension(rows)
     elif detected == "bank":
-        if not is_bank_statement(rows):
-            raise ImportErrorDetail("Kontoauszug nicht erkannt (Spalten 'Buchungsdatum', 'Buchungstext' und 'Betrag' fehlen).")
-        txs, skipped = parse_bank_statement(rows, account)
+        txs, skipped, bank = parse_bank_statement(rows, account)
     else:
         auto = guess_mapping(rows[0])
         if not mapping and all(auto.get(k) for k in ("date", "asset", "quantity", "total", "source")):
@@ -857,4 +947,4 @@ def parse(text, provider="auto", mapping=None, defaults=None, account=None):
                         sample=rows[1:6], mapping=guess_mapping(rows[0]), transactions=[], skipped=[])
         txs, skipped = parse_generic(rows, mapping, defaults or {})
     return dict(provider=detected, needs_mapping=False, transactions=txs, skipped=skipped,
-                headers=rows[0], sample=[])
+                headers=rows[0], sample=[], bank=bank)

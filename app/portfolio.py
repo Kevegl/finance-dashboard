@@ -200,7 +200,8 @@ def compute_summary(pid):
     if kind == "savings":
         # Sparkonten: jedes Konto (Asset) ist eine Position mit Saldo; Gewinn = Zinsen minus Gebühren
         for t in txs:
-            a = accounts.setdefault(t["asset"], dict(balance=0.0, net=0.0, interest=0.0, fees=0.0, sources=set()))
+            a = accounts.setdefault(t["asset"], dict(balance=0.0, net=0.0, interest=0.0, fees=0.0, taxes=0.0,
+                                                     sources=set()))
             eff = cash_effect(t, t["total_base"])
             a["balance"] += eff
             a["sources"].add(t["source"])
@@ -210,18 +211,20 @@ def compute_summary(pid):
                 a["interest"] += t["total_base"]
             elif t["type"] == "fee":
                 a["fees"] += abs(t["total_base"])
+            elif t["type"] == "tax":           # Verrechnungssteuer auf Zinsen
+                a["taxes"] -= abs(t["total_base"])
         holdings = []
         for sym, a in accounts.items():
             meta_a = assets.get(sym, {})
             bal = a["balance"] if abs(a["balance"]) >= 0.005 else 0.0
-            gain = a["interest"] - a["fees"]
+            gain = a["interest"] - a["fees"] + a["taxes"]
             holdings.append(dict(
                 symbol=sym, name=meta_a.get("name") or sym, asset_class="cash", ticker="", manual_price=None,
                 color_slot=meta_a.get("color_slot", 0), news_query="", quantity=bal, cost=a["net"],
                 avg_price=None, avg_ccy=config.BASE, price=1.0, price_ccy=config.BASE, price_source="Konto",
                 change_24h=None, price_error=None, value=bal, gain=gain,
                 gain_pct=gain / a["net"] * 100 if a["net"] > 0 else None,
-                realized=0.0, dividends=0.0, taxes=0.0, interest=a["interest"], acct_fees=a["fees"],
+                realized=0.0, dividends=0.0, taxes=a["taxes"], interest=a["interest"], acct_fees=a["fees"],
                 sources=sorted(a["sources"]), basis_missing=False, is_cash=True, is_account=True,
                 target_qty=None, target_missing=None, unit_base=None, target_cost=None, target_cost_ccy=None))
     if has_flows:

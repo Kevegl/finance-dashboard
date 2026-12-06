@@ -11,7 +11,7 @@ Importiert CSV-Exporte von **Relai** (Bitcoin) und **Interactive Brokers** (ETFs
 - Bewertung in Basiswährung (Standard CHF), Kostenbasis nach Durchschnittskosten-Methode
 - Duplikat-Erkennung: dieselbe Datei (oder IBKR-Statement + Flex Query) kann mehrfach importiert werden
 - Hell/Dunkel-Modus, funktioniert auch auf dem Handy
-- Sparkonten mit Töpfen: Kontoauszüge (z.B. Will Be) importieren, Zinsen verfolgen und das Guthaben auf Töpfe verteilen
+- Sparkonten mit Töpfen: Kontoauszüge Schweizer Banken (z.B. ZKB, UBS, PostFinance, Raiffeisen, Will Be) importieren, Zinsen verfolgen und das Guthaben auf Töpfe verteilen
 - Spartipps & Vorsorge: Steuer-Schätzung, 3a-Stand, FIRE-/Pensionsrechner und Fristen (Kanton Zürich)
 
 Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. Probleme oder Wünsche bitte als
@@ -321,11 +321,19 @@ Gebühren sind nicht eingerechnet. Das Ziel gilt pro Portfolio; Feld leeren = Zi
 ## Sparkonten und Töpfe
 Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+* oder *Einstellungen → Portfolios*).
 
-- **Import:** Den Kontoauszug als CSV exportieren (z.B. bei Will Be; Spalten *Buchungsdatum*, *Buchungstext*,
-  *Betrag*, *Saldo in CHF*) und importieren – wird automatisch erkannt. Im Import-Dialog steht der *Name des
-  Sparkontos* (Standard „Will Be“); so lassen sich mehrere Sparkonten im selben Portfolio führen. Gutschriften werden
-  zu Einzahlungen, Zahlungen zu Auszahlungen und Abschlüsse zu Zinsen. Name und Adresse aus dem Buchungstext werden
-  nicht gespeichert. Einzahlungen von Hand: *+ Transaktion*, Typ *Einzahlung*, Asset = Name des Kontos.
+- **Import:** Den Kontoauszug im E-Banking als CSV exportieren und importieren – Bank und Spalten werden automatisch
+  erkannt. Unterstützt sind **Will Be, ZKB, UBS** (deutsches und neueres englisches Format), **PostFinance,
+  Raiffeisen, Migros Bank, Valiant, Neon, Yuh, BCV, BEKB und BancaStato**; andere Banken funktionieren meist auch,
+  sofern die Datei Spalten wie *Datum*, *Buchungstext* und *Betrag* bzw. *Belastung*/*Gutschrift* hat (deutsch,
+  französisch, italienisch oder englisch, auch mit Vorspann-Zeilen). Im Import-Dialog steht der *Name des
+  Sparkontos* (leer = Name der Bank); so lassen sich mehrere Sparkonten im selben Portfolio führen. Gutschriften
+  werden zu Einzahlungen, Belastungen zu Auszahlungen, Zinsabschlüsse zu Zinsen, Kontoführungsgebühren zu Gebühren
+  und die Verrechnungssteuer wird abgezogen. Name und Adresse aus mehrzeiligen Buchungstexten werden nicht
+  gespeichert. Einzahlungen von Hand: *+ Transaktion*, Typ *Einzahlung*, Asset = Name des Kontos.
+  Beispieldateien mit erfundenen Werten: `beispiel-csv/sparkonto_*.csv`. Die Formate stammen aus öffentlichen
+  Open-Source-Parsern und konnten nicht bei jeder Bank mit einem echten Export geprüft werden – falls ein Auszug
+  nicht erkannt wird, bitte ein [Issue](https://github.com/Kevegl/finance-dashboard/issues) mit der Kopfzeile (ohne
+  Beträge) eröffnen.
 - **Wertentwicklung:** wie bei der Säule 3a – Gesamtwert, *Selbst einbezahlt*, *Gewinn seit Beginn* (= Zinsen minus
   Gebühren) und der Verlauf über die Zeit. Jedes Konto erscheint als eigene Position mit seinem Zins.
 - **Töpfe:** Mit *+ Topf* z.B. „Notgroschen“, „Ferien“ oder „Auto“ anlegen, optional mit Sparziel und

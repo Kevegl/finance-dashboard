@@ -107,6 +107,16 @@ def savings_flow(call):
     call("/api/pots/delete", {"portfolio": pid, "id": pot})
     st = call(f"/api/summary?p={pid}")["pots"]
     assert st["pots"] == [] and st["moves"] == [] and abs(st["free"] - 7644.10) < 0.005, st
+    # weitere Banken: jede Datei wird ein eigenes Konto (Name der Bank)
+    n = 0
+    for f in sorted((ROOT / "beispiel-csv").glob("sparkonto_*.csv")):
+        if f.name != "sparkonto_willbe.csv":
+            n += call("/api/import/commit", {"text": f.read_text(encoding="utf-8-sig"), "portfolio": pid})["imported"]
+    s = call(f"/api/summary?p={pid}")
+    names = {h["symbol"] for h in s["holdings"]}
+    assert {"Sparkonto", "ZKB", "UBS", "PostFinance", "Raiffeisen", "BCV"} <= names, names
+    assert abs(s["kpis"]["value"] - (7644.10 + 9314.35 + 6038.15 + 3506.15 + 2601.10 + 2205.40 + 1804.55 + 750
+                                      + 1050 + 1253.25 + 1102.80 + 1501.90)) < 0.01, s["kpis"]["value"]
     backup = call("/api/backup")
     assert "pots" in backup and "pot_moves" in backup
     call("/api/portfolios/delete", {"id": pid})

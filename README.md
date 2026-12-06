@@ -10,7 +10,7 @@ plus any other CSV through column mapping, and PDF statements from Finpension an
 - Live prices and exchange rates from Yahoo Finance (no API key), refreshed every 4 h
 - Valuation in your base currency (default CHF), cost basis by the average-cost method
 - Duplicate detection: the same file (or an IBKR statement plus a Flex Query) can be imported repeatedly
-- Savings accounts with pots: import bank statements (e.g. Will Be), track interest and split the balance into pots
+- Savings accounts with pots: import Swiss bank statements (e.g. ZKB, UBS, PostFinance, Raiffeisen, Will Be), track interest and split the balance into pots
 - Light/dark mode, works on phones too
 - Savings tips & retirement: tax estimate, pillar 3a status, FIRE and pension calculators, deadlines (canton of Zurich)
 - UI in German and English
@@ -334,11 +334,17 @@ included. Targets apply per portfolio; clear the field to remove a target.
 ## Savings accounts and pots
 For savings accounts, create a portfolio of type **Savings accounts with pots** (tab *+* or *Settings → Portfolios*).
 
-- **Import:** export the account statement as CSV (e.g. from Will Be; columns *Buchungsdatum*, *Buchungstext*,
-  *Betrag*, *Saldo in CHF*) and import it – it is detected automatically. The import dialog has a *Savings account
-  name* (default “Will Be”), so several savings accounts can live in the same portfolio. Credits become deposits,
-  payments become withdrawals and account closings (“Abschluss”) become interest. Name and address from the booking
-  text are not stored. Manual deposits: *+ Transaction*, type *Deposit*, asset = account name.
+- **Import:** export the account statement as CSV in your e-banking and import it – bank and columns are detected
+  automatically. Supported are **Will Be, ZKB, UBS** (German and newer English format), **PostFinance, Raiffeisen,
+  Migros Bank, Valiant, Neon, Yuh, BCV, BEKB and BancaStato**; other banks usually work too if the file has columns
+  such as *Date*, *Text* and *Amount* or *Debit*/*Credit* (German, French, Italian or English, also with preamble
+  lines). The import dialog has a *Savings account name* (empty = name of the bank), so several savings accounts can
+  live in the same portfolio. Credits become deposits, debits withdrawals, interest closings interest, account fees
+  fees, and withholding tax is deducted. Name and address from multi-line booking texts are not stored. Manual
+  deposits: *+ Transaction*, type *Deposit*, asset = account name. Sample files with made-up values:
+  `beispiel-csv/sparkonto_*.csv`. The formats come from public open-source parsers and could not be checked against a
+  real export for every bank – if a statement is not recognised, please open an
+  [issue](https://github.com/Kevegl/finance-dashboard/issues) with its header line (without amounts).
 - **Performance:** as for pillar 3a – total value, *Paid in*, *Gain since start* (= interest minus fees) and the
   development over time. Each account appears as its own holding with its interest.
 - **Pots:** use *+ Pot* to create e.g. “Emergency fund”, “Holidays” or “Car”, optionally with a savings goal and a

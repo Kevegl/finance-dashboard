@@ -1,0 +1,4 @@
+Valuation date;Banking relationship;Portfolio;Product;IBAN;Ccy.;Date from;Date to;Description;Trade date;Booking date;Value date;Description 1;Description 2;Description 3;Transaction no.;Exchange rate;Individual amount;Debit;Credit;Balance
+31.12.25;0000 00123456;;0000 00123456.40X;CH0000000000000000000;CHF;01.07.25;31.12.25;UBS Savings Account;31.12.25;31.12.25;31.12.25;Interest;;;9930000000000013;;;;6.15;3506.15
+31.10.25;0000 00123456;;0000 00123456.40X;CH0000000000000000000;CHF;01.07.25;31.12.25;UBS Savings Account;31.10.25;31.10.25;31.10.25;Transfer;To current account;;9930000000000012;;;500.00;;3500.00
+01.07.25;0000 00123456;;0000 00123456.40X;CH0000000000000000000;CHF;01.07.25;31.12.25;UBS Savings Account;01.07.25;01.07.25;01.07.25;Credit;Opening;;9930000000000011;;;;4000.00;4000.00

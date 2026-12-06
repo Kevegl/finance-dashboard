@@ -3,6 +3,22 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.6.0
+
+### Neu
+- **Kontoauszüge weiterer Schweizer Banken:** Der Sparkonto-Import erkennt jetzt neben Will Be auch **ZKB, UBS**
+  (deutsches und neueres englisches Format), **PostFinance, Raiffeisen, Migros Bank, Valiant, Neon, Yuh, BCV, BEKB und
+  BancaStato** – inkl. Vorspann-Zeilen, getrennter Belastung/Gutschrift oder Betrag mit Vorzeichen, Spalten auf
+  Deutsch, Französisch, Italienisch oder Englisch, Fortsetzungs- und Detailzeilen (Sammelaufträge). Andere Banken mit
+  ähnlichen Spalten funktionieren meist ebenfalls. Der Name der Bank wird als Kontoname vorgeschlagen.
+- Kontoführungsgebühren werden als Gebühr, die **Verrechnungssteuer** als Steuer erkannt und vom Zinsgewinn abgezogen.
+- Beispieldateien mit erfundenen Werten für jede Bank (`beispiel-csv/sparkonto_*.csv`).
+
+*English:* New: the savings account import now also recognises statements from ZKB, UBS (German and newer English
+format), PostFinance, Raiffeisen, Migros Bank, Valiant, Neon, Yuh, BCV, BEKB and BancaStato (preamble lines,
+separate debit/credit or signed amounts, DE/FR/IT/EN columns); other banks with similar columns usually work too.
+Account fees and withholding tax on interest are recognised.
+
 ## 1.5.0
 
 ### Neu

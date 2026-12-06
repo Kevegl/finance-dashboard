@@ -71,7 +71,7 @@ def parse_uploaded_files(files, account=None):
     if not pdfs and not csvs:
         raise ValueError("Keine PDF- oder CSV-Dateien gefunden")
 
-    txs, skipped, providers = [], [], []
+    txs, skipped, providers, banks = [], [], [], set()
     if pdfs:
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=max(2, min(8, os.cpu_count() or 2))) as ex:
@@ -91,7 +91,9 @@ def parse_uploaded_files(files, account=None):
             skipped.append(f"{n}: Format nicht erkannt – CSV einzeln importieren und Spalten zuordnen")
             continue
         txs += r["transactions"]; skipped += r["skipped"]; providers.append(r["provider"])
+        if r.get("bank"):
+            banks.add(r["bank"])
     txs.sort(key=lambda t: t["date"])
     prov = providers[0] if len(set(providers)) == 1 else "mixed"
     return dict(provider=prov, needs_mapping=False, transactions=txs, skipped=skipped, headers=[], sample=[],
-                files=len(pdfs) + len(csvs))
+                files=len(pdfs) + len(csvs), bank=banks.pop() if len(banks) == 1 else None)

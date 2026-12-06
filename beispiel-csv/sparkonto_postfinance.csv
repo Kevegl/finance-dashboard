@@ -1,0 +1,14 @@
+Von-Datum:;01.07.2025;;;;;
+Bis-Datum:;31.12.2025;;;;;
+Konto:;CH0000000000000000000;;;;;
+Währung:;CHF;;;;;
+;;;;;;
+Datum;Bewegungstyp;Avisierungstext;Gutschrift in CHF;Lastschrift in CHF;Label;Kategorie
+;;;;;;
+31.12.2025;Kontoauszug;Zinsgutschrift;3.10;;;
+31.12.2025;Kontoauszug;Preis für Kontoführung;;-2;;
+15.09.2025;Kontoauszug;Übertrag auf Privatkonto;;-400;;
+01.07.2025;Kontoauszug;Gutschrift Sparen;3000.00;;;
+;;;;;;
+Disclaimer:;;;;;;
+Der Inhalt dieses Dokuments wurde anhand der Filtereinstellungen der Kundinnen und Kunden erstellt.;;;;;;

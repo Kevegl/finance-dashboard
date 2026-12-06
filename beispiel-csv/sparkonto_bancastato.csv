@@ -1,0 +1,4 @@
+Data;Data valuta;Rif.Esterno;Tipo;Testo di contabilizzazione;Addebiti;Accrediti;Saldo
+31.12.2025;31.12.2025;RIF0003;Interessi;Interessi creditori;;1.90;1'501.90
+12.09.2025;12.09.2025;RIF0002;Pagamento;Trasferimento conto privato;500.00;;1'500.00
+01.07.2025;01.07.2025;RIF0001;Bonifico;Versamento risparmio;;2'000.00;2'000.00
