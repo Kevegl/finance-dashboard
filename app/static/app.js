@@ -702,10 +702,15 @@ function renderPreview(r) {
     </div>
     ${r.provider === "bank" && curKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
       "Tip: use a portfolio of type “Savings accounts with pots” for savings accounts – deposits and interest are then counted correctly and you can create pots.")}</p>` : ""}
+    ${r.same_account ? `<p class="err">${L(`${r.same_account.matches} von ${r.same_account.total} Buchungen stehen schon beim Konto „${esc(r.same_account.existing)}“. Ist es dasselbe Konto? Sonst würden sie doppelt gezählt.`,
+      `${r.same_account.matches} of ${r.same_account.total} bookings already exist on the account “${esc(r.same_account.existing)}”. Is it the same account? Otherwise they would be counted twice.`)}
+      <button class="btn small ghost" id="impSameAcc">${L(`Als „${esc(r.same_account.existing)}“ importieren`, `Import as “${esc(r.same_account.existing)}”`)}</button></p>` : ""}
     ${tx.length ? `<div class="preview"><table class="table"><thead><tr><th>${L("Datum", "Date")}</th><th>${L("Typ", "Type")}</th><th>Asset</th>
       <th class="num">${L("Menge", "Quantity")}</th><th class="num">${L("Kurs", "Price")}</th><th class="num">${L("Gebühr", "Fee")}</th><th class="num">${L("Betrag", "Amount")}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>` : `<p class="hint">${L("Keine importierbaren Transaktionen gefunden.", "No importable transactions found.")}</p>`}
     ${r.skipped.length ? `<details><summary>${L("Übersprungene Zeilen anzeigen", "Show skipped rows")}</summary><ul>${r.skipped.slice(0, 200).map((x) => `<li>${esc(trErr(x))}</li>`).join("")}</ul></details>` : ""}`;
+  const same = $("#impSameAcc");
+  if (same) same.onclick = () => { $("#impAccount").value = r.same_account.existing; $("#impAccountField").hidden = false; preview(); };
   $("#impCommit").disabled = !r.count_new;
   $("#impCommit").textContent = r.count_new ? L(`${r.count_new} Transaktionen importieren`, `Import ${r.count_new} transactions`) : L("Importieren", "Import");
 }

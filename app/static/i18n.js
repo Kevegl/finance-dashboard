@@ -300,6 +300,8 @@ const EN_ERR = {
   "Nicht genug Guthaben in der Quelle": "Not enough money in the source",
   "Verschiebung nicht gefunden": "Transfer not found",
   "Rückgängig nicht möglich: Das Geld wurde bereits weiter verschoben.": "Cannot undo: the money has already been moved on.",
+  "Rückgängig nicht möglich: Auf dem Konto liegt nicht mehr genug Guthaben.": "Cannot undo: the account no longer has enough balance.",
+  "Kein Sparkonto-Portfolio": "Not a savings portfolio",
   "Kontoauszug nicht erkannt (Spalten 'Buchungsdatum', 'Buchungstext' und 'Betrag' fehlen).":
     "Bank statement not recognised (columns 'Buchungsdatum', 'Buchungstext' and 'Betrag' missing).",
   "Der Einrichtungscode ist falsch.": "The setup code is wrong.",

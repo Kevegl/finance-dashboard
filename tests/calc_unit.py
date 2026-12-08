@@ -482,5 +482,61 @@ class SavingsPots(unittest.TestCase):
         self.assertAlmostEqual(free["Konto B"], 7644.10 - 250.5, places=2)
 
 
+    def test_bank_detection_and_types(self):
+        """Eigene Transaktionslisten sind kein Kontoauszug; «Mietzins» ist keine Gebühr, Zins inkl. VST kein Steuerabzug."""
+        r = importers.parse("Date,Type,Asset,Amount,Description\n2024-01-02,dividend,NESN,12.5,Dividende\n")
+        self.assertNotEqual(r["provider"], "bank")
+        bt = importers._bank_type
+        self.assertEqual([bt("Mietzins Wohnung", -1500), bt("Hypothekarzins", -800), bt("Zinsabschluss", 3),
+                          bt("Habenzins", 2), bt("Zinsabschluss inkl. Verrechnungssteuer", 12.3),
+                          bt("Verrechnungssteuer", -1.2), bt("Interessi creditori", 1), bt("Kontoführung", -5)],
+                         ["withdrawal", "withdrawal", "interest", "interest", "interest", "tax", "interest", "fee"])
+
+    def test_foreign_currency_pots(self):
+        """Töpfe rechnen in Basiswährung – gleich wie die Anzeige (Kurs am Buchungstag)."""
+        with store.db_tx() as con:
+            con.execute("DELETE FROM prices WHERE ticker='EURCHF=X'")
+            con.execute("INSERT INTO prices(ticker, date, close) VALUES ('EURCHF=X', '2025-01-01', 0.9)")
+            store.ensure_asset(con, dict(asset="Euro-Konto", asset_class="cash", name=""))
+            con.execute("INSERT INTO transactions (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,"
+                        "note,hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (self.pid, "2025-01-02", "deposit", "Euro-Konto", 0, 0, "EUR", 0, 1000, "x", "", "fx-1"))
+        st = portfolio.compute_summary(self.pid)["pots"]
+        self.assertAlmostEqual(st["accounts"][0]["free"], 900.0, places=2)
+        with store.db_tx() as con:
+            p = pots.create_pot(con, self.pid, {"name": "Ferien"})
+            with self.assertRaises(ValueError):          # 950 CHF > 900 CHF frei (früher: < 1000 EUR erlaubt)
+                pots.add_move(con, self.pid, {"account": "Euro-Konto", "to": p, "amount": 950})
+            pots.add_move(con, self.pid, {"account": "Euro-Konto", "to": p, "amount": 900})
+
+    def test_undo_and_rename(self):
+        self.import_sample("Konto A")
+        with store.db_tx() as con:
+            p = pots.create_pot(con, self.pid, {"name": "Ferien"})
+            pots.add_move(con, self.pid, {"account": "Konto A", "to": p, "amount": 7000})
+            pots.add_move(con, self.pid, {"account": "Konto A", "from": p, "amount": 7000})
+            back = con.execute("SELECT MAX(id) FROM pot_moves").fetchone()[0]
+            con.execute("INSERT INTO transactions (portfolio_id,date,type,asset,quantity,price,currency,fee,total,"
+                        "source,note,hash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (self.pid, "2025-12-31", "withdrawal", "Konto A", 0, 0, "CHF", 0, -7000, "x", "", "wd-1"))
+            with self.assertRaises(ValueError):          # Rückgängig würde 7000 zuteilen, es sind nur 644.10 da
+                pots.delete_move(con, self.pid, back)
+            pots.add_move(con, self.pid, {"account": "Konto A", "to": p, "amount": 600})
+            # Konto umbenannt: Zuteilungen wandern mit
+            con.execute("UPDATE transactions SET asset='Konto Neu' WHERE portfolio_id=? AND asset='Konto A'", (self.pid,))
+            pots.rename_account(con, self.pid, "Konto A", "Konto Neu")
+        st = portfolio.compute_summary(self.pid)["pots"]
+        self.assertEqual(st["pots"][0]["by_account"], {"Konto Neu": 600.0})
+        self.assertEqual(st["over"], [])
+        with store.db_tx() as con:          # Konto ohne Buchungen: Geld lässt sich noch aus dem Topf nehmen
+            con.execute("DELETE FROM transactions WHERE portfolio_id=?", (self.pid,))
+            pots.add_move(con, self.pid, {"account": "Konto Neu", "from": p, "amount": 600})
+            with self.assertRaises(ValueError):
+                pots.add_move(con, self.pid, {"account": "Konto Neu", "to": p, "amount": 1})
+            with self.assertRaises(ValueError):          # Töpfe nur in Sparkonto-Portfolios
+                pots.savings_pid(con, {"portfolio": 1})
+            self.assertEqual(pots.savings_pid(con, {"portfolio": self.pid}), self.pid)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

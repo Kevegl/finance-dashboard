@@ -66,13 +66,28 @@ def pot_state(con, pid, balances, names=None):
 
 
 def _balances(con, pid):
-    """Kontostände je Konto (wie in der Übersicht: Einzahlungen, Zinsen + / Auszahlungen, Gebühren −)."""
+    """Kontostände je Konto in Basiswährung, gerundet wie in der Übersicht (Einzahlungen, Zinsen + / Auszahlungen,
+    Gebühren −; Fremdwährungen zum Kurs am Buchungstag wie in compute_summary)."""
+    import config
     from portfolio import cash_effect          # spät importieren: portfolio importiert dieses Modul
-    bal = {}
-    for r in con.execute("SELECT type, asset, total FROM transactions WHERE portfolio_id=?", (pid,)):
-        if isinstance(r["total"], (int, float)) and math.isfinite(r["total"]):
-            bal[r["asset"]] = bal.get(r["asset"], 0.0) + cash_effect(r, r["total"])
-    return bal
+    from prices import Series
+    fx, bal = {}, {}
+    for r in con.execute("SELECT date, type, asset, total, currency FROM transactions WHERE portfolio_id=?", (pid,)):
+        if not (isinstance(r["total"], (int, float)) and math.isfinite(r["total"])):
+            continue
+        rate, ccy = 1.0, r["currency"]
+        if ccy and ccy != config.BASE:
+            if ccy not in fx:
+                fx[ccy] = Series([(x[0], x[1]) for x in con.execute(
+                    "SELECT date, close FROM prices WHERE ticker=? ORDER BY date", (f"{ccy}{config.BASE}=X",))])
+            s = fx[ccy]
+            rate = (s.lookup(r["date"]) if s.v else None) or 1.0
+        bal[r["asset"]] = bal.get(r["asset"], 0.0) + cash_effect(r, r["total"] * rate)
+    return {a: round(v, 2) for a, v in bal.items()}
+
+
+def _free(balances, alloc, account):
+    return balances.get(account, 0.0) - sum(v for (_, a), v in alloc.items() if a == account)
 
 
 def _name(v):
@@ -142,11 +157,13 @@ def add_move(con, pid, body):
     amount = round(amount, 2)
     account = str(body.get("account") or "").strip()
     balances = _balances(con, pid)
-    if account not in balances:
-        raise ValueError("Konto nicht gefunden")
     alloc = _allocations(_moves(con, pid))
+    # Aus einem Topf darf auch von einem Konto ohne Transaktionen mehr entnommen werden (z.B. nach dem Löschen
+    # aller Buchungen) – sonst liesse sich ein solcher Topf nie mehr leeren.
+    if account not in balances and (src is None or not any(a == account for (_, a) in alloc)):
+        raise ValueError("Konto nicht gefunden")
     if src is None:
-        avail = balances[account] - sum(v for (_, a), v in alloc.items() if a == account)
+        avail = _free(balances, alloc, account)
     else:
         avail = alloc.get((src, account), 0.0)
     if amount > avail + EPS:
@@ -157,7 +174,8 @@ def add_move(con, pid, body):
 
 
 def delete_move(con, pid, move_id):
-    """Macht eine Verschiebung rückgängig – nur wenn danach kein Topf ins Minus fällt."""
+    """Macht eine Verschiebung rückgängig – nur wenn danach kein Topf ins Minus fällt und auf dem Konto nicht mehr
+    in Töpfen liegt als vorher bzw. als das Guthaben."""
     try:
         move_id = int(move_id)
     except (TypeError, ValueError):
@@ -165,9 +183,36 @@ def delete_move(con, pid, move_id):
     moves = _moves(con, pid)
     if not any(m["id"] == move_id for m in moves):
         raise ValueError("Verschiebung nicht gefunden")
-    if any(v < -EPS for v in _allocations(moves, skip=move_id).values()):
+    after = _allocations(moves, skip=move_id)
+    if any(v < -EPS for v in after.values()):
         raise ValueError("Rückgängig nicht möglich: Das Geld wurde bereits weiter verschoben.")
+    acc = next(m["account"] for m in moves if m["id"] == move_id)
+    balances = _balances(con, pid)
+    free_after = _free(balances, after, acc)
+    if free_after < -EPS and free_after < _free(balances, _allocations(moves), acc) - EPS:
+        raise ValueError("Rückgängig nicht möglich: Auf dem Konto liegt nicht mehr genug Guthaben.")
     con.execute("DELETE FROM pot_moves WHERE id=? AND portfolio_id=?", (move_id, pid))
+
+
+def rename_account(con, pid, old, new):
+    """Überträgt die Topf-Zuteilungen eines Kontos auf einen neuen Namen, sobald unter dem alten Namen keine
+    Transaktion mehr liegt (Konto umbenannt). Sonst bleiben sie beim alten Konto."""
+    if old == new or con.execute("SELECT 1 FROM transactions WHERE portfolio_id=? AND asset=? LIMIT 1",
+                                 (pid, old)).fetchone():
+        return
+    con.execute("UPDATE pot_moves SET account=? WHERE portfolio_id=? AND account=?", (new, pid, old))
+
+
+def savings_pid(con, body):
+    """Portfolio-ID aus dem Body; muss ein bestehendes Sparkonto-Portfolio sein (kein stiller Rückfall)."""
+    try:
+        pid = int(body.get("portfolio"))
+    except (TypeError, ValueError):
+        raise ValueError("Kein Sparkonto-Portfolio")
+    row = con.execute("SELECT COALESCE(kind,'standard') FROM portfolios WHERE id=?", (pid,)).fetchone()
+    if not row or row[0] != "savings":
+        raise ValueError("Kein Sparkonto-Portfolio")
+    return pid
 
 
 def _today():

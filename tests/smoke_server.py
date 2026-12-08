@@ -117,6 +117,32 @@ def savings_flow(call):
     assert {"Sparkonto", "ZKB", "UBS", "PostFinance", "Raiffeisen", "BCV"} <= names, names
     assert abs(s["kpis"]["value"] - (7644.10 + 9314.35 + 6038.15 + 3506.15 + 2601.10 + 2205.40 + 1804.55 + 750
                                       + 1050 + 1253.25 + 1102.80 + 1501.90)) < 0.01, s["kpis"]["value"]
+    # Derselbe Auszug unter anderem Namen: Hinweis statt stiller Verdopplung
+    prev = call("/api/import/preview", {"text": text, "portfolio": pid, "account": "Will Be Neu"})
+    assert prev["same_account"]["existing"] == "Sparkonto" and prev["same_account"]["matches"] == 15, prev.get("same_account")
+    # Töpfe nur in einem bestehenden Sparkonto-Portfolio
+    call("/api/pots", {"portfolio": 999999, "name": "X"}, expect=400)
+    # Konto umbenennen (alle Buchungen bearbeiten): Topf-Zuteilung wandert mit
+    pot = call("/api/pots", {"portfolio": pid, "name": "Auto"})["id"]
+    call("/api/pots/move", {"portfolio": pid, "account": "ZKB", "to": pot, "amount": 100})
+    for t in call(f"/api/transactions?p={pid}"):
+        if t["asset"] == "ZKB":
+            call(f"/api/transactions/{t['id']}", dict(t, asset="Zürcher KB", portfolio=pid), method="PUT")
+    st = call(f"/api/summary?p={pid}")["pots"]
+    assert st["pots"][0]["by_account"] == {"Zürcher KB": 100.0} and st["over"] == [], st
+    # Aktie «UBS» in einem anderen Portfolio: das Sparkonto wird zu «UBS (Konto)», die Aktie bleibt eine Aktie
+    other = call("/api/portfolios", {"name": "Depot"})["id"]
+    call("/api/transactions", {"portfolio": other, "date": "2025-01-10", "type": "buy", "asset": "UBS",
+                               "asset_class": "stock", "quantity": 10, "price": 25, "total": 250, "currency": "CHF"})
+    s = call(f"/api/summary?p={pid}")
+    names = {h["symbol"] for h in s["holdings"]}
+    assert "UBS (Konto)" in names and "UBS" not in names, names
+    ubs = next(h for h in call(f"/api/summary?p={other}")["holdings"] if h["symbol"] == "UBS")
+    assert ubs["asset_class"] == "stock", ubs
+    r = call("/api/import/commit", {"text": (ROOT / "beispiel-csv" / "sparkonto_ubs.csv").read_text(encoding="utf-8-sig"),
+                                    "portfolio": pid})
+    assert r["imported"] == 0 and r["duplicates"] == 5, r          # erneuter Import: keine Verdopplung
+    call("/api/portfolios/delete", {"id": other})
     backup = call("/api/backup")
     assert "pots" in backup and "pot_moves" in backup
     call("/api/portfolios/delete", {"id": pid})

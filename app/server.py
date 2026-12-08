@@ -749,9 +749,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post_pots(self, path, body):
         """Töpfe eines Sparkonto-Portfolios anlegen, ändern, löschen und Geld zwischen ihnen verschieben."""
-        pid = self._pid(body)
         res = {"ok": True}
         with db_tx() as con:
+            pid = pots.savings_pid(con, body)
             if path == "/api/pots":
                 res["id"] = pots.create_pot(con, pid, body)
             elif path == "/api/pots/update":
@@ -837,12 +837,18 @@ class Handler(BaseHTTPRequestHandler):
                 res["skipped"].append(f"{t.get('date') or '?'} {t.get('asset') or ''}: {why}".strip())
             else:
                 valid.append(t)
-        txs = with_hashes(valid)
+        txs = with_hashes(valid)     # Hash mit dem eingelesenen Kontonamen (auch wenn er unten angepasst wird)
         pid = self._pid(body)
         with db_tx() as con:
+            savings = self._kind(con, pid) == "savings"
+            for t in txs:
+                self._separate_account(con, t, savings or bool(t.get("statement")), commit)
             existing = {r[0] for r in con.execute("SELECT hash FROM transactions WHERE portfolio_id=?", (pid,))}
             for t in txs:
                 t["duplicate"] = t["hash"] in existing
+            same = self._same_account(con, pid, [t for t in txs if t.get("statement") and not t["duplicate"]])
+            if same:
+                res["same_account"] = same
             if commit:
                 new = [t for t in txs if not t["duplicate"]]
                 for t in new:
@@ -860,6 +866,68 @@ class Handler(BaseHTTPRequestHandler):
         res["count_new"] = sum(1 for t in txs if not t["duplicate"])
         res["count_dup"] = len(txs) - res["count_new"]
         return self._send(200, res)
+
+    @staticmethod
+    def _kind(con, pid):
+        row = con.execute("SELECT COALESCE(kind,'standard') FROM portfolios WHERE id=?", (pid,)).fetchone()
+        return row[0] if row else "standard"
+
+    @staticmethod
+    def _separate_account(con, tx, is_account, write=True):
+        """Konten und Wertpapiere teilen sich die (portfolioübergreifende) Asset-Tabelle. Heisst ein Sparkonto wie ein
+        Wertpapier (Konto «UBS» und UBS-Aktie), bekommt das Konto das Symbol «UBS (Konto)» – sonst übernähme das eine
+        Ticker, Anlageklasse und Namen des anderen. Kommt das Wertpapier später dazu, wird das Konto umbenannt
+        (nur mit write=True, also nicht in der Vorschau)."""
+        sym = tx["asset"]
+        row = con.execute("SELECT asset_class, ticker FROM assets WHERE symbol=?", (sym,)).fetchone()
+        if not row:
+            return
+        acct = f"{sym[:32]} (Konto)"
+        if is_account:
+            if row["ticker"] or row["asset_class"] != "cash":
+                tx.update(asset=acct, name=acct if tx.get("name") in (None, "", sym) else tx["name"])
+            return
+        if not write or tx.get("asset_class") == "cash" or row["asset_class"] != "cash" or row["ticker"]:
+            return
+        sav = "SELECT id FROM portfolios WHERE kind='savings'"
+        if not con.execute(f"SELECT 1 FROM transactions WHERE asset=? AND portfolio_id IN ({sav}) LIMIT 1",
+                           (sym,)).fetchone():
+            return
+        con.execute("INSERT OR IGNORE INTO assets(symbol, name, asset_class, ticker, color_slot) "
+                    "SELECT ?, CASE WHEN COALESCE(name,'') IN ('', ?) THEN ? ELSE name END, 'cash', '', color_slot "
+                    "FROM assets WHERE symbol=?", (acct, sym, acct, sym))
+        con.execute(f"UPDATE transactions SET asset=? WHERE asset=? AND portfolio_id IN ({sav})", (acct, sym))
+        con.execute(f"UPDATE pot_moves SET account=? WHERE account=? AND portfolio_id IN ({sav})", (acct, sym))
+        if con.execute("SELECT 1 FROM transactions WHERE asset=? LIMIT 1", (sym,)).fetchone():
+            con.execute("UPDATE assets SET asset_class=? WHERE symbol=?", (tx.get("asset_class") or "etf", sym))
+        else:
+            con.execute("DELETE FROM assets WHERE symbol=?", (sym,))
+
+    @staticmethod
+    def _same_account(con, pid, txs):
+        """Kontoauszug unter einem neuen Kontonamen, dessen Buchungen schon bei einem anderen Konto des Portfolios
+        stehen (z.B. erneuter Import mit anderem Namen): {account, existing, matches} für einen Hinweis, sonst None."""
+        key = lambda d, ty, tot, note: (d, ty, round(tot or 0, 2), (note or "").strip())  # noqa: E731
+        by_acc = {}
+        for t in txs:
+            by_acc.setdefault(t["asset"], []).append(t)
+        for acc, rows in by_acc.items():
+            if con.execute("SELECT 1 FROM transactions WHERE portfolio_id=? AND asset=? LIMIT 1",
+                           (pid, acc)).fetchone():
+                continue
+            have = {}
+            for r in con.execute("SELECT asset, date, type, total, note FROM transactions WHERE portfolio_id=? "
+                                 "AND asset<>?", (pid, acc)):
+                have.setdefault(key(r["date"], r["type"], r["total"], r["note"]), set()).add(r["asset"])
+            hits = {}
+            for t in rows:
+                for a in have.get(key(t["date"], t["type"], t["total"], t.get("note")), ()):
+                    hits[a] = hits.get(a, 0) + 1
+            if hits:
+                best = max(hits, key=hits.get)
+                if hits[best] * 2 >= len(rows):
+                    return dict(account=acc, existing=best, matches=hits[best], total=len(rows))
+        return None
 
     @staticmethod
     def _account_name(con, pid, b, tx):
@@ -882,6 +950,7 @@ class Handler(BaseHTTPRequestHandler):
         pid = self._pid(b)
         with db_tx() as con:
             self._account_name(con, pid, b, tx)
+            self._separate_account(con, tx, self._kind(con, pid) == "savings")
             with_hashes([tx])
             tx["hash"] += f"-{time.time()}"
             ensure_asset(con, tx)
@@ -896,16 +965,21 @@ class Handler(BaseHTTPRequestHandler):
     def _edit_tx(self, tx_id, b):
         tx = normalize_tx(b, config.BASE)
         with db_tx() as con:
-            row = con.execute("SELECT portfolio_id FROM transactions WHERE id=?", (tx_id,)).fetchone()
+            row = con.execute("SELECT portfolio_id, asset FROM transactions WHERE id=?", (tx_id,)).fetchone()
             if not row:
                 return self._send(404, {"error": "Transaktion nicht gefunden"})
+            pid, old_asset = row[0], row[1]
+            savings = self._kind(con, pid) == "savings"
             tx["asset_class"] = b.get("asset_class", "etf")
-            self._account_name(con, row[0], b, tx)
+            self._account_name(con, pid, b, tx)
+            self._separate_account(con, tx, savings)
             ensure_asset(con, dict(asset=tx["asset"], asset_class=tx["asset_class"], name=""))
             con.execute("""UPDATE transactions SET date=?, type=?, asset=?, quantity=?, price=?, currency=?,
                            fee=?, total=?, source=?, note=? WHERE id=?""",
                         (tx["date"], tx["type"], tx["asset"], tx["quantity"], tx["price"], tx["currency"], tx["fee"],
                          tx["total"], str(b.get("source") or "Manuell").strip(), tx["note"], tx_id))
+            if savings:     # Konto umbenannt: Topf-Zuteilungen mitnehmen
+                pots.rename_account(con, pid, old_asset, tx["asset"])
             self._cleanup_assets(con)
         spawn(refresh_prices)
         return self._send(200, {"ok": True})

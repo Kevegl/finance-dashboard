@@ -774,6 +774,8 @@ BANK_COLS = {k: [norm(c) for c in v] for k, v in BANK_COLS.items()}
 # Spalten von Wertpapier- oder Krypto-Exporten: solche Dateien sind kein Kontoauszug
 _SECURITIES = {"menge", "anzahl", "quantity", "kurs", "price", "symbol", "ticker", "isin", "wertpapier", "btcamount",
                "buyamount", "shares", "stck"}
+# Spalten eigener Transaktionslisten (Typ, Asset, Quelle): ohne erkannte Bank kein Kontoauszug, sondern Spalten zuordnen
+_GENERIC = {"asset", "type", "typ", "transactiontype", "art", "source", "quelle", "anbieter"}
 # Erkennung der Bank (für die Anzeige und als Standardname des Kontos): (Name, nötige Spalten, Vorspann-Text)
 BANKS = [
     ("Will Be", {"geplanteumstze", "buchungstext"}, None),
@@ -814,7 +816,7 @@ def _bank_header(rows, limit=40):
             continue
         pre = " ".join(" ".join(x) for x in rows[:i]).lower()
         bank = next((name for name, need, pre_kw in BANKS if need <= hs and (not pre_kw or pre_kw in norm(pre))), None)
-        if not bank and (ix["text"] is None or hs & _SECURITIES):
+        if not bank and (ix["text"] is None or hs & (_SECURITIES | _GENERIC)):
             continue
         return i, ix, bank or "Bankkonto"
     return None
@@ -843,14 +845,16 @@ def _bank_note(text):
     return " – ".join([head] + extra)[:120]
 
 
-_INTEREST = re.compile(r"^(konto)?abschluss|zins|interest|int[ée]r[êe]ts?|interess|habenzins", re.I)
+# «Zins» nur als eigenes Wort bzw. Haben-/Soll-/Sparzins – nicht «Mietzins» oder «Hypothekarzins» (Auszahlungen)
+_INTEREST = re.compile(r"^(konto)?abschluss|\b(haben|soll|spar|kredit|guthaben)?zins|\binterest|"
+                       r"\bint[ée]r[êe]ts?\b|\binteress[ie]", re.I)
 _TAX = re.compile(r"verrechnungssteuer|withholding|imp[ôo]t anticip|imposta preventiva", re.I)
 _FEE = re.compile(r"geb[üu]hr|spesen|preis f[üu]r|kontof[üu]hrung|frais|\bfees?\b|commission|spese|kosten", re.I)
 
 
 def _bank_type(text, amt):
     t = str(text or "").strip()
-    if _TAX.search(t):
+    if _TAX.search(t) and amt < 0:      # positiver Zinsabschluss «inkl. Verrechnungssteuer» ist ein Zins
         return "tax"
     if _INTEREST.search(t):
         return "interest" if amt > 0 else "fee"
@@ -900,7 +904,7 @@ def parse_bank_statement(rows, account=None):
             note = (note + " – " + extra.splitlines()[0].strip() if note else extra)[:120]
         out.append(dict(date=d, type=_bank_type(text.strip().splitlines()[0] if text.strip() else extra, amt),
                         asset=acc, name=acc, asset_class="cash", quantity=0.0, price=0.0,
-                        currency=ccy, fee=0.0, total=amt, source=acc, note=note))
+                        currency=ccy, fee=0.0, total=amt, source=acc, note=note, statement=True))
     out.sort(key=lambda x: x["date"])
     return out, skipped, bank
 

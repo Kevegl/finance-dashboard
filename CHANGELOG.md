@@ -3,6 +3,30 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.6.1
+
+### Behoben
+- **Eigene Transaktionslisten** (z.B. mit Spalten Typ, Asset, Betrag) wurden fälschlich als Kontoauszug auf ein Konto
+  «Sparkonto» gebucht – sie gehen wieder zur Spalten-Zuordnung.
+- **Buchungsart im Kontoauszug:** «Mietzins» oder «Hypothekarzins» sind normale Auszahlungen statt Gebühren; ein
+  positiver «Zinsabschluss inkl. Verrechnungssteuer» zählt als Zins statt als Steuer.
+- **Töpfe bei Konten in Fremdwährung:** Das verfügbare Guthaben wird beim Verschieben in Basiswährung geprüft – gleich
+  wie in der Anzeige.
+- **Sparkonto und gleichnamige Aktie** (z.B. Konto «UBS» und UBS-Aktie in einem anderen Portfolio) teilen sich nicht
+  mehr Ticker und Anlageklasse: Das Konto heisst dann «UBS (Konto)». Erneute Importe erkennen Duplikate weiterhin.
+- **Konto umbenannt** (alle Buchungen bearbeitet): Die Topf-Zuteilungen wandern mit. Aus Töpfen eines Kontos ohne
+  Buchungen lässt sich das Geld wieder entnehmen.
+- **Gleicher Kontoauszug unter anderem Kontonamen:** Die Vorschau warnt, dass die Buchungen schon bei einem Konto
+  stehen, und bietet an, sie diesem Konto zuzuordnen – statt sie doppelt zu zählen.
+- **Verschiebung rückgängig machen** ist nicht mehr möglich, wenn danach mehr in Töpfen läge als auf dem Konto.
+- Töpfe lassen sich nur noch in einem bestehenden Sparkonto-Portfolio anlegen und ändern.
+
+*English:* Fixed: custom transaction lists were imported as a bank statement; rent and mortgage interest were booked
+as fees; pots of foreign-currency accounts were checked in the wrong currency; a savings account and a share with the
+same name (e.g. UBS) shared ticker and class; pot allocations got lost when an account was renamed; re-importing a
+statement under another account name doubled it (now a warning); undoing a pot transfer could over-allocate an
+account; pots could end up in a non-savings portfolio.
+
 ## 1.6.0
 
 ### Neu
