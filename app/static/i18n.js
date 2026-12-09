@@ -95,7 +95,7 @@ const EN = {
   "Gebühr": "Fee",
   "Betrag": "Amount",
   "Seit Kauf": "Since buy",
-  "Heutiger Wert der gekauften Menge gegenüber dem bezahlten Betrag inkl. Gebühren": "Current value of the quantity bought compared with the amount paid incl. fees",
+  "Heutiger Wert der gekauften Menge gegenüber dem bezahlten Betrag inkl. Gebühren, in % und als Betrag": "Current value of the quantity bought compared with the amount paid incl. fees, in % and as an amount",
   "Quelle": "Source",
   "Mehr anzeigen": "Show more",
   "Noch keine Daten": "No data yet",

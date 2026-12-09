@@ -6,12 +6,12 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 ## 1.7.0
 
 ### Neu
-- **Performance seit Kauf** in der Transaktionsliste: Die neue Spalte *Seit Kauf* zeigt für jeden Kauf, wie viel die
-  gekaufte Menge heute mehr oder weniger wert ist als der bezahlte Betrag inkl. Gebühren – in Basiswährung, also mit
-  Wechselkurseffekt. Ohne aktuellen Kurs (nur Kurs des letzten Kaufs bekannt) bleibt die Spalte leer.
+- **Performance seit Kauf** in der Transaktionsliste: Die neue Spalte *Seit Kauf* zeigt für jeden Kauf in Prozent und
+  darunter als Betrag, wie viel die gekaufte Menge heute mehr oder weniger wert ist als der bezahlte Betrag inkl.
+  Gebühren – in Basiswährung, also mit Wechselkurseffekt. Ohne aktuellen Kurs (nur Kurs des letzten Kaufs bekannt) bleibt die Spalte leer.
 
-*English:* New: the transaction list shows each purchase's performance since buying (*Since buy*), based on today's
-value versus the amount paid incl. fees, in the base currency.
+*English:* New: the transaction list shows each purchase's performance since buying (*Since buy*) in percent and as an
+amount, based on today's value versus the amount paid incl. fees, in the base currency.
 
 ## 1.6.1
 

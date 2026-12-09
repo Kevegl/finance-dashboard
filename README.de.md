@@ -36,7 +36,7 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
 3. **Überblick behalten** – Kurse und Wechselkurse werden automatisch aktualisiert. Oben siehst du Gesamtwert
    (mit der Veränderung zum Vortag), investiertes Geld und Gewinn, darunter die Entwicklung über die Zeit, die
    Aufteilung und alle Positionen – jeweils mit der Kursveränderung der letzten 24 Stunden in Prozent.
-   In der Transaktionsliste zeigt die Spalte *Seit Kauf*, wie sich jeder Kauf seither entwickelt hat (inkl. Gebühren).
+   In der Transaktionsliste zeigt die Spalte *Seit Kauf*, wie sich jeder Kauf seither entwickelt hat – in Prozent und als Betrag (inkl. Gebühren).
 4. **Ziele setzen** – pro Position eine [Wunschanzahl](#wunschanzahl-ziel-pro-position) eintragen und sehen, was dir
    zum aktuellen Kurs noch fehlt. Für Sparkonten gibt es [Töpfe](#sparkonten-und-töpfe) mit Sparziel.
 

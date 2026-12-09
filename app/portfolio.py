@@ -323,8 +323,8 @@ def compute_summary(pid):
     pos_value = total_value - (flows["cash"] if flows else 0.0)
     stale = [m["ticker"] for m in meta.values() if m.get("error")]
     last_ok = max([m["fetched_at"] for m in meta.values() if m.get("fetched_at") and not m.get("error")] or [0])
-    # Performance je Kauf seit dem Kaufdatum: heutiger Wert der gekauften Menge gegen den bezahlten Betrag
-    # inkl. Gebühren, beides in Basiswährung (wie «Gewinn» bei den Positionen). Ohne aktuellen Kurs
+    # Performance je Kauf seit dem Kaufdatum (in % und als Betrag): heutiger Wert der gekauften Menge gegen den
+    # bezahlten Betrag inkl. Gebühren, beides in Basiswährung (wie «Gewinn» bei den Positionen). Ohne aktuellen Kurs
     # (nur «letzter Kauf» bekannt) wäre die Zahl bedeutungslos und bleibt leer.
     unit_now = {h["symbol"]: h["unit_base"] for h in holdings
                 if h.get("unit_base") and h.get("price_source") not in ("letzter Kauf", "Konto")}
@@ -332,7 +332,8 @@ def compute_summary(pid):
     for t in txs:
         u = unit_now.get(t["asset"])
         if t["type"] == "buy" and u and t["quantity"] > 0 and t["total_base"] > 0:
-            tx_perf[t["id"]] = (t["quantity"] * u / t["total_base"] - 1) * 100
+            now = t["quantity"] * u
+            tx_perf[t["id"]] = dict(pct=(now / t["total_base"] - 1) * 100, gain=now - t["total_base"])
 
     return dict(
         base=config.BASE,

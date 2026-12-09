@@ -167,9 +167,11 @@ class Summary(unittest.TestCase):
             with store.db_tx() as con:
                 con.execute("UPDATE assets SET manual_price=NULL WHERE symbol='PPP'")
         self.assertEqual(len(perf), 2)                              # nur Käufe
-        buys = sorted(perf.values())
-        self.assertAlmostEqual(buys[0], (1000 / 1500 - 1) * 100)
-        self.assertAlmostEqual(buys[1], (2000 / 1010 - 1) * 100)
+        buys = sorted(perf.values(), key=lambda v: v["pct"])
+        self.assertAlmostEqual(buys[0]["pct"], (1000 / 1500 - 1) * 100)
+        self.assertAlmostEqual(buys[0]["gain"], -500)
+        self.assertAlmostEqual(buys[1]["pct"], (2000 / 1010 - 1) * 100)
+        self.assertAlmostEqual(buys[1]["gain"], 990)
 
     def test_rounding_rest_closes_position(self):
         pid = new_portfolio("Rundung")

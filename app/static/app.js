@@ -506,11 +506,13 @@ function renderSources(s) {
   $("#btnDelSource").hidden = !sel.value;
 }
 
-// Performance eines Kaufs seit dem Kaufdatum (vom Server berechnet, in Basiswährung inkl. Gebühren)
+// Performance eines Kaufs seit dem Kaufdatum (vom Server berechnet, in Basiswährung inkl. Gebühren):
+// Prozent gross, Betrag klein darunter (wie Gewinn/Prozent bei den Positionen, nur umgekehrt gewichtet)
 function perfCell(t) {
   const v = t.type === "buy" ? (state.summary?.tx_perf || {})[t.id] : null;
-  if (v == null) return `<td class="num">–</td>`;
-  return `<td class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${pct(v)}</td>`;
+  if (!v) return `<td class="num">–</td>`;
+  const cls = v.gain > 0 ? "up" : v.gain < 0 ? "down" : "";
+  return `<td class="num ${cls}">${pct(v.pct)}<div class="src-tag">${signed(v.gain)}</div></td>`;
 }
 
 function renderTxs() {
