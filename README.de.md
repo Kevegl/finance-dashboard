@@ -4,7 +4,9 @@
 
 Schlankes, selbst gehostetes Portfolio-Dashboard – lokal auf deinem Computer (Windows, macOS, Linux)
 oder auf einem eigenen Server bzw. im Proxmox-Homelab.
-Importiert CSV-Exporte von **Relai** (Bitcoin) und **Interactive Brokers** (ETFs/Aktien) sowie beliebige andere CSVs per Spalten-Zuordnung.
+Importiert CSV-Exporte von **Relai** (Bitcoin) und **Interactive Brokers** (ETFs/Aktien), PDF-Belege von Finpension
+und VIAC (Säule 3a), Kontoauszüge von **Schweizer Banken** (Sparkonten mit Töpfen) sowie beliebige andere CSVs per
+Spalten-Zuordnung.
 
 - Keine externen Python-Pakete – nur Python 3 + SQLite
 - Live-Kurse und Wechselkurse über Yahoo Finance (ohne API-Key), automatisch alle 4 h
@@ -27,7 +29,8 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
 ## So funktioniert's
 
 1. **Exporte herunterladen** – bei Relai, Interactive Brokers, Finpension oder VIAC die Transaktionen als CSV
-   bzw. die PDF-Belege speichern. Bei anderen Anbietern geht jede CSV-Datei.
+   bzw. die PDF-Belege speichern, für Sparkonten den Kontoauszug aus dem E-Banking. Bei anderen Anbietern geht jede
+   CSV-Datei.
 2. **Importieren** – Datei ins Dashboard ziehen. Es erkennt den Anbieter, zeigt eine Vorschau und überspringt
    Einträge, die schon vorhanden sind. Erst mit dem Klick auf *Importieren* wird etwas gespeichert.
 3. **Überblick behalten** – Kurse und Wechselkurse werden automatisch aktualisiert. Oben siehst du Gesamtwert
@@ -51,6 +54,12 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
 Dashboard mit den Einzahlungen: *Selbst einbezahlt* gegenüber *Gesamtwert*, inklusive Kontoguthaben.
 
 <img src="docs/screenshots/saeule-3a.png" alt="Säule-3a-Portfolio mit Einzahlungen und Wertentwicklung">
+
+**Sparkonten und Töpfe** – Kontoauszüge von ZKB, UBS, PostFinance, Raiffeisen, Will Be und weiteren Banken
+importieren, die Zinsen als Wertentwicklung verfolgen und das Guthaben auf Töpfe wie „Notgroschen“ oder „Ferien“
+verteilen – mit Sparziel und Fortschritt, auch über mehrere Konten hinweg. [Mehr dazu](#sparkonten-und-töpfe)
+
+<img src="docs/screenshots/sparkonten.png" alt="Sparkonten-Portfolio mit Töpfen, Sparzielen und zwei Konten">
 
 **Spartipps & Vorsorge** (Glühbirne oben rechts) – Fristen der nächsten Monate, wie viel 3a-Einzahlungen und
 PK-Einkäufe an Steuern sparen, Gemeindevergleich sowie ein FIRE- und Pensionsrechner. Die Angaben im Profil
@@ -220,9 +229,9 @@ Passwort vergessen: auf der Anmeldeseite mit dem Wiederherstellungscode. Ohne Co
 erscheint wieder die Ersteinrichtung. Weitere Schutzmassnahmen stehen unter [Sicherheit](#sicherheit).
 Von aussen nur über VPN (WireGuard/Tailscale) erreichbar machen, keine Portweiterleitung im Router.
 
-**Sicherung:** Unter *Einstellungen → Sicherung & Wiederherstellung* lädst du eine JSON-Datei mit allen Portfolios, Transaktionen, Ticker-Einstellungen und der Kurshistorie herunter (ohne Passwort). Nach einer Neuinstallation: Zugang einrichten → Sicherung wiederherstellen. Zusätzlich empfohlen: den Container in den Proxmox-Backup-Job aufnehmen.
+**Sicherung:** Unter *Einstellungen → Sicherung & Wiederherstellung* lädst du eine JSON-Datei mit allen Portfolios, Transaktionen, Töpfen, Ticker-Einstellungen und der Kurshistorie herunter (ohne Passwort). Nach einer Neuinstallation: Zugang einrichten → Sicherung wiederherstellen. Zusätzlich empfohlen: den Container in den Proxmox-Backup-Job aufnehmen.
 
-**Mehrere Portfolios:** Über die Tabs oben im Dashboard (+ = neues Portfolio, Doppelklick = umbenennen). Jedes Portfolio hat eigene Transaktionen und Importe; verwalten/löschen unter *Einstellungen → Portfolios*.
+**Mehrere Portfolios:** Über die Tabs oben im Dashboard (+ = neues Portfolio, Doppelklick = umbenennen). Jedes Portfolio hat eigene Transaktionen und Importe; verwalten/löschen unter *Einstellungen → Portfolios*. Beim Anlegen wählst du die Art: *Normales Portfolio* (Aktien, ETFs, Krypto), *Säule 3a / Vorsorgekonto* (rechnet mit den Einzahlungen) oder *Sparkonten mit Töpfen*.
 
 **Update:** am einfachsten im Dashboard unter *Einstellungen → Updates* (siehe unten). Alternativ im Container: `cd /root/finance-dashboard && git pull && bash install.sh` (Daten und Einstellungen bleiben erhalten – sie liegen ausserhalb des Repos in `/var/lib/finance-dashboard` und `/etc/finance-dashboard.env`).
 
@@ -300,6 +309,10 @@ Tipp: Bei IBKR das Statement für ein ganzes Jahr bzw. seit Kontoeröffnung expo
 
 **Andere Anbieter** (Swissquote, PostFinance, Yuh, …): Im Import-Dialog *Anderer Anbieter* wählen und die Spalten (Datum, Asset, Menge, Kurs, Betrag …) zuordnen.
 
+**Kontoauszug einer Bank** (Sparkonto): Im E-Banking das Konto öffnen → Kontobewegungen bzw. Umsätze → Zeitraum wählen
+→ als **CSV** exportieren (bei manchen Banken heisst das Format auch *Excel/CSV*). Dann in ein Portfolio der Art
+*Sparkonten mit Töpfen* importieren – siehe [Sparkonten und Töpfe](#sparkonten-und-töpfe).
+
 ## Kurse & Ticker
 Beim Import wird der Yahoo-Ticker automatisch gesetzt, wenn möglich (BTC → `BTC-CHF`, IBKR mit Börse LSE → `VWRA.L`, SIX → `CHSPI.SW` …).
 Fehlt ein Ticker, wird mit dem letzten Kaufkurs bewertet – ein Hinweis erscheint oben. Klick auf die Position, um den Ticker zu setzen oder einen manuellen Kurs einzutragen.
@@ -341,7 +354,19 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
   aus „nicht zugeteilt“ in einen Topf, zwischen Töpfen oder zurück verschieben. Ein Topf kann Geld von mehreren Konten
   enthalten. Das Geld bleibt auf dem Konto – Kontostand und Zinsen ändern sich nicht; neue Zinsen landen bei „nicht
   zugeteilt“. Verschiebungen lassen sich rückgängig machen; ein gelöschter Topf gibt sein Geld wieder frei.
-  Liegt nach einer Auszahlung mehr in den Töpfen als auf dem Konto, erscheint ein Hinweis.
+  Liegt nach einer Auszahlung mehr in den Töpfen als auf dem Konto, erscheint ein Hinweis. Eine Verschiebung lässt
+  sich nicht rückgängig machen, wenn danach mehr in Töpfen läge als auf dem Konto.
+- **Gut zu wissen:**
+  - Denselben Auszug erneut importieren ist kein Problem – Duplikate werden übersprungen. Wird er versehentlich unter
+    einem anderen Kontonamen importiert, warnt die Vorschau und bietet an, die Buchungen dem bestehenden Konto
+    zuzuordnen, statt sie doppelt zu zählen.
+  - Heisst ein Konto gleich wie eine Aktie in einem anderen Portfolio (z.B. Konto «UBS» und UBS-Aktie), wird es als
+    «UBS (Konto)» geführt, damit sich die beiden nicht Kurs und Anlageklasse teilen.
+  - Wird ein Konto umbenannt (alle Buchungen bearbeitet), wandern die Topf-Zuteilungen mit. Aus Töpfen eines Kontos
+    ohne Buchungen lässt sich das Geld weiterhin entnehmen.
+  - Bei Konten in Fremdwährung rechnen die Töpfe in der Basiswährung, gleich wie die Anzeige.
+  - Eine eigene Transaktionsliste (Spalten wie Typ, Asset, Menge) gilt nicht als Kontoauszug und geht zur
+    Spalten-Zuordnung.
 
 ## Säule 3a: Finpension und VIAC
 

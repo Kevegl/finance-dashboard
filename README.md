@@ -4,7 +4,8 @@
 
 A lean, self-hosted portfolio dashboard – runs locally on your computer (Windows, macOS, Linux) or on your own
 server / Proxmox homelab. Imports CSV exports from **Relai** (Bitcoin) and **Interactive Brokers** (ETFs/stocks),
-plus any other CSV through column mapping, and PDF statements from Finpension and VIAC (Swiss pillar 3a).
+plus any other CSV through column mapping, PDF statements from Finpension and VIAC (Swiss pillar 3a) and account
+statements from **Swiss banks** (savings accounts with pots).
 
 - No external Python packages – just Python 3 and SQLite
 - Live prices and exchange rates from Yahoo Finance (no API key), refreshed every 4 h
@@ -31,7 +32,7 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
 ## How it works
 
 1. **Download your exports** – transactions as CSV (Relai, Interactive Brokers, Finpension) or the PDF statements
-   (VIAC). For other providers any CSV file works.
+   (VIAC), and for savings accounts the account statement from your e-banking. For other providers any CSV file works.
 2. **Import** – drag the file into the dashboard. It recognises the provider, shows a preview and skips entries that
    already exist. Nothing is saved until you click *Import*.
 3. **Keep the overview** – prices and exchange rates update automatically. At the top you see total value (with the
@@ -55,6 +56,12 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
 payments made: *paid in by you* versus *total value*, including cash balance.
 
 <img src="docs/screenshots/saeule-3a.png" alt="Pillar 3a portfolio with payments and performance">
+
+**Savings accounts and pots** – import account statements from ZKB, UBS, PostFinance, Raiffeisen, Will Be and other
+banks, track the interest as performance and split the balance into pots such as “Emergency fund” or “Holidays” –
+with a savings goal and progress, even across several accounts. [More](#savings-accounts-and-pots)
+
+<img src="docs/screenshots/sparkonten.png" alt="Savings portfolio with pots, savings goals and two accounts">
 
 **Savings tips & retirement** (light bulb at the top right) – deadlines for the coming months, how much 3a payments
 and pension-fund buy-ins save in taxes, municipality comparison, and a FIRE and pension calculator. The data in your
@@ -223,12 +230,14 @@ Forgot your password: on the sign-in page with the recovery code. Without a code
 the initial setup then appears again. Further protections are described under [Security](#security).
 Make it reachable from outside only through a VPN (WireGuard/Tailscale), no port forwarding on your router.
 
-**Backup:** Under *Settings → Backup & restore* you download a JSON file with all portfolios, transactions, ticker
-settings and the price history (without the password). After a reinstall: set up your login → restore the backup.
+**Backup:** Under *Settings → Backup & restore* you download a JSON file with all portfolios, transactions, pots,
+ticker settings and the price history (without the password). After a reinstall: set up your login → restore the backup.
 Also recommended: include the container in your Proxmox backup job.
 
 **Multiple portfolios:** Use the tabs at the top of the dashboard (+ = new portfolio, double-click = rename). Each
-portfolio has its own transactions and imports; manage/delete them under *Settings → Portfolios*.
+portfolio has its own transactions and imports; manage/delete them under *Settings → Portfolios*. When creating one
+you choose its type: *Standard portfolio* (stocks, ETFs, crypto), *Pillar 3a / pension account* (works with the
+payments made) or *Savings accounts with pots*.
 
 **Update:** easiest in the dashboard under *Settings → Updates* (see below). Alternatively in the container:
 `cd /root/finance-dashboard && git pull && bash install.sh` (data and settings are kept – they live outside the repo
@@ -312,6 +321,10 @@ are skipped.
 **Other providers** (Swissquote, PostFinance, Yuh, …): in the import dialog choose *Other provider* and map the
 columns (date, asset, quantity, price, amount …).
 
+**Bank account statement** (savings account): in your e-banking open the account → account transactions / movements →
+choose period → export as **CSV** (some banks call the format *Excel/CSV*). Then import it into a portfolio of type
+*Savings accounts with pots* – see [Savings accounts and pots](#savings-accounts-and-pots).
+
 ## Prices & tickers
 On import the Yahoo ticker is set automatically where possible (BTC → `BTC-CHF`, IBKR with exchange LSE →
 `VWRA.L`, SIX → `CHSPI.SW` …). If a ticker is missing, the position is valued at the last purchase price – a notice
@@ -351,7 +364,19 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
   progress bar. *Move money* (or *+ Add* / *− Take out* on a pot) moves an amount of one account from “unallocated”
   into a pot, between pots or back. A pot can hold money from several accounts. The money stays on the account –
   balance and interest do not change; new interest goes to “unallocated”. Transfers can be undone; a deleted pot
-  releases its money. If a withdrawal leaves more money in the pots than on the account, a notice appears.
+  releases its money. If a withdrawal leaves more money in the pots than on the account, a notice appears. A transfer
+  cannot be undone if that would leave more money in the pots than on the account.
+- **Good to know:**
+  - Re-importing the same statement is fine – duplicates are skipped. If it is accidentally imported under another
+    account name, the preview warns you and offers to assign the bookings to the existing account instead of counting
+    them twice.
+  - If an account has the same name as a share in another portfolio (e.g. account “UBS” and UBS shares), it is kept as
+    “UBS (Konto)” so the two do not share price and asset class.
+  - If you rename an account (by editing all its bookings), the pot allocations move along. Money in pots of an account
+    without bookings can still be taken out.
+  - For accounts in a foreign currency, pots work in the base currency, the same as the display.
+  - A custom transaction list (columns such as type, asset, quantity) is not treated as a bank statement and goes to
+    column mapping.
 
 ## Pillar 3a: Finpension and VIAC
 

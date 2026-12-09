@@ -77,6 +77,20 @@ def main():
                                        "name": "Vorsorgefonds Global 100", "quantity": units, "price": nav,
                                        "currency": "CHF", "source": "Manuell"})
             nav *= 1.07
+        # Sparkonten (erfundene Kontoauszüge aus beispiel-csv/) mit Töpfen
+        ps = call("/api/portfolios", {"name": "Sparen", "kind": "savings"})["id"]
+        for f, acc in (("sparkonto_zkb.csv", "ZKB Sparkonto"), ("sparkonto_willbe.csv", "Will Be")):
+            body = {"text": (ROOT / "beispiel-csv" / f).read_text(encoding="utf-8-sig"), "portfolio": ps,
+                    "account": acc}
+            call("/api/import/preview", body)
+            call("/api/import/commit", body)
+        for name, target, moves in (("Notgroschen", 10000, (("ZKB Sparkonto", 6000), ("Will Be", 2000))),
+                                    ("Ferien", 4000, (("ZKB Sparkonto", 1500), ("Will Be", 1200))),
+                                    ("Neues Velo", 2500, (("Will Be", 900),))):
+            pot = call("/api/pots", {"portfolio": ps, "name": name, "target": target})["id"]
+            for acc, amount in moves:
+                call("/api/pots/move", {"portfolio": ps, "account": acc, "from": "free", "to": pot,
+                                        "amount": amount})
         time.sleep(1)
     finally:
         proc.terminate()
