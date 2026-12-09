@@ -295,6 +295,7 @@ const EN_ERR = {
   "Ungültige Zahl": "Invalid number",
   "Ungültiger Portfolio-Typ": "Invalid portfolio type",
   "Topf nicht gefunden": "Pot not found",
+  "Ungültige Reihenfolge": "Invalid order",
   "Zu viele Töpfe": "Too many pots",
   "Quelle und Ziel sind gleich": "Source and destination are the same",
   "Ungültiger Betrag": "Invalid amount",

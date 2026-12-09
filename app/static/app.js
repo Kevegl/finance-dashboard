@@ -830,18 +830,22 @@ function renderPots(s) {
   const accName = Object.fromEntries(P.accounts.map((a) => [a.symbol, a.name]));
   const multi = P.accounts.length > 1;
   const total = P.allocated + Math.max(0, P.free);
-  const parts = P.pots.map((p, i) => ({ v: p.amount, c: potColor(i), n: p.name }));
+  // Farbe nach Anlage-Reihenfolge (ID), damit ein Topf beim Umsortieren seine Farbe behält
+  const ids = P.pots.map((p) => p.id).sort((a, b) => a - b);
+  const colorOf = (p) => potColor(ids.indexOf(p.id));
+  const parts = P.pots.map((p) => ({ v: p.amount, c: colorOf(p), n: p.name }));
   if (P.free > 0) parts.push({ v: P.free, c: cssVar("--border"), n: L("Nicht zugeteilt", "Unallocated") });
   const stack = total > 0 ? `<div class="stack" role="img" aria-label="${esc(L("Aufteilung auf Töpfe", "Split across pots"))}">${parts.filter((x) => x.v > 0)
     .map((x) => `<div style="flex:${x.v};background:${x.c}" title="${esc(x.n)} ${num(x.v / total * 100, 1)} %"></div>`).join("")}</div>` : "";
   const byAcc = (by) => multi ? `<small class="pot-acc">${Object.entries(by).map(([a, v]) => `${esc(accName[a] || a)} ${amt(v, null, { dec: 0 })}`).join(" · ")}</small>` : "";
-  const tiles = P.pots.map((p, i) => {
+  const tiles = P.pots.map((p) => {
     const prog = p.target ? `<div class="pot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.progress)}"
-        aria-label="${esc(L("Fortschritt zum Sparziel", "Progress to savings goal"))}"><i style="width:${p.progress.toFixed(1)}%;background:${potColor(i)}"></i></div>
+        aria-label="${esc(L("Fortschritt zum Sparziel", "Progress to savings goal"))}"><i style="width:${p.progress.toFixed(1)}%;background:${colorOf(p)}"></i></div>
       <small>${p.progress >= 100 ? `<span class="up">✓ ${L("Ziel erreicht", "Goal reached")}</span> · ${amt(p.target, null, { dec: 0 })}`
         : L(`${num(p.progress, 0)} % von ${amt(p.target, null, { dec: 0 })} · noch ${amt(p.target - p.amount, null, { dec: 0 })}`,
           `${num(p.progress, 0)} % of ${amt(p.target, null, { dec: 0 })} · ${amt(p.target - p.amount, null, { dec: 0 })} to go`)}</small>` : "";
-    return `<div class="pot" style="--pc:${potColor(i)}">
+    return `<div class="pot" draggable="${P.pots.length > 1}" data-pot="${p.id}" style="--pc:${colorOf(p)}"
+        ${P.pots.length > 1 ? `title="${L("Mit der Maus ziehen, um die Reihenfolge zu ändern", "Drag with the mouse to change the order")}"` : ""}>
         <div class="pot-head"><i></i><b title="${esc(p.name)}">${esc(p.name)}</b>
           <button class="del edit" data-pot-edit="${p.id}" title="${L("Topf bearbeiten", "Edit pot")}" aria-label="${L("Topf bearbeiten", "Edit pot")}: ${esc(p.name)}">✎</button></div>
         <div class="pot-amt">${amt(p.amount)}</div>${prog}${byAcc(p.by_account)}
@@ -867,6 +871,7 @@ function renderPots(s) {
         <td class="num"><button class="del" data-move-del="${m.id}" title="${L("Rückgängig machen", "Undo")}" aria-label="${L("Verschiebung rückgängig machen", "Undo transfer")}">↺</button></td></tr>`).join("")}
       </tbody></table></div></details>` : "";
   $("#pots").innerHTML = `${stack}${over}<div class="pot-grid">${tiles}${freeTile}</div>${empty}${moves}`;
+  potDrag();
   for (const b of document.querySelectorAll("[data-pot-edit]")) b.onclick = () => openPot(Number(b.dataset.potEdit));
   for (const b of document.querySelectorAll("[data-pot-in]")) b.onclick = () => openPotMove({ to: Number(b.dataset.potIn) });
   for (const b of document.querySelectorAll("[data-pot-out]")) b.onclick = () => openPotMove({ from: Number(b.dataset.potOut) });
@@ -878,6 +883,44 @@ function renderPots(s) {
       toast(L("Verschiebung rückgängig gemacht", "Transfer undone")); load();
     } catch (e) { toast(e.message); }
   };
+}
+// Kacheln der Töpfe mit der Maus verschieben (HTML5 Drag & Drop); «Nicht zugeteilt» bleibt immer am Schluss.
+function potDrag() {
+  const grid = $("#pots .pot-grid");
+  if (!grid) return;
+  const order = () => [...grid.querySelectorAll(".pot[data-pot]")].map((t) => Number(t.dataset.pot));
+  let drag = null, before = null;
+  for (const t of grid.querySelectorAll(".pot[data-pot][draggable=true]")) {
+    t.addEventListener("dragstart", (e) => {
+      if (e.target.closest("button")) return e.preventDefault();
+      drag = t; before = order();
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", t.dataset.pot);      // Firefox startet das Ziehen nur mit Daten
+      requestAnimationFrame(() => t.classList.add("dragging"));
+    });
+    t.addEventListener("dragend", async () => {
+      t.classList.remove("dragging");
+      const now = order(), was = before;
+      drag = before = null;
+      if (!was || now.join() === was.join()) return;
+      try {
+        await api("/api/pots/order", { method: "POST", body: { portfolio: state.pid, order: now } });
+      } catch (e) { toast(e.message); }
+      load();
+    });
+  }
+  grid.ondragover = (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const over = e.target.closest(".pot");
+    if (!over || over === drag) return;
+    if (over.classList.contains("free")) return grid.insertBefore(drag, over);
+    const r = over.getBoundingClientRect();
+    const after = e.clientY > r.bottom ? true : e.clientY < r.top ? false : e.clientX > r.left + r.width / 2;
+    grid.insertBefore(drag, after ? over.nextSibling : over);
+  };
+  grid.ondrop = (e) => { if (drag) e.preventDefault(); };
 }
 function openPot(id = null) {
   const p = id == null ? null : state.summary.pots.pots.find((x) => x.id === id);

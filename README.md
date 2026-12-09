@@ -366,7 +366,8 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
   into a pot, between pots or back. A pot can hold money from several accounts. The money stays on the account –
   balance and interest do not change; new interest goes to “unallocated”. Transfers can be undone; a deleted pot
   releases its money. If a withdrawal leaves more money in the pots than on the account, a notice appears. A transfer
-  cannot be undone if that would leave more money in the pots than on the account.
+  cannot be undone if that would leave more money in the pots than on the account. To change the order of the pots,
+  drag a tile to another position with the mouse.
 - **Good to know:**
   - Re-importing the same statement is fine – duplicates are skipped. If it is accidentally imported under another
     account name, the preview warns you and offers to assign the bookings to the existing account instead of counting

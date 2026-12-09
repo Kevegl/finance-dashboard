@@ -133,6 +133,21 @@ def update_pot(con, pid, body):
                 (_name(body.get("name")), _target(body.get("target")), pot_id))
 
 
+def order_pots(con, pid, order):
+    """Neue Reihenfolge der Töpfe (Liste der Topf-IDs, z.B. nach Ziehen mit der Maus). Töpfe, die in der Liste fehlen
+    (z.B. gerade in einem anderen Fenster angelegt), kommen in bisheriger Reihenfolge ans Ende."""
+    if not isinstance(order, list) or len(order) > MAX_POTS:
+        raise ValueError("Ungültige Reihenfolge")
+    ids = [r[0] for r in con.execute("SELECT id FROM pots WHERE portfolio_id=? ORDER BY sort, id", (pid,))]
+    seen = []
+    for x in order:
+        if _pot(con, pid, x) is None or int(x) in seen:
+            raise ValueError("Ungültige Reihenfolge")
+        seen.append(int(x))
+    for i, pot_id in enumerate(seen + [x for x in ids if x not in seen], 1):
+        con.execute("UPDATE pots SET sort=? WHERE id=?", (i, pot_id))
+
+
 def delete_pot(con, pid, pot_id):
     """Löscht einen Topf; sein Geld wird wieder «nicht zugeteilt». Was aus dem Topf in andere Töpfe verschoben wurde,
     bleibt dort (diese Verschiebungen gelten danach als aus «nicht zugeteilt»)."""

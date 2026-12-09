@@ -411,6 +411,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/pots": "_post_pots",
         "/api/pots/update": "_post_pots",
         "/api/pots/delete": "_post_pots",
+        "/api/pots/order": "_post_pots",
         "/api/pots/move": "_post_pots",
         "/api/pots/move/delete": "_post_pots",
     }
@@ -758,6 +759,8 @@ class Handler(BaseHTTPRequestHandler):
                 pots.update_pot(con, pid, body)
             elif path == "/api/pots/delete":
                 pots.delete_pot(con, pid, body.get("id"))
+            elif path == "/api/pots/order":
+                pots.order_pots(con, pid, body.get("order"))
             elif path == "/api/pots/move":
                 pots.add_move(con, pid, body)
             else:

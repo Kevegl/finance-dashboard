@@ -463,6 +463,22 @@ class SavingsPots(unittest.TestCase):
         self.assertAlmostEqual(st["free"], 7644.10 - 500, places=2)
         self.assertEqual(st["over"], [])
 
+    def test_pot_order(self):
+        self.import_sample("Konto A")
+        with store.db_tx() as con:
+            a, b, c = (pots.create_pot(con, self.pid, {"name": n}) for n in ("A", "B", "C"))
+            pots.order_pots(con, self.pid, [c, a, b])
+        names = lambda: [p["name"] for p in portfolio.compute_summary(self.pid)["pots"]["pots"]]   # noqa: E731
+        self.assertEqual(names(), ["C", "A", "B"])
+        with store.db_tx() as con:
+            pots.order_pots(con, self.pid, [b])                  # fehlende Töpfe bleiben in alter Reihenfolge
+        self.assertEqual(names(), ["B", "C", "A"])
+        with store.db_tx() as con:
+            for bad in ([a, a], [999999], ["x"], "1,2", None):
+                with self.assertRaises(ValueError):
+                    pots.order_pots(con, self.pid, bad)
+        self.assertEqual(names(), ["B", "C", "A"])
+
     def test_swiss_bank_formats(self):
         """Erfundene Kontoauszüge im Format verschiedener Schweizer Banken: Bank erkannt, Summe = Schlusssaldo."""
         expect = {"zkb": ("ZKB", 9314.35, 4), "ubs": ("UBS", 6038.15, 5), "ubs_en": ("UBS", 3506.15, 3),

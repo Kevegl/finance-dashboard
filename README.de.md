@@ -356,7 +356,8 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
   enthalten. Das Geld bleibt auf dem Konto – Kontostand und Zinsen ändern sich nicht; neue Zinsen landen bei „nicht
   zugeteilt“. Verschiebungen lassen sich rückgängig machen; ein gelöschter Topf gibt sein Geld wieder frei.
   Liegt nach einer Auszahlung mehr in den Töpfen als auf dem Konto, erscheint ein Hinweis. Eine Verschiebung lässt
-  sich nicht rückgängig machen, wenn danach mehr in Töpfen läge als auf dem Konto.
+  sich nicht rückgängig machen, wenn danach mehr in Töpfen läge als auf dem Konto. Die Reihenfolge der Töpfe änderst
+  du, indem du eine Kachel mit der Maus an eine andere Stelle ziehst.
 - **Gut zu wissen:**
   - Denselben Auszug erneut importieren ist kein Problem – Duplikate werden übersprungen. Wird er versehentlich unter
     einem anderen Kontonamen importiert, warnt die Vorschau und bietet an, die Buchungen dem bestehenden Konto

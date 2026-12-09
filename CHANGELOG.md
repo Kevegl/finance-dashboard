@@ -9,9 +9,12 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Performance seit Kauf** in der Transaktionsliste: Die neue Spalte *Seit Kauf* zeigt für jeden Kauf in Prozent und
   darunter als Betrag, wie viel die gekaufte Menge heute mehr oder weniger wert ist als der bezahlte Betrag inkl.
   Gebühren – in Basiswährung, also mit Wechselkurseffekt. Ohne aktuellen Kurs (nur Kurs des letzten Kaufs bekannt) bleibt die Spalte leer.
+- **Töpfe sortieren:** Die Kacheln der Töpfe lassen sich mit der Maus an eine andere Stelle ziehen; die Reihenfolge
+  wird gespeichert. Jeder Topf behält dabei seine Farbe, «Nicht zugeteilt» bleibt am Schluss.
 
 *English:* New: the transaction list shows each purchase's performance since buying (*Since buy*) in percent and as an
-amount, based on today's value versus the amount paid incl. fees, in the base currency.
+amount, based on today's value versus the amount paid incl. fees, in the base currency. Pot tiles can be reordered by
+dragging them with the mouse.
 
 ## 1.6.1
 
