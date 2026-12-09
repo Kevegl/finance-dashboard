@@ -152,6 +152,25 @@ class Summary(unittest.TestCase):
         self.assertFalse(h["basis_missing"])
         self.assertEqual(s["basis_missing"], [])
 
+    def test_tx_perf_since_buy(self):
+        pid = new_portfolio("Seit Kauf")
+        add(pid, "2024-01-02", "buy", "PPP", 10, 100, total=1010)   # inkl. 10 Gebühr
+        add(pid, "2024-02-02", "buy", "PPP", 5, 300)                # 1500
+        add(pid, "2024-03-02", "sell", "PPP", 2, 250)
+        s = portfolio.compute_summary(pid)
+        self.assertEqual(s["tx_perf"], {})                          # ohne aktuellen Kurs keine Angabe
+        with store.db_tx() as con:
+            con.execute("UPDATE assets SET manual_price=200 WHERE symbol='PPP'")
+        try:
+            perf = portfolio.compute_summary(pid)["tx_perf"]
+        finally:
+            with store.db_tx() as con:
+                con.execute("UPDATE assets SET manual_price=NULL WHERE symbol='PPP'")
+        self.assertEqual(len(perf), 2)                              # nur Käufe
+        buys = sorted(perf.values())
+        self.assertAlmostEqual(buys[0], (1000 / 1500 - 1) * 100)
+        self.assertAlmostEqual(buys[1], (2000 / 1010 - 1) * 100)
+
     def test_rounding_rest_closes_position(self):
         pid = new_portfolio("Rundung")
         add(pid, "2024-01-02", "buy", "BBB", 3.0004, 10)

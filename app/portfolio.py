@@ -323,6 +323,17 @@ def compute_summary(pid):
     pos_value = total_value - (flows["cash"] if flows else 0.0)
     stale = [m["ticker"] for m in meta.values() if m.get("error")]
     last_ok = max([m["fetched_at"] for m in meta.values() if m.get("fetched_at") and not m.get("error")] or [0])
+    # Performance je Kauf seit dem Kaufdatum: heutiger Wert der gekauften Menge gegen den bezahlten Betrag
+    # inkl. Gebühren, beides in Basiswährung (wie «Gewinn» bei den Positionen). Ohne aktuellen Kurs
+    # (nur «letzter Kauf» bekannt) wäre die Zahl bedeutungslos und bleibt leer.
+    unit_now = {h["symbol"]: h["unit_base"] for h in holdings
+                if h.get("unit_base") and h.get("price_source") not in ("letzter Kauf", "Konto")}
+    tx_perf = {}
+    for t in txs:
+        u = unit_now.get(t["asset"])
+        if t["type"] == "buy" and u and t["quantity"] > 0 and t["total_base"] > 0:
+            tx_perf[t["id"]] = (t["quantity"] * u / t["total_base"] - 1) * 100
+
     return dict(
         base=config.BASE,
         title=get_setting("title", "Portfolio"),
@@ -346,7 +357,7 @@ def compute_summary(pid):
                   trade_fees=sum(t["fee_base"] for t in txs if t["type"] in ("buy", "sell")),
                   fees=sum(t["fee_base"] for t in txs if t["type"] in ("buy", "sell"))
                   + sum(h["acct_fees"] for h in holdings)),
-        holdings=holdings, history=history,
+        holdings=holdings, history=history, tx_perf=tx_perf,
         sources=sorted({t["source"] for t in txs}),
         price_errors=stale, fx_missing=fx_missing, invalid_tx=len(invalid_tx),
         basis_missing=sorted(h["symbol"] for h in holdings if h.get("basis_missing")),

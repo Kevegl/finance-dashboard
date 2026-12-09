@@ -506,6 +506,13 @@ function renderSources(s) {
   $("#btnDelSource").hidden = !sel.value;
 }
 
+// Performance eines Kaufs seit dem Kaufdatum (vom Server berechnet, in Basiswährung inkl. Gebühren)
+function perfCell(t) {
+  const v = t.type === "buy" ? (state.summary?.tx_perf || {})[t.id] : null;
+  if (v == null) return `<td class="num">–</td>`;
+  return `<td class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${pct(v)}</td>`;
+}
+
 function renderTxs() {
   const q = $("#txSearch").value.trim().toLowerCase();
   const src = $("#txSource").value;
@@ -521,9 +528,10 @@ function renderTxs() {
       <td class="num">${t.price ? money(t.price, t.currency) : "–"}</td>
       <td class="num">${t.fee ? amt(t.fee, t.currency) : "–"}</td>
       <td class="num">${amt(t.total, t.currency)}</td>
+      ${perfCell(t)}
       <td><span class="src-tag">${esc(t.source)}</span></td>
       <td class="num nowrap"><button class="del edit" data-edit="${t.id}" title="${L("Bearbeiten", "Edit")}" aria-label="${L("Transaktion bearbeiten", "Edit transaction")}">✎</button><button class="del" data-id="${t.id}" title="${L("Löschen", "Delete")}" aria-label="${L("Transaktion löschen", "Delete transaction")}">✕</button></td>
-    </tr>`).join("") || `<tr><td colspan="10" class="hint">${L("Keine Treffer", "No results")}</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="11" class="hint">${L("Keine Treffer", "No results")}</td></tr>`;
   $("#txMore").hidden = list.length <= state.txLimit;
   for (const c of document.querySelectorAll("#txTable [data-sel]")) {
     c.onchange = () => {
