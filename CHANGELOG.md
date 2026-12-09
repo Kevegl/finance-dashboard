@@ -13,12 +13,12 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   wird gespeichert. Jeder Topf behält dabei seine Farbe, «Nicht zugeteilt» bleibt am Schluss.
 
 ### Verbessert
-- **Transaktionsliste:** Lange Listen scrollen in einem eigenen Bereich, die Spaltenüberschriften (Datum, Typ, Menge,
+- **Positionen und Transaktionen:** Lange Listen scrollen in einem eigenen Bereich, die Spaltenüberschriften (Datum, Typ, Menge,
   Kurs …) bleiben dabei oben sichtbar.
 
 *English:* New: the transaction list shows each purchase's performance since buying (*Since buy*) in percent and as an
 amount, based on today's value versus the amount paid incl. fees, in the base currency. Pot tiles can be reordered by
-dragging them with the mouse. Long transaction lists scroll in their own area with the column headers staying visible.
+dragging them with the mouse. Long position and transaction lists scroll in their own area with the column headers staying visible.
 
 ## 1.6.1
 
