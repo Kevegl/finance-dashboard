@@ -38,6 +38,7 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
 3. **Keep the overview** – prices and exchange rates update automatically. At the top you see total value (with the
    change vs. the previous day), money invested and profit, below that the development over time, the allocation and
    all positions – each with its price change over the last 24 hours in percent.
+   Next to its current value, each position shows the purchase amount (*Invested*, incl. fees).
    In the transaction list, the *Since buy* column shows how each purchase has performed since – in percent and as an amount (incl. fees).
 4. **Set goals** – enter a [target quantity](#target-quantity-goal-per-holding) per holding and see what is still
    missing at the current price. Savings accounts get [pots](#savings-accounts-and-pots) with a savings goal.

@@ -68,6 +68,7 @@ const EN = {
   "Neueste Nachrichten zu deinen Positionen": "Latest news on your holdings",
   "Gesamtwert": "Total value",
   "Investiert": "Invested",
+  "Einkaufsbetrag: investiertes Geld inkl. Gebühren, ohne Gewinn oder Verlust": "Purchase amount: money invested incl. fees, without gain or loss",
   "Gewinn / Verlust": "Profit / Loss",
   "Erträge netto": "Net income",
   "Wertentwicklung": "Performance",

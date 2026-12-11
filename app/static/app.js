@@ -461,13 +461,14 @@ function renderHoldings(s, intro) {
       <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">${esc(h.price_ccy || "CHF")}</span>
         <span class="t" title="${esc(h.name)}"><b>${esc(h.name)}</b><small>${L("Sparkonto", "Savings account")}${h.name !== h.symbol ? " · " + esc(h.symbol) : ""}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
+      <td class="num" title="${esc(L("Einzahlungen minus Auszahlungen", "Deposits minus withdrawals"))}">${closed ? "–" : amt(h.cost)}</td>
       <td class="num"><b>${amt(h.value)}</b></td>
       <td class="num ${h.gain > 0 ? "up" : h.gain < 0 ? "down" : ""}" title="${esc(L("Zinsen minus Gebühren, in % der Einzahlungen", "Interest minus fees, in % of deposits"))}">${signed(h.gain)}<div class="src-tag">${L("Zins", "Interest")} ${h.gain_pct == null ? "" : pct(h.gain_pct)}</div></td>
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     if (h.is_cash) return `<tr data-sym="CASH" style="${closed ? "opacity:.55" : ""}">
       <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">CHF</span>
         <span class="t"><b>${L("Kontoguthaben", "Cash balance")}</b><small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
-      <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
+      <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num"><b>${amt(h.value)}</b></td><td class="num">–</td>
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     const gcls = h.gain > 0 ? "up" : h.gain < 0 ? "down" : "";
@@ -483,6 +484,7 @@ function renderHoldings(s, intro) {
       <td class="num">${h.avg_price ? money(h.avg_price, h.avg_ccy) : "–"}</td>
       <td class="num">${h.price ? money(h.price, h.price_ccy) : "–"}${src}</td>
       <td class="num ${c24cls}" title="${esc(c24tip)}">${c24 == null ? "–" : ret(c24cls, (c24 > 0 ? "▲ " : c24 < 0 ? "▼ " : "") + pct(c24))}</td>
+      <td class="num">${closed ? "–" : amt(h.cost)}</td>
       <td class="num"><b>${amt(h.value)}</b></td>
       <td class="num ${gcls}">${closed ? "–<div class=\"src-tag\"></div>" : ret(gcls, `${signed(h.gain)}<div class="src-tag">${pct(h.gain_pct)}</div>`, "div")}</td>
       <td class="num">${closed ? "–" : num(h.weight, 1) + " %"}</td>${showTarget ? targetCell(h) : ""}

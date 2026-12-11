@@ -11,6 +11,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Gebühren – in Basiswährung, also mit Wechselkurseffekt. Ohne aktuellen Kurs (nur Kurs des letzten Kaufs bekannt) bleibt die Spalte leer.
 - **Töpfe sortieren:** Die Kacheln der Töpfe lassen sich mit der Maus an eine andere Stelle ziehen; die Reihenfolge
   wird gespeichert. Jeder Topf behält dabei seine Farbe, «Nicht zugeteilt» bleibt am Schluss.
+- **Einkaufsbetrag bei den Positionen:** Die neue Spalte *Investiert* zeigt pro Position den investierten Betrag
+  inkl. Gebühren ohne Gewinn oder Verlust (in Basiswährung), bei Sparkonten die Einzahlungen minus Auszahlungen.
 
 ### Verbessert
 - **Positionen und Transaktionen:** Lange Listen scrollen in einem eigenen Bereich, die Spaltenüberschriften (Datum, Typ, Menge,
@@ -18,7 +20,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 
 *English:* New: the transaction list shows each purchase's performance since buying (*Since buy*) in percent and as an
 amount, based on today's value versus the amount paid incl. fees, in the base currency. Pot tiles can be reordered by
-dragging them with the mouse. Long position and transaction lists scroll in their own area with the column headers staying visible.
+dragging them with the mouse. The holdings table shows the purchase amount per position
+(*Invested*, incl. fees, without gain or loss). Long position and transaction lists scroll in their own area with the column headers staying visible.
 
 ## 1.6.1
 
