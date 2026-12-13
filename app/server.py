@@ -38,7 +38,7 @@ from config import (APP_VERSION, COOKIE, CURRENCIES, DATA_DIR, DOCKER, LANGS, LO
     SESSION_DAYS, STATIC, TLS_CERT, TLS_KEY)
 from validate import fnum, import_problem, normalize_tx
 from store import (current_uid, db_tx, ensure_asset, get_lang, get_setting, init_db, list_portfolios, make_backup,
-    restore_backup, set_setting, spawn, use_user, user_context, with_hashes)
+    restore_backup, set_setting, spawn, tx_hash, use_user, user_context, with_hashes)
 from muni import MUNI_SOURCES, muni_state, refresh_muni_rates, save_muni_rates
 from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, auth_log_summary,
     check_new_password, check_username, count_sessions, create_session, create_user, delete_user, find_user, hash_pw,
@@ -386,6 +386,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/import/commit": "_post_import",
         "/api/transactions": "_post_transactions",
         "/api/transactions/delete": "_post_transactions_delete",
+        "/api/transactions/account": "_post_transactions_account",
         "/api/plan": "_post_plan",
         "/api/muni-rates": "_post_muni_rates",
         "/api/muni-rates/refresh": "_post_muni_rates_refresh",
@@ -515,7 +516,7 @@ class Handler(BaseHTTPRequestHandler):
     def _get_transactions(self, path):
         with db_tx() as con:
             rows = [dict(r) for r in con.execute(
-                "SELECT id,date,type,asset,quantity,price,currency,fee,total,source,note "
+                "SELECT id,date,type,asset,quantity,price,currency,fee,total,source,note,COALESCE(account,'') AS account "
                 "FROM transactions WHERE portfolio_id=? ORDER BY date DESC, id DESC", (self._pid(),))]
         return self._send(200, rows)
 
@@ -691,6 +692,42 @@ class Handler(BaseHTTPRequestHandler):
             self._cleanup_assets(con)
         return self._send(200, {"deleted": n})
 
+    def _post_transactions_account(self, path, body):
+        """Ausgewählte Transaktionen eines 3a-Portfolios einem Konto zuordnen (leer = Konto nach Quelle)."""
+        ids = [int(i) for i in body.get("ids", [])]
+        if not ids:
+            raise ValueError("Keine Transaktionen ausgewählt")
+        account = self._clean_account(body.get("account"))
+        pid = self._pid(body)
+        with db_tx() as con:
+            n = 0
+            for i in ids:
+                n += self._set_account(con, pid, i, account)
+        return self._send(200, {"updated": n})
+
+    @staticmethod
+    def _clean_account(v):
+        return re.sub(r"\s+", " ", str(v or "")).strip()[:40]
+
+    @staticmethod
+    def _set_account(con, pid, tx_id, account):
+        """Konto einer Transaktion ändern. Der Import-Hash wird mit dem Konto neu berechnet, damit ein späterer
+        Import derselben Datei mit diesem Kontonamen die Buchung als vorhanden erkennt."""
+        row = con.execute("SELECT * FROM transactions WHERE id=? AND portfolio_id=?", (tx_id, pid)).fetchone()
+        if not row:
+            return 0
+        t = dict(row)
+        if (t.get("account") or "") == account:
+            return 0
+        t["account"] = account
+        taken = {r[0] for r in con.execute("SELECT hash FROM transactions WHERE portfolio_id=? AND id<>?",
+                                           (pid, tx_id))}
+        n = 0
+        while tx_hash(t, n) in taken:
+            n += 1
+        con.execute("UPDATE transactions SET account=?, hash=? WHERE id=?", (account, tx_hash(t, n), tx_id))
+        return 1
+
     def _post_plan(self, path, body):
         if not isinstance(body, dict):
             raise ValueError("Ungültige Daten")
@@ -840,15 +877,36 @@ class Handler(BaseHTTPRequestHandler):
                 res["skipped"].append(f"{t.get('date') or '?'} {t.get('asset') or ''}: {why}".strip())
             else:
                 valid.append(t)
-        txs = with_hashes(valid)     # Hash mit dem eingelesenen Kontonamen (auch wenn er unten angepasst wird)
         pid = self._pid(body)
         with db_tx() as con:
-            savings = self._kind(con, pid) == "savings"
+            kind = self._kind(con, pid)
+        acc3a = self._clean_account(account) if kind == "3a" else ""
+        for t in valid:          # Säule 3a: Name des Kontos (z.B. «Finpension 2»), leer = Konto nach Quelle
+            t["account"] = acc3a
+        txs = with_hashes(valid)     # Hash mit dem eingelesenen Kontonamen (auch wenn er unten angepasst wird)
+        legacy = {}
+        if acc3a:                # derselbe Hash ohne Konto: früher ohne Kontonamen importierte Buchung
+            for t, h in zip(txs, with_hashes([dict(t, account="") for t in txs])):
+                legacy[t["hash"]] = h["hash"]
+        with db_tx() as con:
+            savings = kind == "savings"
             for t in txs:
                 self._separate_account(con, t, savings or bool(t.get("statement")), commit)
-            existing = {r[0] for r in con.execute("SELECT hash FROM transactions WHERE portfolio_id=?", (pid,))}
+            rows = con.execute("SELECT id, hash, COALESCE(account,'') FROM transactions WHERE portfolio_id=?", (pid,))
+            existing, unassigned = set(), {}
+            for i, h, a in rows:
+                existing.add(h)
+                if not a:
+                    unassigned[h] = i
+            assign = []          # bereits ohne Konto importiert -> nur dem Konto zuordnen, nicht doppelt anlegen
             for t in txs:
                 t["duplicate"] = t["hash"] in existing
+                old = unassigned.pop(legacy.get(t["hash"]), None) if not t["duplicate"] and legacy else None
+                if old is not None:
+                    t["duplicate"] = t["assign"] = True
+                    assign.append(old)
+            if assign:
+                res["assign"] = len(assign)
             same = self._same_account(con, pid, [t for t in txs if t.get("statement") and not t["duplicate"]])
             if same:
                 res["same_account"] = same
@@ -857,17 +915,20 @@ class Handler(BaseHTTPRequestHandler):
                 for t in new:
                     ensure_asset(con, t)
                     con.execute("""INSERT OR IGNORE INTO transactions
-                        (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash,account)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                                 (pid, t["date"], t["type"], t["asset"], t["quantity"], t["price"], t["currency"],
-                                 t["fee"], t["total"], t["source"], t.get("note", ""), t["hash"]))
+                                 t["fee"], t["total"], t["source"], t.get("note", ""), t["hash"], t["account"]))
+                for i in assign:
+                    self._set_account(con, pid, i, acc3a)
                 # Assets für Dividenden ohne Kauf nicht anlegen; neue Kurse laden
                 spawn(refresh_prices)
-                return self._send(200, {"imported": len(new), "duplicates": len(txs) - len(new),
+                return self._send(200, {"imported": len(new), "duplicates": len(txs) - len(new) - len(assign),
+                                        "assigned": len(assign),
                                         "skipped": len(res["skipped"]), "provider": res["provider"]})
         res["transactions"] = txs
         res["count_new"] = sum(1 for t in txs if not t["duplicate"])
-        res["count_dup"] = len(txs) - res["count_new"]
+        res["count_dup"] = len(txs) - res["count_new"] - len(assign)
         return self._send(200, res)
 
     @staticmethod
@@ -954,14 +1015,15 @@ class Handler(BaseHTTPRequestHandler):
         with db_tx() as con:
             self._account_name(con, pid, b, tx)
             self._separate_account(con, tx, self._kind(con, pid) == "savings")
+            tx["account"] = self._clean_account(b.get("account")) if self._kind(con, pid) == "3a" else ""
             with_hashes([tx])
             tx["hash"] += f"-{time.time()}"
             ensure_asset(con, tx)
             con.execute("""INSERT INTO transactions
-                           (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                           (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash,account)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                         (pid, tx["date"], tx["type"], tx["asset"], tx["quantity"], tx["price"],
-                         tx["currency"], tx["fee"], tx["total"], tx["source"], tx["note"], tx["hash"]))
+                         tx["currency"], tx["fee"], tx["total"], tx["source"], tx["note"], tx["hash"], tx["account"]))
         spawn(refresh_prices)
         return self._send(200, {"ok": True})
 
@@ -981,6 +1043,8 @@ class Handler(BaseHTTPRequestHandler):
                            fee=?, total=?, source=?, note=? WHERE id=?""",
                         (tx["date"], tx["type"], tx["asset"], tx["quantity"], tx["price"], tx["currency"], tx["fee"],
                          tx["total"], str(b.get("source") or "Manuell").strip(), tx["note"], tx_id))
+            if "account" in b and self._kind(con, pid) == "3a":
+                self._set_account(con, pid, tx_id, self._clean_account(b.get("account")))
             if savings:     # Konto umbenannt: Topf-Zuteilungen mitnehmen
                 pots.rename_account(con, pid, old_asset, tx["asset"])
             self._cleanup_assets(con)

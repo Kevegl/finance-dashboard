@@ -153,6 +153,17 @@
     <div id="pots"></div>
   </article>
 
+  <article class="card" id="a3Card" hidden>
+    <div class="card-head">
+      <div>
+        <h2>Säule-3a-Konten</h2>
+        <span class="hint" id="a3Hint"></span>
+      </div>
+      <button class="btn small ghost" id="btnA3Goal">Ziel anpassen</button>
+    </div>
+    <div id="a3Acc"></div>
+  </article>
+
   <article class="card">
     <div class="card-head">
       <h2>Positionen</h2>
@@ -178,6 +189,7 @@
         <input type="search" id="txSearch" placeholder="Suchen…" aria-label="Transaktionen durchsuchen">
         <select id="txSource" aria-label="Quelle filtern"><option value="">Alle Quellen</option></select>
         <button class="btn ghost small danger" id="btnDelSource" hidden>Quelle löschen</button>
+        <button class="btn small ghost" id="btnBulkAcc" hidden>Konto zuweisen</button>
         <button class="btn small bulk" id="btnBulkDel" hidden>Ausgewählte löschen</button>
       </div>
     </div>
@@ -374,8 +386,8 @@
           <option value="generic">Anderer Anbieter – Spalten zuordnen</option>
         </select>
       </label>
-      <label class="field" id="impAccountField" hidden>Name des Sparkontos
-        <input id="impAccount" maxlength="40" placeholder="leer = Name der Bank">
+      <label class="field" id="impAccountField" hidden><span id="impAccountLbl">Name des Sparkontos</span>
+        <input id="impAccount" maxlength="40" placeholder="leer = Name der Bank" list="a3AccList">
       </label>
     </div>
     <label class="drop" id="drop">
@@ -433,6 +445,7 @@
     <label class="field">Betrag total (optional)<input type="number" step="any" name="total" inputmode="decimal"></label>
     <label class="field">Währung<input name="currency" maxlength="3" placeholder="CHF"></label>
     <label class="field">Quelle<input name="source" placeholder="Manuell"></label>
+    <label class="field" id="txAccountField" hidden>3a-Konto<input name="account" maxlength="40" list="a3AccList" placeholder="leer = Konto nach Quelle"></label>
     <label class="field" style="grid-column: 1 / -1">Notiz<input name="note"></label>
     <input type="hidden" name="id">
   </form>
@@ -474,6 +487,37 @@
     <button class="btn ghost danger" id="potDelete" hidden>Topf löschen</button>
     <button class="btn ghost" data-close="dlgPot">Abbrechen</button>
     <button class="btn primary" id="potSave">Speichern</button>
+  </div>
+</dialog>
+
+<datalist id="a3AccList"></datalist>
+
+<!-- Transaktionen einem 3a-Konto zuordnen -->
+<dialog id="dlgAcc" class="dlg confirm">
+  <form class="dlg-head" method="dialog"><h3 id="accTitle">Konto zuweisen</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
+  <div class="dlg-body">
+    <label class="field">3a-Konto<input id="accName" maxlength="40" list="a3AccList" placeholder="z.B. Finpension 2"></label>
+    <p class="hint">Leer = Konto nach Quelle (z.B. „VIAC 3a“). Tipp: Beim Import kannst du den Kontonamen direkt angeben – bereits importierte Buchungen derselben Datei werden dann diesem Konto zugeordnet.</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" data-close="dlgAcc">Abbrechen</button>
+    <button class="btn primary" id="accSave">Zuweisen</button>
+  </div>
+</dialog>
+
+<!-- Ziel für die 3a-Konten -->
+<dialog id="dlgA3Goal" class="dlg confirm">
+  <form class="dlg-head" method="dialog"><h3>Ziel für die 3a-Konten</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
+  <div class="dlg-body">
+    <label class="field">Anzahl Konten<input id="a3gN" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
+    <label class="field">Gleich gross bis Alter<input id="a3gAge" type="number" min="18" max="75" step="1" inputmode="numeric"></label>
+    <label class="field">Dein Alter heute<input id="a3gNow" type="number" min="16" max="75" step="1" inputmode="numeric">
+      <span class="hint">Wird auch in „Spartipps &amp; Vorsorge“ verwendet.</span></label>
+    <p class="hint">Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr). Das bricht die Progression der Kapitalbezugssteuer – am meisten bringt es, wenn die Konten etwa gleich gross sind.</p>
+  </div>
+  <div class="dlg-foot">
+    <button class="btn ghost" data-close="dlgA3Goal">Abbrechen</button>
+    <button class="btn primary" id="a3gSave">Speichern</button>
   </div>
 </dialog>
 

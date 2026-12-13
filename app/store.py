@@ -128,7 +128,7 @@ BACKUP_TABLES = {
     "portfolios": ["id", "name", "sort", "kind"],
     "assets": ["symbol", "name", "asset_class", "ticker", "manual_price", "color_slot", "news_query"],
     "transactions": ["id", "portfolio_id", "date", "type", "asset", "quantity", "price", "currency", "fee",
-                     "total", "source", "note", "hash", "created_at"],
+                     "total", "source", "note", "hash", "created_at", "account"],
     "price_meta": ["ticker", "currency", "fetched_at", "error"],
     "targets": ["portfolio_id", "symbol", "quantity"],
     "pots": ["id", "portfolio_id", "name", "target", "sort"],
@@ -274,6 +274,9 @@ def init_db():
             """)
         if "news_query" not in [r[1] for r in con.execute("PRAGMA table_info(assets)")]:
             con.execute("ALTER TABLE assets ADD COLUMN news_query TEXT DEFAULT ''")
+        if "account" not in [r[1] for r in con.execute("PRAGMA table_info(transactions)")]:
+            # Konto innerhalb eines Portfolios (z.B. mehrere 3a-Konten); leer = Konto nach Quelle
+            con.execute("ALTER TABLE transactions ADD COLUMN account TEXT DEFAULT ''")
         if "kind" not in [r[1] for r in con.execute("PRAGMA table_info(portfolios)")]:
             con.execute("ALTER TABLE portfolios ADD COLUMN kind TEXT DEFAULT 'standard'")
             # bestehende Portfolios mit erfassten Einzahlungen/Transfers sind 3a-Konten
@@ -328,6 +331,9 @@ def tx_hash(tx, occurrence):
     key = "|".join(str(x) for x in (tx["source"], tx["date"], tx["type"], tx["asset"],
                                      round(tx["quantity"], 8), round(tx["price"], 6),
                                      round(tx["total"], 4), occurrence))
+    acc = str(tx.get("account") or "").strip()
+    if acc:        # 3a-Konto: gleiche Buchungen in zwei Konten sind keine Duplikate (ohne Konto: Hash wie bisher)
+        key += "|" + acc
     return hashlib.sha1(key.encode()).hexdigest()
 
 

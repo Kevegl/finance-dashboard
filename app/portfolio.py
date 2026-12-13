@@ -52,6 +52,56 @@ def day_prices(s, today=None):
     return ref, cur
 
 
+def account_key(t):
+    """Konto einer Transaktion in einem 3a-Portfolio: eingetragener Kontoname, sonst die Quelle (z.B. «VIAC 3a»)."""
+    return (t.get("account") or "").strip() or t["source"]
+
+
+def accounts_3a(txs, holdings, has_flows):
+    """Säule 3a mit mehreren Konten: Wert, eigene Einzahlungen und Gewinn je Konto.
+
+    Bestände je Konto wie bei den Positionen (Verkauf mindert anteilig), bewertet mit dem aktuellen Stückpreis der
+    Position. Mit erfassten Ein-/Auszahlungen zählt das Kontoguthaben dazu und «Eingezahlt» ist das netto eingezahlte
+    Geld (Einzahlungen, Transfers, Bezüge), sonst der Einstand der Bestände."""
+    unit = {h["symbol"]: h["value"] / h["quantity"] for h in holdings
+            if not h.get("is_cash") and h.get("quantity") and h["quantity"] > 0}
+    year = str(date.today().year)
+    acc = {}
+    for t in txs:
+        k = account_key(t)
+        a = acc.setdefault(k, dict(name=k, named=bool((t.get("account") or "").strip()), qty={}, cost={}, cash=0.0,
+                                   net=0.0, dep_year=0.0, sources=set(), first=t["date"], count=0))
+        a["sources"].add(t["source"])
+        a["count"] += 1
+        s, q = t["asset"], a["qty"].get(t["asset"], 0.0)
+        if t["type"] == "buy":
+            a["qty"][s] = q + t["quantity"]
+            a["cost"][s] = a["cost"].get(s, 0.0) + t["total_base"]
+        elif t["type"] == "sell":
+            if q > 0:
+                a["cost"][s] = a["cost"].get(s, 0.0) * (1 - min(1.0, t["quantity"] / q))
+            rest = q - t["quantity"]
+            a["qty"][s] = rest if rest > max(1e-8, q * 1e-3) else 0.0
+        if has_flows:
+            a["cash"] += cash_effect(t, t["total_base"])
+            if t["type"] in FLOW_TYPES:
+                a["net"] += t["total_base"] if t["type"] != "withdrawal" else -abs(t["total_base"])
+        if t["type"] == "deposit" and t["date"].startswith(year):
+            a["dep_year"] += abs(t["total_base"])
+    out = []
+    for a in acc.values():
+        pos = sum(q * unit.get(s, 0.0) for s, q in a["qty"].items() if q > 0)
+        cash = a["cash"] if not -1.0 < a["cash"] < 0 else 0.0
+        value = pos + cash
+        net = a["net"] if has_flows else sum(c for s, c in a["cost"].items() if a["qty"].get(s, 0) > 0)
+        out.append(dict(name=a["name"], named=a["named"], sources=sorted(a["sources"]), value=round(value, 2),
+                        cash=round(cash, 2), net=round(net, 2), gain=round(value - net, 2),
+                        gain_pct=(value - net) / net * 100 if net > 0 else None,
+                        dep_year=round(a["dep_year"], 2), first=a["first"], count=a["count"]))
+    out.sort(key=lambda x: (x["first"], x["name"]))
+    return out
+
+
 def compute_summary(pid):
     with db_tx() as con:
         txs = [dict(r) for r in con.execute("SELECT * FROM transactions WHERE portfolio_id=? ORDER BY date, id",
@@ -336,6 +386,7 @@ def compute_summary(pid):
             tx_perf[t["id"]] = dict(pct=(now / t["total_base"] - 1) * 100, gain=now - t["total_base"])
 
     return dict(
+        accounts3a=accounts_3a(txs, holdings, has_flows) if kind == "3a" else None,
         base=config.BASE,
         title=get_setting("title", "Portfolio"),
         kind=kind, flow_txs=flow_txs,

@@ -243,6 +243,16 @@ div.ret { display: block; }
 .pot-act { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
 .pot-act .btn { flex: 1; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 .pot-moves { margin-top: 14px; }
+/* Säule-3a-Konten */
+.a3-sum { margin-bottom: 10px; }
+.a3-status, .a3-rec { margin: 6px 0; font-size: 14px; }
+.a3-rec { color: var(--ink-2); }
+.a3-table .t { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.a3-table .t small { color: var(--muted); font-size: 12px; }
+.a3-table td:nth-child(6) { min-width: 150px; }
+.a3-table .pot-bar { margin: 2px 0 3px; }
+.a3-table tr.a3-new td { color: var(--muted); }
+.a3-table tr.a3-new b { font-weight: 500; font-style: italic; }
 .pot-moves summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .pot-moves .table { margin-top: 6px; }
 .pot-moves tr:hover .del { opacity: 1; }

@@ -149,6 +149,57 @@ def savings_flow(call):
     print("  Sparkonto mit Töpfen: OK")
 
 
+FINPENSION_CSV = """Date;Category;Asset Name;ISIN;Number of Shares;Asset Currency;Currency Rate;Asset Price in CHF;Cash Flow;Balance
+2025-01-06;Deposit;;;;;;;1000.00;1000.00
+2025-01-08;Buy;Beispiel Aktien Welt;CH0000000001;5.000;CHF;1;190.00;-950.00;50.00
+2025-06-30;Interest;;;;;;;0.40;50.40
+2025-12-15;Deposit;;;;;;;500.00;550.40
+2025-12-17;Buy;Beispiel Aktien Welt;CH0000000001;2.500;CHF;1;200.00;-500.00;50.40
+"""
+
+
+def pillar3a_flow(call):
+    """Säule 3a mit mehreren Konten: Kontoname beim Import, Zuordnung bestehender Buchungen, «Konto zuweisen»."""
+    pid = call("/api/portfolios", {"name": "Vorsorge", "kind": "3a"})["id"]
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid})
+    assert r["imported"] == 5, r
+    acc = call(f"/api/summary?p={pid}")["accounts3a"]
+    assert [a["name"] for a in acc] == ["Finpension 3a"] and not acc[0]["named"], acc
+    # Dieselbe Datei mit Kontonamen: nichts doppelt, die Buchungen werden dem Konto zugeordnet
+    prev = call("/api/import/preview", {"text": FINPENSION_CSV, "portfolio": pid, "account": "Finpension 1"})
+    assert prev["count_new"] == 0 and prev["assign"] == 5 and prev["count_dup"] == 0, prev
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "account": "Finpension 1"})
+    assert r["imported"] == 0 and r["assigned"] == 5, r
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "account": "Finpension 1"})
+    assert r["imported"] == 0 and r["duplicates"] == 5 and r["assigned"] == 0, r
+    # Zweites Konto mit identischen Buchungen: kein Duplikat, eigenes Konto
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "account": "Finpension 2"})
+    assert r["imported"] == 5, r
+    s = call(f"/api/summary?p={pid}")
+    acc = {a["name"]: a for a in s["accounts3a"]}
+    assert set(acc) == {"Finpension 1", "Finpension 2"}, acc
+    one = acc["Finpension 1"]
+    assert one["net"] == 1500 and one["cash"] == 50.4 and abs(one["value"] - (7.5 * 200 + 50.4)) < 0.01, one
+    assert abs(sum(a["value"] for a in acc.values()) - s["kpis"]["value"]) < 0.01, (acc, s["kpis"])
+    # Konto zuweisen (Mehrfachauswahl) und beim Bearbeiten ändern
+    txs = call(f"/api/transactions?p={pid}")
+    two = [t["id"] for t in txs if t["account"] == "Finpension 2"]
+    r = call("/api/transactions/account", {"portfolio": pid, "ids": two, "account": "  VIAC   1 "})
+    assert r["updated"] == 5, r
+    assert {a["name"] for a in call(f"/api/summary?p={pid}")["accounts3a"]} == {"Finpension 1", "VIAC 1"}
+    t = next(t for t in call(f"/api/transactions?p={pid}") if t["id"] == two[0])
+    call(f"/api/transactions/{t['id']}", dict(t, account="", portfolio=pid), method="PUT")
+    names = {a["name"] for a in call(f"/api/summary?p={pid}")["accounts3a"]}
+    assert names == {"Finpension 1", "VIAC 1", "Finpension 3a"}, names
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "account": "VIAC 1"})
+    assert r["imported"] == 0 and r["duplicates"] == 4 and r["assigned"] == 1, r   # zurückgesetzte Buchung
+    assert {a["name"] for a in call(f"/api/summary?p={pid}")["accounts3a"]} == {"Finpension 1", "VIAC 1"}
+    backup = call("/api/backup")
+    assert "account" in backup["transactions_columns"], backup["transactions_columns"]
+    call("/api/portfolios/delete", {"id": pid})
+    print("  Säule 3a mit mehreren Konten: OK")
+
+
 def main():
     data = tempfile.mkdtemp(prefix="fd-server-")
     env = {k: v for k, v in os.environ.items() if k not in ("FD_LOCAL", "FD_DOCKER", "FD_REPO_DIR")}
@@ -230,6 +281,7 @@ def main():
         call(path, dict(keep, target_qty=""), method="PUT")
         assert call("/api/summary")["kpis"]["target_count"] == 0
         savings_flow(call)
+        pillar3a_flow(call)
         auth_flow(call, rc)
         print(f"✓ Server-Modus: {total} Transaktionen importiert, {len(s['holdings'])} Positionen")
     finally:

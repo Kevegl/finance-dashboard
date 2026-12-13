@@ -391,6 +391,17 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
 - The funds usually have no Yahoo price – they are valued at the last buy/sell price (quite current with monthly
   purchases) or a manual price (click the position).
 - PDF import needs `pdftotext` (package `poppler-utils`, installed by install.sh).
+- **Several 3a accounts in one portfolio:** when importing, enter the account name in the *3a account* field (e.g.
+  “Finpension 2”) – one file per account. Without a name the source counts as the account (“Finpension 3a”,
+  “VIAC 3a”). If a file was imported earlier without a name, importing it again with a name assigns the existing
+  bookings to that account instead of duplicating them. Alternatively select transactions and choose *Assign account*,
+  or change the account when editing a transaction.
+- **“Pillar 3a accounts” card:** value, paid in, gain and share per account, plus the goal of having a number of
+  equally sized accounts (default 5) by a certain age (default 60) – for staggered withdrawals, which break the
+  progression of the capital withdrawal tax. It shows missing accounts, the target size today and the forecast at 60
+  (real return and 3a maximum from *Savings tips & retirement*), the progress per account, from which age the accounts
+  are equal and how to split the next contribution (always into the smallest account). Number, target age and your
+  age can be changed under *Adjust goal*.
 
 ## Savings tips & retirement
 

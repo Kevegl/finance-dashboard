@@ -56,6 +56,23 @@ const EN = {
   "Sparkonto – Kontoauszug einer Schweizer Bank (CSV)": "Savings account – Swiss bank statement (CSV)",
   "leer = Name der Bank": "empty = name of the bank",
   "Name des Sparkontos": "Savings account name",
+  // Säule-3a-Konten und Ziel
+  "Säule-3a-Konten": "Pillar 3a accounts",
+  "Ziel anpassen": "Adjust goal",
+  "Konto zuweisen": "Assign account",
+  "Zuweisen": "Assign",
+  "3a-Konto": "3a account",
+  "leer = Konto nach Quelle": "empty = account by source",
+  "z.B. Finpension 2": "e.g. Finpension 2",
+  "Leer = Konto nach Quelle (z.B. „VIAC 3a“). Tipp: Beim Import kannst du den Kontonamen direkt angeben – bereits importierte Buchungen derselben Datei werden dann diesem Konto zugeordnet.":
+    "Empty = account by source (e.g. “VIAC 3a”). Tip: you can enter the account name when importing – bookings from the same file that were already imported are then assigned to this account.",
+  "Ziel für die 3a-Konten": "Goal for the 3a accounts",
+  "Anzahl Konten": "Number of accounts",
+  "Gleich gross bis Alter": "Equal size by age",
+  "Dein Alter heute": "Your age today",
+  "Wird auch in „Spartipps & Vorsorge“ verwendet.": "Also used in “Savings tips & retirement”.",
+  "Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr). Das bricht die Progression der Kapitalbezugssteuer – am meisten bringt es, wenn die Konten etwa gleich gross sind.":
+    "Several 3a accounts can be withdrawn in stages from age 60 (one per year). This breaks the progression of the capital withdrawal tax – it helps most when the accounts are about the same size.",
   "Konto / Cash": "Account / cash",
   "Auszahlung": "Withdrawal",
   // Anmeldung

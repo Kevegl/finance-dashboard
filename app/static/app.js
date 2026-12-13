@@ -200,6 +200,7 @@ function render() {
   renderChart(intro);
   renderAlloc(s);
   renderPots(s);
+  if (typeof render3aAccounts === "function") render3aAccounts(s);
   renderHoldings(s, intro);
   renderSources(s);
   renderTxs();
@@ -521,7 +522,7 @@ function renderTxs() {
   const q = $("#txSearch").value.trim().toLowerCase();
   const src = $("#txSource").value;
   const list = state.txs.filter((t) => (!src || t.source === src) &&
-    (!q || `${t.asset} ${t.source} ${t.note} ${typeName(t.type)} ${t.date}`.toLowerCase().includes(q)));
+    (!q || `${t.asset} ${t.source} ${t.account || ""} ${t.note} ${typeName(t.type)} ${t.date}`.toLowerCase().includes(q)));
   state.filtered = list;
   $("#txTable tbody").innerHTML = list.slice(0, state.txLimit).map((t) => `<tr class="${state.sel.has(t.id) ? "selected" : ""}">
       <td class="chk"><input type="checkbox" data-sel="${t.id}" ${state.sel.has(t.id) ? "checked" : ""} aria-label="${L("Auswählen", "Select")}"></td>
@@ -533,7 +534,7 @@ function renderTxs() {
       <td class="num">${t.fee ? amt(t.fee, t.currency) : "–"}</td>
       <td class="num">${amt(t.total, t.currency)}</td>
       ${perfCell(t)}
-      <td><span class="src-tag">${esc(t.source)}</span></td>
+      <td><span class="src-tag">${esc(t.source)}</span>${t.account ? `<div class="src-tag" title="${L("3a-Konto", "3a account")}"><b>${esc(t.account)}</b></div>` : ""}</td>
       <td class="num nowrap"><button class="del edit" data-edit="${t.id}" title="${L("Bearbeiten", "Edit")}" aria-label="${L("Transaktion bearbeiten", "Edit transaction")}">✎</button><button class="del" data-id="${t.id}" title="${L("Löschen", "Delete")}" aria-label="${L("Transaktion löschen", "Delete transaction")}">✕</button></td>
     </tr>`).join("") || `<tr><td colspan="11" class="hint">${L("Keine Treffer", "No results")}</td></tr>`;
   $("#txMore").hidden = list.length <= state.txLimit;
@@ -566,6 +567,7 @@ function updateBulk() {
   const b = $("#btnBulkDel");
   b.hidden = !n;
   b.textContent = L(`${n} ${n === 1 ? "Transaktion" : "Transaktionen"} löschen`, `Delete ${n} ${n === 1 ? "transaction" : "transactions"}`);
+  $("#btnBulkAcc").hidden = !n || curKind() !== "3a";
   const vis = state.filtered || [];
   const selVis = vis.filter((t) => state.sel.has(t.id)).length;
   const all = $("#txAll");
@@ -604,6 +606,7 @@ function openImport() {
   $("#impResult").innerHTML = ""; $("#impMapping").hidden = true; $("#impCommit").disabled = true;
   showAccountField();
   $("#impAccount").placeholder = L("leer = Name der Bank", "empty = name of the bank");
+  showAccountField();
   $("#dlgImport").showModal();
 }
 window.openImport = openImport;
@@ -645,7 +648,10 @@ function importBody(extra) {
 }
 const curKind = () => state.portfolios.find((p) => p.id === state.pid)?.kind || "standard";
 function showAccountField(provider) {
-  $("#impAccountField").hidden = !(curKind() === "savings" || $("#impProvider").value === "bank" || provider === "bank");
+  const a3 = curKind() === "3a";
+  $("#impAccountField").hidden = !(a3 || curKind() === "savings" || $("#impProvider").value === "bank" || provider === "bank");
+  $("#impAccountLbl").textContent = a3 ? L("3a-Konto (optional)", "3a account (optional)") : L("Name des Sparkontos", "Savings account name");
+  if (a3) { $("#impAccount").placeholder = L("leer = Quelle, z.B. „Finpension 3a“", "empty = source, e.g. “Finpension 3a”"); a3AccountList(); }
 }
 
 function mappingPayload() {
@@ -696,7 +702,7 @@ function renderMapping(r) {
 function renderPreview(r) {
   const tx = r.transactions;
   showAccountField(r.provider);
-  if (r.provider === "bank" && r.bank) $("#impAccount").placeholder = r.bank === "Bankkonto" ? L("Sparkonto", "Savings account") : r.bank;
+  if (r.provider === "bank" && r.bank && curKind() !== "3a") $("#impAccount").placeholder = r.bank === "Bankkonto" ? L("Sparkonto", "Savings account") : r.bank;
   const pname = { bank: L(`Kontoauszug ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(Bank)"}`, `Bank statement ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(bank)"}`), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
     pdf: L("PDF-Belege", "PDF statements"), mixed: L("Mehrere Formate", "Several formats"), generic: L("Eigenes Format", "Custom format"), standard: L("Standard-Format", "Standard format") }[r.provider] || r.provider;
   const rows = tx.slice(0, 200).map((t) => `<tr class="${t.duplicate ? "dup" : ""}">
@@ -710,6 +716,7 @@ function renderPreview(r) {
       <span class="chip">${L("Erkannt", "Detected")}: <b>${esc(pname)}</b></span>
       <span class="chip"><b>${r.count_new}</b> ${L("neu", "new")}</span>
       ${r.count_dup ? `<span class="chip"><b>${r.count_dup}</b> ${L("bereits vorhanden", "already present")}</span>` : ""}
+      ${r.assign ? `<span class="chip"><b>${r.assign}</b> ${L(`bereits vorhanden, werden dem Konto „${esc($("#impAccount").value.trim())}“ zugeordnet`, `already present, will be assigned to the account “${esc($("#impAccount").value.trim())}”`)}</span>` : ""}
       ${r.skipped.length ? `<span class="chip"><b>${r.skipped.length}</b> ${L("übersprungen", "skipped")}</span>` : ""}
     </div>
     ${r.provider === "bank" && curKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
@@ -723,8 +730,9 @@ function renderPreview(r) {
     ${r.skipped.length ? `<details><summary>${L("Übersprungene Zeilen anzeigen", "Show skipped rows")}</summary><ul>${r.skipped.slice(0, 200).map((x) => `<li>${esc(trErr(x))}</li>`).join("")}</ul></details>` : ""}`;
   const same = $("#impSameAcc");
   if (same) same.onclick = () => { $("#impAccount").value = r.same_account.existing; $("#impAccountField").hidden = false; preview(); };
-  $("#impCommit").disabled = !r.count_new;
-  $("#impCommit").textContent = r.count_new ? L(`${r.count_new} Transaktionen importieren`, `Import ${r.count_new} transactions`) : L("Importieren", "Import");
+  $("#impCommit").disabled = !r.count_new && !r.assign;
+  $("#impCommit").textContent = r.count_new ? L(`${r.count_new} Transaktionen importieren`, `Import ${r.count_new} transactions`)
+    : r.assign ? L("Konto zuordnen", "Assign account") : L("Importieren", "Import");
 }
 
 async function commitImport() {
@@ -734,8 +742,8 @@ async function commitImport() {
     const r = await api("/api/import/commit", { method: "POST",
       body: importBody({ provider: mapping ? "generic" : $("#impProvider").value, mapping, defaults }) });
     $("#dlgImport").close();
-    toast(L(`${r.imported} Transaktionen importiert${r.duplicates ? ` · ${r.duplicates} Duplikate ignoriert` : ""}`,
-      `${r.imported} transactions imported${r.duplicates ? ` · ${r.duplicates} duplicates ignored` : ""}`));
+    toast(L(`${r.imported} Transaktionen importiert${r.assigned ? ` · ${r.assigned} dem Konto zugeordnet` : ""}${r.duplicates ? ` · ${r.duplicates} Duplikate ignoriert` : ""}`,
+      `${r.imported} transactions imported${r.assigned ? ` · ${r.assigned} assigned to the account` : ""}${r.duplicates ? ` · ${r.duplicates} duplicates ignored` : ""}`));
     await load();
     setTimeout(load, 6000); // Kurse werden im Hintergrund geladen
   } catch (e) {
@@ -794,6 +802,7 @@ function openTxNew() {
   const f = $("#txForm"); f.reset();
   f.elements.id.value = "";
   f.elements.date.value = new Date().toISOString().slice(0, 10);
+  txAccountField();
   $("#txTitle").textContent = L("Transaktion erfassen", "Add transaction");
   $("#dlgTx").showModal();
 }
@@ -805,8 +814,20 @@ function openTxEdit(t) {
     if (f.elements[k]) f.elements[k].value = t[k] ?? "";
   }
   f.elements.asset_class.value = h?.asset_class || "etf";
+  txAccountField(t.account);
   $("#txTitle").textContent = L("Transaktion bearbeiten", "Edit transaction");
   $("#dlgTx").showModal();
+}
+/* Säule 3a: Konto der Transaktion (leer = Konto nach Quelle) und Vorschläge aus den vorhandenen Kontonamen */
+function a3AccountList() {
+  const names = [...new Set((state.txs || []).map((t) => t.account).filter(Boolean))].sort();
+  $("#a3AccList").innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
+}
+function txAccountField(v = "") {
+  const on = curKind() === "3a";
+  $("#txAccountField").hidden = !on;
+  $("#txForm").elements.account.value = on ? v || "" : "";
+  if (on) a3AccountList();
 }
 async function saveTx() {
   const f = $("#txForm");
@@ -1056,6 +1077,24 @@ $("#btnBulkDel").onclick = async () => {
   try {
     const r = await api("/api/transactions/delete", { method: "POST", body: { ids } });
     state.sel.clear(); toast(L(`${r.deleted} Transaktionen gelöscht`, `${r.deleted} transactions deleted`)); load();
+  } catch (e) { toast(e.message); }
+};
+$("#btnBulkAcc").onclick = () => {
+  const ids = [...state.sel];
+  if (!ids.length) return;
+  const accs = new Set(state.txs.filter((t) => state.sel.has(t.id)).map((t) => t.account || ""));
+  $("#accName").value = accs.size === 1 ? [...accs][0] : "";
+  $("#accTitle").textContent = L(`${ids.length} ${ids.length === 1 ? "Transaktion" : "Transaktionen"} einem Konto zuweisen`,
+    `Assign ${ids.length} ${ids.length === 1 ? "transaction" : "transactions"} to an account`);
+  a3AccountList();
+  $("#dlgAcc").showModal();
+};
+$("#accSave").onclick = async () => {
+  try {
+    const r = await api("/api/transactions/account", { method: "POST",
+      body: { ids: [...state.sel], account: $("#accName").value.trim(), portfolio: state.pid } });
+    $("#dlgAcc").close(); state.sel.clear();
+    toast(L(`${r.updated} Transaktionen zugewiesen`, `${r.updated} transactions assigned`)); load();
   } catch (e) { toast(e.message); }
 };
 $("#btnTheme").onclick = () => {
