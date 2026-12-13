@@ -9,6 +9,8 @@
    fehlt ein Jahr, gelten die Werte des letzten bekannten Jahres oder die vom Benutzer eingetragene Maximalrente. */
 const YEAR_VALUES = {
   2026: { ahvMonth: 2520, a3Small: 7258, a3Big: 36288, ahvNe: [[350000, 530], [8850000, 26500]] },
+  // 2027 (BSV): Beiträge Nichterwerbstätige 541 bis 27'050 CHF; Vermögensgrenzen vorläufig wie 2026
+  2027: { ahvMonth: 2560, a3Small: 7373, a3Big: 36864, ahvNe: [[350000, 541], [8850000, 27050]] },
 };
 const CH_FIXED = {
   refAge: 65,           // AHV-Referenzalter
@@ -135,8 +137,14 @@ function saving(inc, ded, own = true) {
   if (own && plan.P.marg !== "" && isFinite(Number(plan.P.marg))) return ded * Number(plan.P.marg) / 100;
   return taxes(inc).total - taxes(inc - ded).total;
 }
-function a3Limit(P = plan.P) {
-  return P.pk ? CHV.a3Small : Math.min(CHV.a3Big, Math.max(0, nv(P.earned)) * 0.2);
+function a3Limit(P = plan.P, v = CHV) {
+  return P.pk ? v.a3Small : Math.min(v.a3Big, Math.max(0, nv(P.earned)) * 0.2);
+}
+/* 3a-Maximum eines künftigen Jahres: hinterlegter Wert des Jahres bzw. des letzten bekannten Jahres, mindestens CHV */
+function a3LimitYear(P, y) {
+  const k = Object.keys(YEAR_VALUES).map(Number).filter((x) => x <= y).sort((a, b) => a - b).pop();
+  const v = k && k > CHV.year ? YEAR_VALUES[k] : CHV;
+  return a3Limit(P, v);
 }
 
 /* ---------- FIRE / Pensionierung ---------- */
@@ -176,7 +184,7 @@ function simulate(fireAge) {
     marks[age] = free + p3;
     if (age < fireAge) {
       free = free * (1 + r) + nv(P.save);
-      p3 = p3 * (1 + r) + (P.a3full && age < CHV.refAge ? a3Limit() : 0);
+      p3 = p3 * (1 + r) + (P.a3full && age < CHV.refAge ? a3LimitYear(P, CHV.year + age - a0) : 0);
       continue;
     }
     p3 *= 1 + r;
@@ -890,25 +898,26 @@ function fillLowest(vals, c) {
 }
 /* Konten (bestehende + noch zu eröffnende) Jahr für Jahr bis zum Zielalter fortschreiben */
 function a3Plan(pid, accounts) {
-  const g = a3Goal(pid), r = nv(plan.P.ret) / 100, lim = a3Limit(cfg3a(pid));
+  const g = a3Goal(pid), r = nv(plan.P.ret) / 100, cf = cfg3a(pid), lim = a3Limit(cf), y0 = CHV.year;
+  const limNext = a3LimitYear(cf, y0 + 1);
   const slots = accounts.map((a) => ({ name: a.name, value: Math.max(0, a.value), acc: a }));
   for (let i = slots.length; i < g.n; i++) slots.push({ name: L(`Neues Konto ${i + 1}`, `New account ${i + 1}`), value: 0, isNew: true });
   const total = slots.reduce((a, x) => a + x.value, 0);
   const paidYear = accounts.reduce((a, x) => a + (x.dep_year || 0), 0), restYear = Math.max(0, lim - paidYear);
   const years = g.now == null ? null : Math.max(0, g.age - g.now);
   let vals = slots.map((x) => x.value), equalAt = null;
-  const first = fillLowest(vals, restYear > 0 ? restYear : lim);
+  const first = fillLowest(vals, restYear > 0 ? restYear : limNext);
   const spread = (v) => { const m = v.reduce((a, x) => a + x, 0) / v.length; return m > 0 ? (Math.max(...v) - Math.min(...v)) / m : 0; };
   if (years != null) {
     if (spread(vals) <= 0.05 && total > 0) equalAt = g.now;
     for (let y = 0; y < years; y++) {
-      const add = fillLowest(vals, y === 0 ? restYear : lim);
+      const add = fillLowest(vals, y === 0 ? restYear : a3LimitYear(cf, y0 + y));
       vals = vals.map((v, i) => (v + add[i]) * (1 + r));
       if (equalAt == null && spread(vals) <= 0.05) equalAt = g.now + y + 1;
     }
   }
   const atGoal = years != null ? vals : null, goalTotal = atGoal ? atGoal.reduce((a, x) => a + x, 0) : null;
-  return { g, lim, restYear, nextYear: restYear <= 0, slots, total, first, years, equalAt, atGoal,
+  return { g, lim, limNext, restYear, nextYear: restYear <= 0, slots, total, first, years, equalAt, atGoal,
     target: goalTotal != null ? goalTotal / Math.max(g.n, slots.length) : total / Math.max(g.n, slots.length),
     spreadGoal: atGoal ? spread(atGoal) : null };
 }
@@ -982,8 +991,8 @@ function render3aAccounts(s) {
       <th>${p.atGoal ? L(`Fortschritt zum Soll mit ${g.age}`, `Progress to target at ${g.age}`) : L("Fortschritt zum Soll heute", "Progress to target today")}</th>
       <th class="num">${p.nextYear ? L(`Einzahlung ${year + 1}`, `Contribution ${year + 1}`) : L(`Einzahlung ${year}`, `Contribution ${year}`)}</th>
     </tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite und jedes Jahr ${fmt(p.lim)} (3a-Maximum) – anpassbar unter „Spartipps & Vorsorge“. Einzahlungen gehen immer ins kleinste Konto, umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
-      `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return and ${fmt(p.lim)} every year (3a maximum) – adjustable under “Savings tips & retirement”. Contributions always go into the smallest account; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
+    <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite und jedes Jahr das 3a-Maximum (${year} ${fmt(p.lim)}${p.limNext !== p.lim ? `, ab ${year + 1} ${fmt(p.limNext)}` : ""}) – anpassbar unter „Spartipps & Vorsorge“. Einzahlungen gehen immer ins kleinste Konto, umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
+      `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return and the 3a maximum every year (${year} ${fmt(p.lim)}${p.limNext !== p.lim ? `, from ${year + 1} ${fmt(p.limNext)}` : ""}) – adjustable under “Savings tips & retirement”. Contributions always go into the smallest account; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
 }
 function openA3Goal() {
   if (!plan.P) return;

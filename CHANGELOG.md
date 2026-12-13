@@ -14,10 +14,16 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Konten bis 60» (anpassbar) mit Soll-Grösse, Prognose, Fortschritt je Konto und Empfehlung, wie die nächste Einzahlung
   verteilt werden soll. *Spartipps & Vorsorge* zeigt die Anzahl Konten gegenüber dem Ziel.
 
+### Verbessert
+- **Werte 2027 hinterlegt:** 3a-Maximum 7'373 CHF (mit PK) bzw. 36'864 CHF (ohne PK), AHV-Maximalrente 2'560 CHF/Monat,
+  AHV-Beiträge Nichterwerbstätige 541 bis 27'050 CHF. Prognosen (3a-Ziel, FIRE-Rechner) rechnen für künftige Jahre
+  mit dem jeweils hinterlegten 3a-Maximum.
+
 *English:* New: a pillar 3a portfolio can hold several accounts (e.g. Finpension 1–5) – set the account name when
 importing, via *Assign account* or when editing. A new “Pillar 3a accounts” card shows value, paid in, gain and share
 per account and the goal of 5 equally sized accounts by 60 (adjustable) with target size, forecast, progress per
-account and how to split the next contribution.
+account and how to split the next contribution. 2027 values added (3a maximum CHF 7,373 / 36,864, maximum AHV pension
+CHF 2,560/month); forecasts use the stored 3a maximum of each future year.
 
 ## 1.7.0
 
