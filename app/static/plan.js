@@ -947,26 +947,48 @@ function a3Plan(pid, accounts) {
   const C = [];
   for (let t = 0; a0 + t < g.work; t++) C.push(t === 0 ? restYear : a3LimitYear(cf, y0 + t));
   const order = slots.map((_, i) => i).sort((a, b) => W[a] - W[b]);
-  const run = (T) => {   // frühester Bezug zuerst
-    const need = base.map((b) => Math.max(0, T - b)), add = slots.map(() => 0), fin = base.slice();
-    let first = slots.map(() => 0);
+  // Einzahlungen nach Ziel je Konto verteilen: frühester Bezug zuerst; was übrig bleibt, ans zuletzt bezogene Konto
+  const run = (tg) => {
+    const need = base.map((b, i) => Math.max(0, tg[i] - b)), fin = base.slice(), first = slots.map(() => 0);
     C.forEach((c, t) => {
       let rest = c;
       for (const i of order) {
         if (rest <= 0) break;
         if (a0 + t >= W[i] || need[i] <= 1e-6) continue;
         const f = grow(W[i] - a0 - t), x = Math.min(rest, need[i] / f);
-        need[i] -= x * f; fin[i] += x * f; rest -= x; add[i] += x;
+        need[i] -= x * f; fin[i] += x * f; rest -= x;
         if (t === 0) first[i] += x;
       }
+      const last = order.filter((i) => a0 + t < W[i]).pop();
+      if (rest > 1e-6 && last != null) { fin[last] += rest * grow(W[last] - a0 - t); if (t === 0) first[last] += rest; }
     });
-    return { ok: need.every((d) => d <= Math.max(1, T * 1e-6)), fin, first };
+    return { ok: need.every((d, i) => d <= Math.max(1, tg[i] * 1e-6)), fin, first };
   };
-  let lo = Math.min(...base), hi = Math.max(...base) + C.reduce((a, c) => a + c, 0) * grow(Math.max(...W) - a0) + 1;
-  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (run(mid).ok) lo = mid; else hi = mid; }
-  const best = run(lo);
-  return { ...out, T: lo, fin: best.fin, base, first: best.first, done: W[0] <= a0,
-    over: slots.map((x, i) => i).filter((i) => best.fin[i] > lo * 1.03) };
+  // Höchstes gemeinsames Ziel T. Können die früh bezogenen Konten T nicht erreichen (zu wenig Einzahlungsjahre bis
+  // zu ihrem Bezug), werden sie dort festgehalten und T für die übrigen Konten weiter erhöht (max-min-gerecht).
+  const fixed = slots.map(() => null), hiAll = Math.max(...base) + C.reduce((a, c) => a + c, 0) * grow(Math.max(...W) - a0) + 1;
+  const tgt = (T) => slots.map((_, i) => fixed[i] ?? T);
+  let T = Math.min(...base);
+  for (let round = 0; round < m; round++) {
+    let lo = T, hi = hiAll;
+    for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (run(tgt(mid)).ok) lo = mid; else hi = mid; }
+    T = lo;
+    const free = order.filter((i) => fixed[i] == null && base[i] < T);
+    const d = Math.max(1, T * 0.002);
+    // kleinste Gruppe der frühesten Bezüge, die bei T bleiben muss, damit die übrigen mehr bekommen können
+    let frozen = null;
+    for (let k = 1; k < free.length && !frozen; k++) {
+      const t = tgt(T + d);
+      free.slice(0, k).forEach((i) => (t[i] = T));
+      if (run(t).ok) frozen = free.slice(0, k);
+    }
+    if (!frozen) break;
+    frozen.forEach((i) => (fixed[i] = T));
+  }
+  const best = run(tgt(T));
+  return { ...out, T, fin: best.fin, base, first: best.first, done: W[0] <= a0,
+    over: slots.map((x, i) => i).filter((i) => best.fin[i] > T * 1.03),
+    under: slots.map((x, i) => i).filter((i) => best.fin[i] < T * 0.97) };
 }
 
 /* Kurzfassung für «Spartipps & Vorsorge» */
@@ -1000,8 +1022,10 @@ function render3aAccounts(s) {
   if (p.T == null) status = L(`Trage dein Alter unter „Ziel anpassen“ ein, dann rechne ich aus, wie gross die Konten beim Bezug werden und wohin du einzahlen solltest.`,
     `Enter your age under “Adjust goal” to see how large the accounts will be at withdrawal and where to pay in.`);
   else if (p.done) status = L(`Der Bezug hat begonnen – ein Konto pro Jahr beziehen.`, `Withdrawals have started – withdraw one account per year.`);
-  else if (!p.over.length) status = `<span class="up">✓</span> ${L(`So sind alle Konten beim Bezug etwa gleich gross: je ca. <b>${fmt(p.T)}</b> (heutige Kaufkraft).`,
+  else if (!p.over.length && !p.under.length) status = `<span class="up">✓</span> ${L(`So sind alle Konten beim Bezug etwa gleich gross: je ca. <b>${fmt(p.T)}</b> (heutige Kaufkraft).`,
     `This way all accounts are about equal at withdrawal: about <b>${fmt(p.T)}</b> each (today's purchasing power).`)}`;
+  else if (!p.over.length) status = L(`${p.under.map((i) => `<b>${esc(p.slots[i].name)}</b>`).join(", ")} ${p.under.length === 1 ? "erreicht" : "erreichen"} bis zum Bezug nur ca. ${p.under.map((i) => fmt(p.fin[i])).join(" / ")} – bis dahin bleiben zu wenige Einzahlungsjahre. Die übrigen Konten erreichen je ca. <b>${fmt(p.T)}</b>.`,
+    `${p.under.map((i) => `<b>${esc(p.slots[i].name)}</b>`).join(", ")} only ${p.under.length === 1 ? "reaches" : "reach"} about ${p.under.map((i) => fmt(p.fin[i])).join(" / ")} by withdrawal – too few contribution years left. The other accounts reach about <b>${fmt(p.T)}</b> each.`);
   else status = L(`${p.over.map((i) => `<b>${esc(p.slots[i].name)}</b>`).join(", ")} ${p.over.length === 1 ? "ist" : "sind"} schon grösser als nötig (beim Bezug ca. ${p.over.map((i) => fmt(p.fin[i])).join(" / ")}) – dort nicht mehr einzahlen. Die übrigen Konten erreichen je ca. <b>${fmt(p.T)}</b>.`,
     `${p.over.map((i) => `<b>${esc(p.slots[i].name)}</b>`).join(", ")} ${p.over.length === 1 ? "is" : "are"} already larger than needed (about ${p.over.map((i) => fmt(p.fin[i])).join(" / ")} at withdrawal) – stop paying in there. The other accounts reach about <b>${fmt(p.T)}</b> each.`);
   const when = p.nextYear ? L(`Maximum ${year} erreicht – Einzahlung ${year + 1}`, `${year} maximum reached – contribution ${year + 1}`)

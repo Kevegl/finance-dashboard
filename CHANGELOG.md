@@ -3,6 +3,21 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.9.2
+
+### Behoben
+- **3a-Ziel bei kurzer Restzeit:** Konnten früh bezogene Konten das gemeinsame Ziel nicht mehr erreichen (z.B. ab 59
+  nur noch wenige Einzahlungsjahre bis zum Bezug), blieben die übrigen Einzahlungen bis 65 in der Prognose unverteilt.
+  Jetzt bekommen solche Konten so viel wie möglich, die später bezogenen Konten den Rest; die Karte nennt Konten, die
+  das Ziel nicht mehr erreichen.
+
+### Tests
+- Neue Unit-Tests für das 3a-Ziel mit verschiedenen Altern (35, 50, 59, 62, 65), eigenen Einstellungen und dem
+  3a-Maximum 2026/2027 (`node tests/plan_3a.js`, läuft auch in GitHub Actions).
+
+*English:* Fixed: when early-withdrawn 3a accounts can no longer reach the common target, the remaining contributions
+until 65 are now planned for the later accounts. New unit tests for the 3a goal at different ages.
+
 ## 1.9.1
 
 ### Verbessert
