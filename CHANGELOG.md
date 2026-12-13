@@ -10,6 +10,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   jedes ZIP mit Belegen bzw. alle zusammen gewählten PDF-Belege (z.B. VIAC). Erkannt wird das Konto an bereits
   vorhandenen Buchungen, sonst fragt der Import nach. Bei neuen Belegen ist das bisherige Konto desselben Anbieters
   vorgeschlagen, wenn es vor dem Report endet.
+- **3a-Karte:** Konten mit Fonds ohne aktuellen Kurs (bewertet zum letzten Kauf-/Verkaufskurs) sind beim Wert
+  markiert.
 
 *English:* Improved: every pillar 3a report counts as one whole account for all providers (each CSV, each ZIP or all
 PDF statements selected together, e.g. VIAC); the import recognises the account or asks.

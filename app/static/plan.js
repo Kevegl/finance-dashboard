@@ -1033,7 +1033,7 @@ function render3aAccounts(s) {
       <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
     const gcls = a.gain > 0 ? "up" : a.gain < 0 ? "down" : "";
     return `<tr><td>${head}</td>
-      <td class="num">${fmt(a.value)}</td><td class="num">${fmt(a.net)}${a.transfer_in >= 1 ? `<div class="src-tag" title="${esc(L("Von einem anderen 3a-Konto übertragen (z.B. Anbieterwechsel), zählt als eingezahlt", "Transferred from another 3a account (e.g. change of provider), counts as paid in"))}">${L("davon Übertrag", "incl. transfer")} ${fmt(a.transfer_in)}</div>` : ""}</td>
+      <td class="num">${fmt(a.value)}${a.no_live && a.no_live.length ? `<div class="src-tag" title="${esc(L(`Ohne aktuellen Kurs, bewertet zum letzten Kauf-/Verkaufskurs: ${a.no_live.join(", ")}. Kurs-Ticker oder manuellen Kurs bei der Position eintragen.`, `No current price, valued at the last buy/sell price: ${a.no_live.join(", ")}. Enter a price ticker or manual price on the position.`))}">${L("Kurs vom letzten Kauf", "price of last buy")}</div>` : ""}</td><td class="num">${fmt(a.net)}${a.transfer_in >= 1 ? `<div class="src-tag" title="${esc(L("Von einem anderen 3a-Konto übertragen (z.B. Anbieterwechsel), zählt als eingezahlt", "Transferred from another 3a account (e.g. change of provider), counts as paid in"))}">${L("davon Übertrag", "incl. transfer")} ${fmt(a.transfer_in)}</div>` : ""}</td>
       <td class="num ${gcls}">${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}<div class="src-tag">${pct(a.gain_pct)}</div></td>
       <td class="num">${num(total > 0 ? a.value / total * 100 : 0, 1)} %</td>
       <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;

@@ -65,6 +65,7 @@ def accounts_3a(txs, holdings, has_flows):
     Geld (Einzahlungen, Transfers, Bezüge), sonst der Einstand der Bestände."""
     unit = {h["symbol"]: h["value"] / h["quantity"] for h in holdings
             if not h.get("is_cash") and h.get("quantity") and h["quantity"] > 0}
+    no_live = {h["symbol"] for h in holdings if h.get("price_source") in ("letzter Kauf", "—")}
     year = str(date.today().year)
     acc = {}
     for t in txs:
@@ -103,7 +104,8 @@ def accounts_3a(txs, holdings, has_flows):
         # Saldiert: nichts mehr auf dem Konto, Guthaben übertragen oder bezogen (z.B. VIAC -> Finpension)
         closed = abs(value) < 1.0 and a["t_out"] > 0 and not any(q > 0 for q in a["qty"].values())
         out.append(dict(name=a["name"], named=a["named"], sources=sorted(a["sources"]), value=round(value, 2),
-                        closed=closed, last=a["last"], transfer_in=round(a["t_in"], 2),
+                        closed=closed, last=a["last"],
+                        no_live=sorted(s for s, q in a["qty"].items() if q > 0 and s in no_live), transfer_in=round(a["t_in"], 2),
                         transfer_out=round(a["t_out"], 2),
                         cash=round(cash, 2), net=round(net, 2), gain=round(value - net, 2),
                         gain_pct=(value - net) / net * 100 if net > 0 else None,
