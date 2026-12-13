@@ -30,9 +30,29 @@ function setYearValues() {
       ahvNe: base.ahvNe.map(([w, c]) => [w, Math.round(c * f)]) };
     src = "user";
   } else { v = base; src = "fallback"; }
-  CHV = { ...CH_FIXED, ...v, ahvMax: v.ahvMonth * 12, year: y, baseYear, src };
+  // eigener 3a-Maximalbetrag (Einstellung), z.B. wenn für ein neues Jahr noch kein Update da ist
+  const ov = (plan.P && (plan.P.yearVals || {})[y]) || {};
+  const a3own = {};
+  for (const k of ["a3Small", "a3Big"]) if (ov[k] > 0) a3own[k] = ov[k];
+  if (Object.keys(a3own).length) v = { ...v, ...a3own };
+  CHV = { ...CH_FIXED, ...v, ahvMax: v.ahvMonth * 12, year: y, baseYear, src, a3own: Object.keys(a3own).length > 0 };
   FED = FED_BY_YEAR[Object.keys(FED_BY_YEAR).map(Number).filter((k) => k <= y).pop() || 2026];
   CHV.fedYear = Object.keys(FED_BY_YEAR).map(Number).filter((k) => k <= y).pop() || 2026;
+}
+/* 3a-Maximum des laufenden Jahres ohne eigene Eingabe (amtlich, aus der AHV-Rente abgeleitet oder letztes bekanntes Jahr) */
+function a3Official(key) {
+  const P = plan.P, y = curYear(), saved = ((P.yearVals || {})[y] || {})[key];
+  if (saved != null) delete P.yearVals[y][key];
+  setYearValues();
+  const v = CHV[key];
+  if (saved != null) P.yearVals[y][key] = saved;
+  setYearValues();
+  return v;
+}
+function setA3Max(key, val) {
+  const y = curYear(), cur = { ...((plan.P.yearVals || {})[y] || {}) };
+  if (val > 0) cur[key] = Math.round(val); else delete cur[key];
+  if (Object.keys(cur).length) plan.P.yearVals[y] = cur; else delete plan.P.yearVals[y];
 }
 function cantonRate(c = canton()) {
   const ys = Object.keys(c.rates).map(Number).sort((a, b) => a - b);
@@ -569,6 +589,13 @@ async function uploadMuniCsv(file) {
   toast(L(`Steuerfüsse ${year} gespeichert (${Object.keys(rows).length} Gemeinden)`, `Tax rates ${year} saved (${Object.keys(rows).length} municipalities)`));
 }
 
+/* 3a-Maximalbetrag des laufenden Jahres selbst eintragen (leer = amtlicher Wert) */
+function a3MaxField() {
+  const y = CHV.year, own = (plan.P.yearVals || {})[y] || {}, key = plan.P.pk ? "a3Small" : "a3Big";
+  return `<label class="field">${plan.P.pk ? L(`3a-Maximum ${y} mit PK (CHF)`, `3a maximum ${y} with pension fund (CHF)`) : L(`3a-Maximum ${y} ohne PK (CHF)`, `3a maximum ${y} without pension fund (CHF)`)}
+    <input type="number" inputmode="decimal" step="any" class="amt" id="plA3Max" data-key="${key}" value="${own[key] > 0 ? own[key] : ""}" placeholder="${num(a3Official(key), 0)}">
+    <span class="hint">${L("leer = amtlicher Wert; eintragen, wenn sich der Betrag ändert und noch kein Update da ist", "empty = official value; enter it if the amount changes before an update arrives")}</span></label>`;
+}
 function renderPlan() {
   const root = $("#planView");
   if (!root || !plan.P) return;
@@ -617,6 +644,7 @@ function renderPlan() {
         ${field("buyYears", L("Einkauf verteilt auf Jahre", "Buy-in spread over years"))}
         ${field("earned", L("Erwerbseinkommen (CHF)", "Earned income (CHF)"), { amt: true, hint: L("nur ohne PK relevant (3a: 20 %)", "only relevant without pension fund (3a: 20 %)") })}
         ${field("pk", L("In einer Pensionskasse versichert", "Insured in a pension fund"), { check: true })}
+        ${a3MaxField()}
         <h4>${L("FIRE & Pensionierung", "FIRE & retirement")}</h4>
         ${field("spend", L("Ausgaben pro Jahr (CHF)", "Expenses per year (CHF)"), { amt: true })}
         ${field("save", L("Sparrate pro Jahr ohne 3a (CHF)", "Savings per year excl. 3a (CHF)"), { amt: true })}
@@ -651,7 +679,7 @@ function renderPlan() {
     el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", () => {
       const k = el.dataset.k;
       plan.P[k] = el.type === "checkbox" ? el.checked : el.tagName === "SELECT" ? el.value : el.value === "" ? "" : Number(el.value);
-      if (["canton", "gemeinde", "taxYear", "konf", "gemVar"].includes(k)) { if (k === "gemeinde") plan.P.gemVar = 0; renderPlan(); }
+      if (["canton", "gemeinde", "taxYear", "konf", "gemVar", "pk"].includes(k)) { if (k === "gemeinde") plan.P.gemVar = 0; renderPlan(); }
       renderPlanResults(); savePlan();
     });
   });
@@ -661,10 +689,14 @@ function renderPlan() {
       e.preventDefault();
       const m = Number(yf.elements.m.value);
       if (!(m >= 1000 && m <= 10000)) { toast(L("Bitte eine Monatsrente zwischen 1'000 und 10'000 CHF eingeben.", "Please enter a monthly pension between CHF 1,000 and 10,000.")); return; }
-      plan.P.yearVals[curYear()] = { ahvMonth: m }; savePlan(); renderPlan();
+      plan.P.yearVals[curYear()] = { ...(plan.P.yearVals[curYear()] || {}), ahvMonth: m }; savePlan(); renderPlan();
     };
     const rs = $("#plYearReset");
-    if (rs) rs.onclick = () => { delete plan.P.yearVals[curYear()]; savePlan(); renderPlan(); };
+    if (rs) rs.onclick = () => {
+      const cur = { ...(plan.P.yearVals[curYear()] || {}) }; delete cur.ahvMonth;
+      if (Object.keys(cur).length) plan.P.yearVals[curYear()] = cur; else delete plan.P.yearVals[curYear()];
+      savePlan(); renderPlan();
+    };
   }
   const mr = $("#plMuniRefresh");
   if (mr) mr.onclick = async () => {
@@ -687,6 +719,12 @@ function renderPlan() {
     try { await api("/api/muni-rates", { method: "POST", body: { canton: plan.P.canton, year: y, delete: true } }); setMuni(await api("/api/muni-rates")); renderPlan(); }
     catch (ex) { toast(ex.message); }
   }));
+  const mx = $("#plA3Max");
+  if (mx) mx.onchange = () => {
+    const v = mx.value === "" ? null : Number(mx.value);
+    if (v != null && !(v >= 1000 && v <= 100000)) { toast(L("Bitte einen Betrag zwischen 1'000 und 100'000 CHF eingeben.", "Please enter an amount between CHF 1,000 and 100,000.")); return; }
+    setA3Max(mx.dataset.key, v); savePlan(); renderPlan();
+  };
   $("#plHideDone").onchange = (e) => { plan.P.hideDone = e.target.checked; renderTips(); savePlan(); };
   renderPlanResults();
 }
@@ -870,63 +908,72 @@ function renderTips(c = planCtx()) {
   }));
 }
 
-/* ---------- Säule 3a: mehrere Konten, Ziel «N gleich grosse Konten bis Alter X» ----------
-   Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr) – das bricht die Progression der
-   Kapitalbezugssteuer. Damit das aufgeht, sollen die Konten bis zum ersten Bezug etwa gleich gross sein.
-   Einzahlungen fliessen deshalb ins jeweils kleinste Konto («Auffüllen von unten»); umschichten zwischen Konten
-   geht nicht. Die Prognose rechnet in heutiger Kaufkraft mit der realen Rendite aus dem Profil und der jährlichen
-   Maximaleinzahlung. Einstellungen pro 3a-Portfolio in plan.P.cfg3a[id]: goalN, goalAge, age. */
-const A3_GOAL = { n: 5, age: 60 };
+/* ---------- Säule 3a: mehrere Konten, Ziel «N gleich grosse Konten beim gestaffelten Bezug» ----------
+   3a-Konten lassen sich ab 60 einzeln beziehen, eines pro Jahr – das bricht die Progression der Kapitalbezugssteuer.
+   Ziel: Jedes Konto hat bei seinem Bezug etwa gleich viel. Das grösste Konto wird zuerst bezogen (60, 61 …), das
+   letzte erst bei der Pensionierung, damit bis dahin weiter eingezahlt werden kann. Später bezogene Konten wachsen
+   länger und bekommen länger Einzahlungen, dürfen heute also kleiner sein.
+   Rechnung in heutiger Kaufkraft (reale Rendite aus dem Profil), jedes Jahr das 3a-Maximum bis zum Arbeitsende.
+   Gesucht ist der höchste gemeinsame Bezugswert T, den alle Konten erreichen können; die Einzahlungen gehen jeweils
+   an das offene Konto mit dem frühesten Bezug, dem noch Geld bis T fehlt. Umschichten zwischen Konten geht nicht.
+   Einstellungen pro 3a-Portfolio in plan.P.cfg3a[id]: goalN, goalAge (erster Bezug), workEnd, age. */
+const A3_GOAL = { n: 5, age: 60, work: 65 };
 function a3Goal(pid) {
   const c = ((plan.P && plan.P.cfg3a) || {})[pid] || {};
   const age = c.age ?? (plan.P ? plan.P.age : null);
   return { n: Math.max(1, Math.round(nv(c.goalN, A3_GOAL.n))), age: Math.round(nv(c.goalAge, A3_GOAL.age)),
+    work: Math.round(nv(c.workEnd, A3_GOAL.work)),
     now: age === "" || age == null ? null : Math.round(nv(age)), ageKnown: c.age != null || plan.ageSet };
 }
-/* Betrag c so auf die Konten verteilen, dass die kleinsten auf ein gemeinsames Niveau steigen */
-function fillLowest(vals, c) {
-  const order = vals.map((_, i) => i).sort((a, b) => vals[a] - vals[b]), add = vals.map(() => 0);
-  if (!(c > 0) || !vals.length) return add;
-  let level = vals[order[0]], k = 1, rest = c;
-  for (; k <= order.length; k++) {
-    const next = k < order.length ? vals[order[k]] : Infinity, need = (next - level) * k;
-    if (need >= rest) { level += rest / k; break; }
-    rest -= need; level = next;
-  }
-  for (const i of order.slice(0, Math.min(k, order.length))) add[i] = Math.max(0, level - vals[i]);
-  return add;
+/* Bezugsalter je Konto (Index nach Bezugsreihenfolge) */
+function a3WithdrawAges(g, m) {
+  return Array.from({ length: m }, (_, i) => (i < m - 1 ? g.age + i : Math.max(g.age + m - 1, g.work)));
 }
-/* Konten (bestehende + noch zu eröffnende) Jahr für Jahr bis zum Zielalter fortschreiben */
 function a3Plan(pid, accounts) {
   const g = a3Goal(pid), r = nv(plan.P.ret) / 100, cf = cfg3a(pid), lim = a3Limit(cf), y0 = CHV.year;
   const limNext = a3LimitYear(cf, y0 + 1);
-  const slots = accounts.map((a) => ({ name: a.name, value: Math.max(0, a.value), acc: a }));
+  // grösstes Konto zuerst beziehen, neue (leere) Konten zuletzt
+  const slots = accounts.map((a) => ({ name: a.name, value: Math.max(0, a.value), acc: a })).sort((a, b) => b.value - a.value);
   for (let i = slots.length; i < g.n; i++) slots.push({ name: L(`Neues Konto ${i + 1}`, `New account ${i + 1}`), value: 0, isNew: true });
+  const m = slots.length, W = a3WithdrawAges(g, m);
+  slots.forEach((x, i) => (x.w = W[i]));
   const total = slots.reduce((a, x) => a + x.value, 0);
   const paidYear = accounts.reduce((a, x) => a + (x.dep_year || 0), 0), restYear = Math.max(0, lim - paidYear);
-  const years = g.now == null ? null : Math.max(0, g.age - g.now);
-  let vals = slots.map((x) => x.value), equalAt = null;
-  const first = fillLowest(vals, restYear > 0 ? restYear : limNext);
-  const spread = (v) => { const m = v.reduce((a, x) => a + x, 0) / v.length; return m > 0 ? (Math.max(...v) - Math.min(...v)) / m : 0; };
-  if (years != null) {
-    if (spread(vals) <= 0.05 && total > 0) equalAt = g.now;
-    for (let y = 0; y < years; y++) {
-      const add = fillLowest(vals, y === 0 ? restYear : a3LimitYear(cf, y0 + y));
-      vals = vals.map((v, i) => (v + add[i]) * (1 + r));
-      if (equalAt == null && spread(vals) <= 0.05) equalAt = g.now + y + 1;
-    }
-  }
-  const atGoal = years != null ? vals : null, goalTotal = atGoal ? atGoal.reduce((a, x) => a + x, 0) : null;
-  return { g, lim, limNext, restYear, nextYear: restYear <= 0, slots, total, first, years, equalAt, atGoal,
-    target: goalTotal != null ? goalTotal / Math.max(g.n, slots.length) : total / Math.max(g.n, slots.length),
-    spreadGoal: atGoal ? spread(atGoal) : null };
+  const out = { g, lim, limNext, restYear, nextYear: restYear <= 0, slots, total, first: slots.map(() => 0), T: null };
+  if (g.now == null || !g.ageKnown) return out;
+  const a0 = g.now, grow = (yrs) => Math.pow(1 + r, Math.max(0, yrs));
+  const base = slots.map((x) => x.value * grow(x.w - a0));
+  // Einzahlungen je Jahr t (Alter a0 + t) bis zum Arbeitsende; im laufenden Jahr nur der Rest bis zum Maximum
+  const C = [];
+  for (let t = 0; a0 + t < g.work; t++) C.push(t === 0 ? restYear : a3LimitYear(cf, y0 + t));
+  const order = slots.map((_, i) => i).sort((a, b) => W[a] - W[b]);
+  const run = (T) => {   // frühester Bezug zuerst
+    const need = base.map((b) => Math.max(0, T - b)), add = slots.map(() => 0), fin = base.slice();
+    let first = slots.map(() => 0);
+    C.forEach((c, t) => {
+      let rest = c;
+      for (const i of order) {
+        if (rest <= 0) break;
+        if (a0 + t >= W[i] || need[i] <= 1e-6) continue;
+        const f = grow(W[i] - a0 - t), x = Math.min(rest, need[i] / f);
+        need[i] -= x * f; fin[i] += x * f; rest -= x; add[i] += x;
+        if (t === 0) first[i] += x;
+      }
+    });
+    return { ok: need.every((d) => d <= Math.max(1, T * 1e-6)), fin, first };
+  };
+  let lo = Math.min(...base), hi = Math.max(...base) + C.reduce((a, c) => a + c, 0) * grow(Math.max(...W) - a0) + 1;
+  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (run(mid).ok) lo = mid; else hi = mid; }
+  const best = run(lo);
+  return { ...out, T: lo, fin: best.fin, base, first: best.first, done: W[0] <= a0,
+    over: slots.map((x, i) => i).filter((i) => best.fin[i] > lo * 1.03) };
 }
 
 /* Kurzfassung für «Spartipps & Vorsorge» */
 function a3GoalLine(x) {
   if (!plan.P || !x.acc || !x.acc.length) return "";
   const g = a3Goal(x.id), n = x.acc.length;
-  return `<p class="hint">${L(`${n} von ${g.n} Konten · Ziel: gleich gross bis ${g.age}`, `${n} of ${g.n} accounts · goal: equal size by ${g.age}`)}</p>`;
+  return `<p class="hint">${L(`${n} von ${g.n} Konten · Ziel: gleich gross beim gestaffelten Bezug ab ${g.age}`, `${n} of ${g.n} accounts · goal: equal size at staggered withdrawal from ${g.age}`)}</p>`;
 }
 
 /* Karte im Dashboard eines 3a-Portfolios */
@@ -944,72 +991,92 @@ function render3aAccounts(s) {
   setYearValues();
   const pid = state.pid, p = a3Plan(pid, accs), g = p.g, year = new Date().getFullYear();
   const total = accs.reduce((a, x) => a + x.value, 0);
-  const n = accs.length, missing = Math.max(0, g.n - n);
-  $("#a3Hint").textContent = L(`Ziel: ${g.n} gleich grosse Konten bis Alter ${g.age} – für den gestaffelten Bezug`,
-    `Goal: ${g.n} equally sized accounts by age ${g.age} – for staggered withdrawals`);
-  const fmt = (v) => amt(v, null, { dec: 0 });
-  // Empfehlung für die nächste Einzahlung
+  const n = accs.length, missing = Math.max(0, g.n - n), fmt = (v) => amt(v, null, { dec: 0 });
+  $("#a3Hint").textContent = L(`Ziel: ${g.n} Konten, die beim gestaffelten Bezug ab ${g.age} gleich gross sind · Einzahlungen bis ${g.work}`,
+    `Goal: ${g.n} accounts of equal size at staggered withdrawal from ${g.age} · contributions until ${g.work}`);
   const recs = p.slots.map((x, i) => ({ x, v: p.first[i] })).filter((o) => o.v >= 1).sort((a, b) => b.v - a.v);
   const recTxt = recs.map((o) => `${fmt(o.v)} ${L("auf", "into")} <b>${esc(o.x.name)}</b>${o.x.isNew ? ` (${L("eröffnen", "open")})` : ""}`).join(", ");
-  const when = p.nextYear ? L(`Maximum ${year} erreicht – nächste Einzahlung ${year + 1}`, `${year} maximum reached – next contribution ${year + 1}`)
-    : L(`Noch ${fmt(p.restYear)} einzahlbar ${year}`, `${fmt(p.restYear)} still possible in ${year}`);
   let status;
-  if (g.now == null || !g.ageKnown) status = L(`Trage dein Alter unter „Ziel anpassen“ ein, dann rechne ich aus, ob die Konten bis ${g.age} gleich gross werden.`,
-    `Enter your age under “Adjust goal” to see whether the accounts will be equal by ${g.age}.`);
-  else if (p.years === 0) status = L(`Zielalter ${g.age} erreicht – Bezug gestaffelt planen (ein Konto pro Jahr).`, `Target age ${g.age} reached – plan staggered withdrawals (one account per year).`);
-  else if (p.equalAt != null && p.equalAt <= g.now) status = `<span class="up">✓ ${L("Die Konten sind etwa gleich gross.", "The accounts are about equal.")}</span>`;
-  else if (p.equalAt != null) status = `<span class="up">✓</span> ${L(`Mit dieser Verteilung sind die Konten ab etwa Alter <b>${p.equalAt}</b> gleich gross (Ziel: ${g.age}).`,
-    `With this split the accounts are equal from about age <b>${p.equalAt}</b> (goal: ${g.age}).`)}`;
-  else status = L(`Bis ${g.age} reichen die Einzahlungen nicht ganz zum Ausgleich (Abweichung ca. ${num(p.spreadGoal * 100, 0)} %). Zahle nur noch in die kleinen Konten ein.`,
-    `Contributions until ${g.age} are not quite enough to even out (difference about ${num(p.spreadGoal * 100, 0)} %). Only pay into the small accounts.`);
+  if (p.T == null) status = L(`Trage dein Alter unter „Ziel anpassen“ ein, dann rechne ich aus, wie gross die Konten beim Bezug werden und wohin du einzahlen solltest.`,
+    `Enter your age under “Adjust goal” to see how large the accounts will be at withdrawal and where to pay in.`);
+  else if (p.done) status = L(`Der Bezug hat begonnen – ein Konto pro Jahr beziehen.`, `Withdrawals have started – withdraw one account per year.`);
+  else if (!p.over.length) status = `<span class="up">✓</span> ${L(`So sind alle Konten beim Bezug etwa gleich gross: je ca. <b>${fmt(p.T)}</b> (heutige Kaufkraft).`,
+    `This way all accounts are about equal at withdrawal: about <b>${fmt(p.T)}</b> each (today's purchasing power).`)}`;
+  else status = L(`${p.over.map((i) => `<b>${esc(p.slots[i].name)}</b>`).join(", ")} ${p.over.length === 1 ? "ist" : "sind"} schon grösser als nötig (beim Bezug ca. ${p.over.map((i) => fmt(p.fin[i])).join(" / ")}) – dort nicht mehr einzahlen. Die übrigen Konten erreichen je ca. <b>${fmt(p.T)}</b>.`,
+    `${p.over.map((i) => `<b>${esc(p.slots[i].name)}</b>`).join(", ")} ${p.over.length === 1 ? "is" : "are"} already larger than needed (about ${p.over.map((i) => fmt(p.fin[i])).join(" / ")} at withdrawal) – stop paying in there. The other accounts reach about <b>${fmt(p.T)}</b> each.`);
+  const when = p.nextYear ? L(`Maximum ${year} erreicht – Einzahlung ${year + 1}`, `${year} maximum reached – contribution ${year + 1}`)
+    : L(`Noch ${fmt(p.restYear)} einzahlbar ${year}`, `${fmt(p.restYear)} still possible in ${year}`);
+  // Ist das laufende Jahr ausgeschöpft, zeigt die Empfehlung die Verteilung des nächsten Jahres
+  let firstAlloc = p.first;
+  if (p.T != null && p.nextYear && g.now + 1 < g.work) {
+    const q = a3Plan(pid, accs.map((a) => ({ ...a, dep_year: 0 })));   // Vereinfachung: Verteilung wie bei vollem Jahr
+    firstAlloc = q.first.map((v) => v * p.limNext / Math.max(1, q.lim));
+  }
+  const recs2 = p.slots.map((x, i) => ({ x, v: firstAlloc[i] })).filter((o) => o.v >= 1).sort((a, b) => b.v - a.v);
+  const recTxt2 = recs2.map((o) => `${fmt(o.v)} ${L("auf", "into")} <b>${esc(o.x.name)}</b>${o.x.isNew ? ` (${L("eröffnen", "open")})` : ""}`).join(", ");
   const chips = `<div class="summary a3-sum">
       <span class="chip"><b>${n}</b> ${L(`von ${g.n} Konten`, `of ${g.n} accounts`)}</span>
       ${missing ? `<span class="chip">${L(`${missing} ${missing === 1 ? "Konto fehlt" : "Konten fehlen"}`, `${missing} ${missing === 1 ? "account" : "accounts"} missing`)}</span>` : ""}
-      <span class="chip">${L("Soll je Konto heute", "Target per account today")} <b>${fmt(total / Math.max(g.n, n))}</b></span>
-      ${p.atGoal ? `<span class="chip">${L(`Prognose mit ${g.age}`, `Forecast at ${g.age}`)} <b>${g.n} × ${fmt(p.target)}</b></span>` : ""}
+      <span class="chip">${L("Bezug", "Withdrawals")} <b>${p.slots.map((x) => x.w).join(", ")}</b></span>
+      ${p.T != null && !p.done ? `<span class="chip">${L("Ziel je Konto beim Bezug", "Target per account at withdrawal")} <b>${fmt(p.T)}</b></span>` : ""}
     </div>
     <p class="a3-status">${status}</p>
-    ${recTxt ? `<p class="a3-rec">${when}: ${recTxt}.</p>` : ""}`;
-  const pctOf = (v) => (p.target > 0 ? Math.min(100, v / p.target * 100) : 0);
+    ${(p.nextYear ? recTxt2 : recTxt) ? `<p class="a3-rec">${when}: ${p.nextYear ? recTxt2 : recTxt}.</p>` : ""}`;
   const rows = p.slots.map((x, i) => {
-    const a = x.acc, rec = p.first[i] >= 1 ? fmt(p.first[i]) : "–", pr = pctOf(x.value);
-    if (x.isNew) return `<tr class="a3-new"><td><span class="t"><b>${esc(x.name)}</b><small>${L("noch nicht eröffnet", "not opened yet")}</small></span></td>
-      <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
-      <td><div class="pot-bar"><i style="width:0"></i></div><small class="src-tag">0 %</small></td><td class="num">${rec}</td></tr>`;
+    const a = x.acc, v = p.nextYear ? firstAlloc[i] : p.first[i], rec = v >= 1 ? fmt(v) : "–";
+    const pr = p.T ? Math.min(100, p.base[i] / p.T * 100) : 0;
+    const prog = p.T != null ? `<div class="pot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr)}" aria-label="${esc(L("Ohne weitere Einzahlungen erreicht", "Reached without further contributions"))}"><i style="width:${pr.toFixed(1)}%;background:var(--accent)"></i></div>
+        <small class="src-tag">${L(`${num(pr, 0)} % gesichert · Prognose ${fmt(p.fin[i])}`, `${num(pr, 0)} % secured · forecast ${fmt(p.fin[i])}`)}</small>` : "–";
+    const head = x.isNew ? `<span class="t"><b>${esc(x.name)}</b><small>${L("noch nicht eröffnet", "not opened yet")}</small></span>`
+      : `<span class="t"><b title="${esc(a.name)}">${esc(a.name)}</b><small>${esc(a.named ? a.sources.join(", ") : L("Konto nach Quelle", "account by source"))}</small></span>`;
+    if (x.isNew) return `<tr class="a3-new"><td>${head}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
+      <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
     const gcls = a.gain > 0 ? "up" : a.gain < 0 ? "down" : "";
-    return `<tr><td><span class="t"><b title="${esc(a.name)}">${esc(a.name)}</b><small>${esc(a.named ? a.sources.join(", ") : L("Konto nach Quelle", "account by source"))}</small></span></td>
+    return `<tr><td>${head}</td>
       <td class="num">${fmt(a.value)}</td><td class="num">${fmt(a.net)}</td>
       <td class="num ${gcls}">${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}<div class="src-tag">${pct(a.gain_pct)}</div></td>
       <td class="num">${num(total > 0 ? a.value / total * 100 : 0, 1)} %</td>
-      <td><div class="pot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr)}" aria-label="${esc(L("Fortschritt zur Soll-Grösse", "Progress to target size"))}"><i style="width:${pr.toFixed(1)}%;background:var(--accent)"></i></div>
-        <small class="src-tag">${num(pr, 0)} % ${L("von", "of")} ${fmt(p.target)}</small></td>
-      <td class="num">${rec}</td></tr>`;
+      <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
   }).join("");
+  const limTxt = `${year} ${fmt(p.lim)}${p.limNext !== p.lim ? `, ${L("ab", "from")} ${year + 1} ${fmt(p.limNext)}` : ""}`;
   $("#a3Acc").innerHTML = chips + `<div class="table-wrap"><table class="table a3-table"><thead><tr>
       <th>${L("Konto", "Account")}</th><th class="num">${L("Wert", "Value")}</th><th class="num">${L("Eingezahlt", "Paid in")}</th>
       <th class="num">${L("G/V", "Gain")}</th><th class="num">${L("Anteil", "Share")}</th>
-      <th>${p.atGoal ? L(`Fortschritt zum Soll mit ${g.age}`, `Progress to target at ${g.age}`) : L("Fortschritt zum Soll heute", "Progress to target today")}</th>
+      <th class="num">${L("Bezug mit", "Withdraw at")}</th>
+      <th title="${esc(L("Anteil des Ziels, den das heutige Guthaben bis zum Bezug ohne weitere Einzahlungen erreicht", "Share of the target that today's balance reaches by withdrawal without further contributions"))}">${L("Fortschritt zum Ziel", "Progress to target")}</th>
       <th class="num">${p.nextYear ? L(`Einzahlung ${year + 1}`, `Contribution ${year + 1}`) : L(`Einzahlung ${year}`, `Contribution ${year}`)}</th>
     </tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite und jedes Jahr das 3a-Maximum (${year} ${fmt(p.lim)}${p.limNext !== p.lim ? `, ab ${year + 1} ${fmt(p.limNext)}` : ""}) – anpassbar unter „Spartipps & Vorsorge“. Einzahlungen gehen immer ins kleinste Konto, umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
-      `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return and the 3a maximum every year (${year} ${fmt(p.lim)}${p.limNext !== p.lim ? `, from ${year + 1} ${fmt(p.limNext)}` : ""}) – adjustable under “Savings tips & retirement”. Contributions always go into the smallest account; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
+    <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite, bis ${g.work} jedes Jahr das 3a-Maximum (${limTxt}) – Rendite unter „Spartipps & Vorsorge“, Maximum und Alter unter „Ziel anpassen“. Das grösste Konto wird zuerst bezogen, das letzte bei der Pensionierung. Einzahlungen gehen an das Konto mit dem frühesten Bezug, dem noch etwas fehlt; umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
+      `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return, the 3a maximum every year until ${g.work} (${limTxt}) – return under “Savings tips & retirement”, maximum and age under “Adjust goal”. The largest account is withdrawn first, the last one at retirement. Contributions go to the account with the earliest withdrawal that still falls short; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
 }
 function openA3Goal() {
   if (!plan.P) return;
-  const g = a3Goal(state.pid);
-  $("#a3gN").value = g.n; $("#a3gAge").value = g.age; $("#a3gNow").value = g.ageKnown && g.now != null ? g.now : "";
+  setYearValues();
+  const g = a3Goal(state.pid), cf = cfg3a(state.pid), own = (plan.P.yearVals || {})[CHV.year] || {};
+  $("#a3gN").value = g.n; $("#a3gAge").value = g.age; $("#a3gWork").value = g.work;
+  $("#a3gNow").value = g.ageKnown && g.now != null ? g.now : "";
+  const key = cf.pk ? "a3Small" : "a3Big";
+  $("#a3gMaxLbl").textContent = cf.pk ? L(`3a-Maximum ${CHV.year} mit Pensionskasse (CHF)`, `3a maximum ${CHV.year} with pension fund (CHF)`)
+    : L(`3a-Maximum ${CHV.year} ohne Pensionskasse (CHF)`, `3a maximum ${CHV.year} without pension fund (CHF)`);
+  $("#a3gMax").value = own[key] > 0 ? own[key] : "";
+  $("#a3gMax").placeholder = num(a3Official(key), 0);
+  $("#a3gMax").dataset.key = key;
   $("#dlgA3Goal").showModal();
 }
 async function saveA3Goal() {
   const n = Math.round(Number($("#a3gN").value)), age = Math.round(Number($("#a3gAge").value)), raw = $("#a3gNow").value;
-  const now = raw === "" ? null : Math.round(Number(raw));
-  if (!(n >= 1 && n <= 10) || !(age >= 18 && age <= 75) || (now != null && !(now >= 16 && now <= 75))) {
-    toast(L("Bitte gültige Werte eingeben (1–10 Konten, Alter 16–75).", "Please enter valid values (1–10 accounts, age 16–75).")); return;
+  const work = Math.round(Number($("#a3gWork").value)), mx = $("#a3gMax").value.trim();
+  const now = raw === "" ? null : Math.round(Number(raw)), max = mx === "" ? null : Number(mx);
+  if (!(n >= 1 && n <= 10) || !(age >= 59 && age <= 70) || !(work >= 18 && work <= 70) || (now != null && !(now >= 16 && now <= 75))
+    || (max != null && !(max >= 1000 && max <= 100000))) {
+    toast(L("Bitte gültige Werte eingeben (1–10 Konten, erster Bezug 59–70, Arbeitsende bis 70, Maximum 1'000–100'000 CHF).",
+      "Please enter valid values (1–10 accounts, first withdrawal 59–70, work until at most 70, maximum CHF 1,000–100,000).")); return;
   }
-  const id = String(state.pid), cur = { ...(plan.P.cfg3a[id] || {}), goalN: n, goalAge: age };
+  const id = String(state.pid), cur = { ...(plan.P.cfg3a[id] || {}), goalN: n, goalAge: age, workEnd: work };
   // Alter: Profil, sofern dieses 3a-Portfolio kein eigenes (z.B. Partner/in) hat
   if (now != null) { if (cur.age != null) cur.age = now; else { plan.P.age = now; plan.ageSet = true; } }
   plan.P.cfg3a[id] = cur;
+  setA3Max($("#a3gMax").dataset.key, max);
   clearTimeout(plan.saveT);
   try { await api("/api/plan", { method: "POST", body: plan.P }); } catch (e) { toast(e.message); return; }
   $("#dlgA3Goal").close();

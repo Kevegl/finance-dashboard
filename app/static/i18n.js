@@ -68,11 +68,15 @@ const EN = {
     "Empty = account by source (e.g. “VIAC 3a”). Tip: you can enter the account name when importing – bookings from the same file that were already imported are then assigned to this account.",
   "Ziel für die 3a-Konten": "Goal for the 3a accounts",
   "Anzahl Konten": "Number of accounts",
-  "Gleich gross bis Alter": "Equal size by age",
+  "Erster Bezug mit Alter": "First withdrawal at age",
+  "Danach ein Konto pro Jahr, das letzte bei der Pensionierung.": "Then one account per year, the last one at retirement.",
+  "Arbeiten und einzahlen bis Alter": "Work and contribute until age",
+  "3a-Maximum (CHF)": "3a maximum (CHF)",
+  "Leer = amtlicher Wert. Eintragen, wenn sich der Betrag ändert und noch kein Update da ist.": "Empty = official value. Enter it if the amount changes before an update arrives.",
   "Dein Alter heute": "Your age today",
   "Wird auch in „Spartipps & Vorsorge“ verwendet.": "Also used in “Savings tips & retirement”.",
-  "Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr). Das bricht die Progression der Kapitalbezugssteuer – am meisten bringt es, wenn die Konten etwa gleich gross sind.":
-    "Several 3a accounts can be withdrawn in stages from age 60 (one per year). This breaks the progression of the capital withdrawal tax – it helps most when the accounts are about the same size.",
+  "Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr). Das bricht die Progression der Kapitalbezugssteuer – am meisten bringt es, wenn die Konten beim Bezug etwa gleich gross sind.":
+    "Several 3a accounts can be withdrawn in stages from age 60 (one per year). This breaks the progression of the capital withdrawal tax – it helps most when the accounts are about the same size at withdrawal.",
   "Konto / Cash": "Account / cash",
   "Auszahlung": "Withdrawal",
   // Anmeldung

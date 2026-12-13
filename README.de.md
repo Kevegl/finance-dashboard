@@ -386,12 +386,15 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
   eine Datei früher ohne Namen importiert, ordnet ein erneuter Import mit Namen die vorhandenen Buchungen dem Konto
   zu, statt sie doppelt anzulegen. Alternativ Transaktionen auswählen und *Konto zuweisen* wählen, oder das Konto beim
   Bearbeiten einer Transaktion ändern.
-- **Karte «Säule-3a-Konten»:** Wert, Eingezahlt, Gewinn und Anteil je Konto sowie das Ziel, bis zu einem Alter
-  (Vorgabe 60) eine bestimmte Anzahl gleich grosser Konten (Vorgabe 5) zu haben – für den gestaffelten Bezug, der die
-  Progression der Kapitalbezugssteuer bricht. Angezeigt werden fehlende Konten, die Soll-Grösse heute und die Prognose
-  mit 60 (reale Rendite und 3a-Maximum aus *Spartipps & Vorsorge*), der Fortschritt je Konto, ab welchem Alter die
-  Konten gleich gross sind und wie die nächste Einzahlung verteilt werden sollte (immer ins kleinste Konto). Anzahl,
-  Zielalter und dein Alter lassen sich unter *Ziel anpassen* ändern.
+- **Karte «Säule-3a-Konten»:** Wert, Eingezahlt, Gewinn und Anteil je Konto sowie das Ziel, dass eine bestimmte
+  Anzahl Konten (Vorgabe 5) beim gestaffelten Bezug gleich gross ist – ein Konto pro Jahr ab 60, das letzte bei der
+  Pensionierung (Vorgabe 65); das bricht die Progression der Kapitalbezugssteuer. Das grösste Konto wird zuerst
+  bezogen; später bezogene Konten wachsen länger und bekommen länger Einzahlungen. Die Karte zeigt Bezugsalter,
+  Zielbetrag je Konto, Prognose und Fortschritt je Konto, zu grosse Konten und wie die nächste Einzahlung verteilt
+  werden sollte (reale Rendite aus *Spartipps & Vorsorge*, jedes Jahr das 3a-Maximum). Anzahl, erster Bezug,
+  Arbeitsende, dein Alter und das 3a-Maximum lassen sich unter *Ziel anpassen* ändern.
+- **3a-Maximum selbst eintragen:** unter *Ziel anpassen* oder im Profil von *Spartipps & Vorsorge*, falls sich der
+  Betrag ändert, bevor ein Update mit den amtlichen Werten da ist (leer = amtlicher Wert).
 
 ## Spartipps & Vorsorge
 

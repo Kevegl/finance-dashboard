@@ -10,9 +10,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Den Kontonamen beim Import angeben, über *Konto zuweisen* (ausgewählte Transaktionen) oder beim Bearbeiten setzen;
   ohne Namen gilt die Quelle als Konto. Ein erneuter Import einer früher ohne Namen importierten Datei ordnet die
   Buchungen dem Konto zu, statt sie doppelt anzulegen; gleiche Buchungen in zwei Konten gelten nicht als Duplikat.
-- **Karte «Säule-3a-Konten»** im Dashboard: Wert, Eingezahlt, Gewinn und Anteil je Konto und das Ziel «5 gleich grosse
-  Konten bis 60» (anpassbar) mit Soll-Grösse, Prognose, Fortschritt je Konto und Empfehlung, wie die nächste Einzahlung
-  verteilt werden soll. *Spartipps & Vorsorge* zeigt die Anzahl Konten gegenüber dem Ziel.
+- **Karte «Säule-3a-Konten»** im Dashboard: Wert, Eingezahlt, Gewinn und Anteil je Konto und das Ziel «5 Konten, die
+  beim gestaffelten Bezug ab 60 gleich gross sind» (Einzahlungen bis 65, alles anpassbar) mit Bezugsalter, Zielbetrag,
+  Prognose und Fortschritt je Konto und Empfehlung, wie die nächste Einzahlung verteilt werden soll.
+  *Spartipps & Vorsorge* zeigt die Anzahl Konten gegenüber dem Ziel.
+- **3a-Maximum selbst eintragen** (unter *Ziel anpassen* oder im Profil), falls sich der Betrag vor dem nächsten Update ändert.
 
 ### Verbessert
 - **Werte 2027 hinterlegt:** 3a-Maximum 7'373 CHF (mit PK) bzw. 36'864 CHF (ohne PK), AHV-Maximalrente 2'560 CHF/Monat,
@@ -21,8 +23,9 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 
 *English:* New: a pillar 3a portfolio can hold several accounts (e.g. Finpension 1–5) – set the account name when
 importing, via *Assign account* or when editing. A new “Pillar 3a accounts” card shows value, paid in, gain and share
-per account and the goal of 5 equally sized accounts by 60 (adjustable) with target size, forecast, progress per
-account and how to split the next contribution. 2027 values added (3a maximum CHF 7,373 / 36,864, maximum AHV pension
+per account and the goal of 5 accounts that are equally large at staggered withdrawal from 60 (contributions until
+65, adjustable) with withdrawal ages, target amount, forecast, progress per account and how to split the next
+contribution. The 3a maximum can be entered manually. 2027 values added (3a maximum CHF 7,373 / 36,864, maximum AHV pension
 CHF 2,560/month); forecasts use the stored 3a maximum of each future year.
 
 ## 1.7.0

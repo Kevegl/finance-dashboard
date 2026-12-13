@@ -396,12 +396,15 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
   “VIAC 3a”). If a file was imported earlier without a name, importing it again with a name assigns the existing
   bookings to that account instead of duplicating them. Alternatively select transactions and choose *Assign account*,
   or change the account when editing a transaction.
-- **“Pillar 3a accounts” card:** value, paid in, gain and share per account, plus the goal of having a number of
-  equally sized accounts (default 5) by a certain age (default 60) – for staggered withdrawals, which break the
-  progression of the capital withdrawal tax. It shows missing accounts, the target size today and the forecast at 60
-  (real return and 3a maximum from *Savings tips & retirement*), the progress per account, from which age the accounts
-  are equal and how to split the next contribution (always into the smallest account). Number, target age and your
-  age can be changed under *Adjust goal*.
+- **“Pillar 3a accounts” card:** value, paid in, gain and share per account, plus the goal that a number of accounts
+  (default 5) are equally large at staggered withdrawal – one account per year from 60, the last one at retirement
+  (default 65); this breaks the progression of the capital withdrawal tax. The largest account is withdrawn first;
+  accounts withdrawn later grow longer and receive contributions longer. The card shows withdrawal ages, the target
+  amount per account, forecast and progress per account, accounts that are too large and how to split the next
+  contribution (real return from *Savings tips & retirement*, the 3a maximum every year). Number of accounts, first
+  withdrawal, end of work, your age and the 3a maximum can be changed under *Adjust goal*.
+- **Enter the 3a maximum yourself:** under *Adjust goal* or in the profile of *Savings tips & retirement*, in case the
+  amount changes before an update with the official values arrives (empty = official value).
 
 ## Savings tips & retirement
 

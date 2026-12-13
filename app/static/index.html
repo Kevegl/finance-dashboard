@@ -510,10 +510,14 @@
   <form class="dlg-head" method="dialog"><h3>Ziel für die 3a-Konten</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
   <div class="dlg-body">
     <label class="field">Anzahl Konten<input id="a3gN" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
-    <label class="field">Gleich gross bis Alter<input id="a3gAge" type="number" min="18" max="75" step="1" inputmode="numeric"></label>
+    <label class="field">Erster Bezug mit Alter<input id="a3gAge" type="number" min="59" max="70" step="1" inputmode="numeric">
+      <span class="hint">Danach ein Konto pro Jahr, das letzte bei der Pensionierung.</span></label>
+    <label class="field">Arbeiten und einzahlen bis Alter<input id="a3gWork" type="number" min="18" max="70" step="1" inputmode="numeric"></label>
     <label class="field">Dein Alter heute<input id="a3gNow" type="number" min="16" max="75" step="1" inputmode="numeric">
       <span class="hint">Wird auch in „Spartipps &amp; Vorsorge“ verwendet.</span></label>
-    <p class="hint">Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr). Das bricht die Progression der Kapitalbezugssteuer – am meisten bringt es, wenn die Konten etwa gleich gross sind.</p>
+    <label class="field"><span id="a3gMaxLbl">3a-Maximum (CHF)</span><input id="a3gMax" type="number" min="1000" step="any" inputmode="decimal">
+      <span class="hint">Leer = amtlicher Wert. Eintragen, wenn sich der Betrag ändert und noch kein Update da ist.</span></label>
+    <p class="hint">Mehrere 3a-Konten lassen sich ab 60 gestaffelt beziehen (eines pro Jahr). Das bricht die Progression der Kapitalbezugssteuer – am meisten bringt es, wenn die Konten beim Bezug etwa gleich gross sind.</p>
   </div>
   <div class="dlg-foot">
     <button class="btn ghost" data-close="dlgA3Goal">Abbrechen</button>
