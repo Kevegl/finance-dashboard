@@ -161,8 +161,20 @@ FINPENSION_CSV = """Date;Category;Asset Name;ISIN;Number of Shares;Asset Currenc
 def pillar3a_flow(call):
     """Säule 3a mit mehreren Konten: Kontoname beim Import, Zuordnung bestehender Buchungen, «Konto zuweisen»."""
     pid = call("/api/portfolios", {"name": "Vorsorge", "kind": "3a"})["id"]
-    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid})
+    # Finpension-Datei = ein ganzes Konto: ohne Namen schlägt der Import ein neues Konto vor
+    prev = call("/api/import/preview", {"text": FINPENSION_CSV, "portfolio": pid})
+    assert prev["auto_accounts"] == [dict(file="datei", account="Finpension 1", count=5, known=False, chain=True,
+                                          first="2025-01-06")], prev["auto_accounts"]
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "accounts": {"datei": "Mein 3a"}})
     assert r["imported"] == 5, r
+    acc = call(f"/api/summary?p={pid}")["accounts3a"]
+    assert [a["name"] for a in acc] == ["Mein 3a"] and acc[0]["named"], acc
+    prev = call("/api/import/preview", {"text": FINPENSION_CSV, "portfolio": pid})
+    assert prev["auto_accounts"][0]["known"] and prev["auto_accounts"][0]["account"] == "Mein 3a", prev["auto_accounts"]
+    assert prev["count_new"] == 0 and prev["count_dup"] == 5, prev
+    # Stand vor dem Update (Buchungen ohne Konto) herstellen
+    ids = [t["id"] for t in call(f"/api/transactions?p={pid}")]
+    call("/api/transactions/account", {"portfolio": pid, "ids": ids, "account": ""})
     acc = call(f"/api/summary?p={pid}")["accounts3a"]
     assert [a["name"] for a in acc] == ["Finpension 3a"] and not acc[0]["named"], acc
     # Dieselbe Datei mit Kontonamen: nichts doppelt, die Buchungen werden dem Konto zugeordnet
@@ -194,6 +206,12 @@ def pillar3a_flow(call):
     r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "account": "VIAC 1"})
     assert r["imported"] == 0 and r["duplicates"] == 4 and r["assigned"] == 1, r   # zurückgesetzte Buchung
     assert {a["name"] for a in call(f"/api/summary?p={pid}")["accounts3a"]} == {"Finpension 1", "VIAC 1"}
+    # Saldiertes Konto (Guthaben an eine andere Stiftung übertragen) zählt nicht mehr als Konto
+    for d, typ, tot in (("2024-01-10", "deposit", 1000), ("2024-06-30", "interest", 20), ("2024-07-25", "transfer", -1020)):
+        call("/api/transactions", {"portfolio": pid, "date": d, "type": typ, "asset": "CASH", "asset_class": "cash",
+                                   "total": tot, "currency": "CHF", "source": "Alt 3a"})
+    old = next(a for a in call(f"/api/summary?p={pid}")["accounts3a"] if a["name"] == "Alt 3a")
+    assert old["closed"] and old["transfer_out"] == 1020 and old["gain"] == 20, old
     backup = call("/api/backup")
     assert "account" in backup["transactions_columns"], backup["transactions_columns"]
     call("/api/portfolios/delete", {"id": pid})

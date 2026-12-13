@@ -972,7 +972,7 @@ function a3Plan(pid, accounts) {
 /* Kurzfassung für «Spartipps & Vorsorge» */
 function a3GoalLine(x) {
   if (!plan.P || !x.acc || !x.acc.length) return "";
-  const g = a3Goal(x.id), n = x.acc.length;
+  const g = a3Goal(x.id), n = x.acc.filter((a) => !a.closed).length;
   return `<p class="hint">${L(`${n} von ${g.n} Konten · Ziel: gleich gross beim gestaffelten Bezug ab ${g.age}`, `${n} of ${g.n} accounts · goal: equal size at staggered withdrawal from ${g.age}`)}</p>`;
 }
 
@@ -980,8 +980,8 @@ function a3GoalLine(x) {
 function render3aAccounts(s) {
   const card = $("#a3Card");
   if (!card) return;
-  const accs = s.accounts3a || [];
-  card.hidden = s.kind !== "3a" || !s.kpis.count || !accs.length;
+  const all = s.accounts3a || [], accs = all.filter((a) => !a.closed), closed = all.filter((a) => a.closed);
+  card.hidden = s.kind !== "3a" || !s.kpis.count || !all.length;
   if (card.hidden) return;
   if (!plan.P) {   // Profil (Alter, Rendite, PK) nachladen, dann neu zeichnen
     $("#a3Acc").innerHTML = `<p class="hint">${L("Wird berechnet…", "Calculating…")}</p>`;
@@ -1033,7 +1033,7 @@ function render3aAccounts(s) {
       <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
     const gcls = a.gain > 0 ? "up" : a.gain < 0 ? "down" : "";
     return `<tr><td>${head}</td>
-      <td class="num">${fmt(a.value)}</td><td class="num">${fmt(a.net)}</td>
+      <td class="num">${fmt(a.value)}</td><td class="num">${fmt(a.net)}${a.transfer_in >= 1 ? `<div class="src-tag" title="${esc(L("Von einem anderen 3a-Konto übertragen (z.B. Anbieterwechsel), zählt als eingezahlt", "Transferred from another 3a account (e.g. change of provider), counts as paid in"))}">${L("davon Übertrag", "incl. transfer")} ${fmt(a.transfer_in)}</div>` : ""}</td>
       <td class="num ${gcls}">${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}<div class="src-tag">${pct(a.gain_pct)}</div></td>
       <td class="num">${num(total > 0 ? a.value / total * 100 : 0, 1)} %</td>
       <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
@@ -1046,6 +1046,9 @@ function render3aAccounts(s) {
       <th title="${esc(L("Anteil des Ziels, den das heutige Guthaben bis zum Bezug ohne weitere Einzahlungen erreicht", "Share of the target that today's balance reaches by withdrawal without further contributions"))}">${L("Fortschritt zum Ziel", "Progress to target")}</th>
       <th class="num">${p.nextYear ? L(`Einzahlung ${year + 1}`, `Contribution ${year + 1}`) : L(`Einzahlung ${year}`, `Contribution ${year}`)}</th>
     </tr></thead><tbody>${rows}</tbody></table></div>
+    ${closed.length ? `<p class="hint a3-closed">${L("Saldiert (zählen nicht als Konto):", "Closed (not counted as accounts):")} ${closed.map((a) =>
+      L(`<b>${esc(a.name)}</b> – ${fmt(a.transfer_out)} übertragen bzw. bezogen bis ${dateCH(a.last)}, Gewinn bis dahin ${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}`,
+        `<b>${esc(a.name)}</b> – ${fmt(a.transfer_out)} transferred or withdrawn by ${dateCH(a.last)}, gain until then ${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}`)).join(" · ")}</p>` : ""}
     <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite, bis ${g.work} jedes Jahr das 3a-Maximum (${limTxt}) – Rendite unter „Spartipps & Vorsorge“, Maximum und Alter unter „Ziel anpassen“. Das grösste Konto wird zuerst bezogen, das letzte bei der Pensionierung. Einzahlungen gehen an das Konto mit dem frühesten Bezug, dem noch etwas fehlt; umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
       `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return, the 3a maximum every year until ${g.work} (${limTxt}) – return under “Savings tips & retirement”, maximum and age under “Adjust goal”. The largest account is withdrawn first, the last one at retirement. Contributions go to the account with the earliest withdrawal that still falls short; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
 }

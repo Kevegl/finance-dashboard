@@ -245,6 +245,9 @@ div.ret { display: block; }
 .pot-moves { margin-top: 14px; }
 /* Säule-3a-Konten */
 .a3-sum { margin-bottom: 10px; }
+.imp-acc { margin: 10px 0; }
+.imp-acc .field { margin-bottom: 6px; }
+.a3-closed { margin-top: 8px; }
 .a3-status, .a3-rec { margin: 6px 0; font-size: 14px; }
 .a3-rec { color: var(--ink-2); }
 .a3-table .t { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }

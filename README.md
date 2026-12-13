@@ -391,11 +391,17 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
 - The funds usually have no Yahoo price – they are valued at the last buy/sell price (quite current with monthly
   purchases) or a manual price (click the position).
 - PDF import needs `pdftotext` (package `poppler-utils`, installed by install.sh).
-- **Several 3a accounts in one portfolio:** when importing, enter the account name in the *3a account* field (e.g.
-  “Finpension 2”) – one file per account. Without a name the source counts as the account (“Finpension 3a”,
-  “VIAC 3a”). If a file was imported earlier without a name, importing it again with a name assigns the existing
-  bookings to that account instead of duplicating them. Alternatively select transactions and choose *Assign account*,
-  or change the account when editing a transaction.
+- **Several 3a accounts in one portfolio:** a Finpension report always covers one whole account (one file per
+  account, without an account number). The import recognises the account from bookings that already belong to an
+  account (e.g. a newer report of the same account). If it cannot tell, it asks: choose an existing account or enter a
+  new name (suggested “Finpension 1”, “Finpension 2” …). Several reports can be uploaded at once. If you imported
+  before this version, simply upload the reports again – existing bookings are assigned to the chosen account, not
+  duplicated. Without an account (e.g. VIAC PDFs) the source counts as the account; single transactions can be
+  assigned via *Assign account* or when editing. The *3a account* field in the import assigns all bookings to one
+  fixed account.
+- **Closed accounts** (everything transferred to another foundation or withdrawn, e.g. VIAC → Finpension) no longer
+  count as accounts; the card lists them with the transfer and the gain until then. A transfer from another 3a account
+  counts as paid in at the receiving account (shown as “incl. transfer”).
 - **“Pillar 3a accounts” card:** value, paid in, gain and share per account, plus the goal that a number of accounts
   (default 5) are equally large at staggered withdrawal – one account per year from 60, the last one at retirement
   (default 65); this breaks the progression of the capital withdrawal tax. The largest account is withdrawn first;

@@ -597,6 +597,28 @@ def parse_finpension(rows):
     return out, skipped
 
 
+def finpension_single_account(rows):
+    """True, wenn die Saldo-Spalte eine durchgehende Kette bildet (Saldo = vorheriger Saldo + Cash Flow).
+
+    Finpension exportiert pro 3a-Konto (Portfolio) eine eigene Datei ohne Konto-Nummer; die Kette zeigt, dass alle
+    Zeilen zum selben Konto gehören. Dann kann der Import die Datei einem Konto zuordnen."""
+    head = rows[0]
+    i_flow, i_bal = find_col(head, "cash flow"), find_col(head, "balance")
+    if i_flow is None or i_bal is None or len(rows) < 2:
+        return False
+    prev = None
+    for r in rows[1:]:
+        if not any(str(c).strip() for c in r):
+            continue
+        flow, bal = parse_num(cell(r, i_flow)), parse_num(cell(r, i_bal))
+        if flow is None or bal is None:
+            return False
+        if prev is not None and abs(prev + flow - bal) > 0.02:
+            return False
+        prev = bal
+    return prev is not None
+
+
 def _de_date(s):
     try:
         return datetime.strptime(s, "%d.%m.%Y").strftime("%Y-%m-%d")
@@ -939,6 +961,11 @@ def parse(text, provider="auto", mapping=None, defaults=None, account=None):
         txs, skipped = parse_relai(rows)
     elif detected == "finpension":
         txs, skipped = parse_finpension(rows)
+        # Finpension exportiert immer ein ganzes 3a-Konto pro Datei -> Zuordnung zu einem Konto beim Import
+        chain = finpension_single_account(rows)
+        for t in txs:
+            t["acct_group"] = "datei"
+            t["acct_chain"] = chain
     elif detected == "bank":
         txs, skipped, bank = parse_bank_statement(rows, account)
     else:

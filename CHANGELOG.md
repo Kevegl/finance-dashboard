@@ -3,6 +3,23 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.9.0
+
+### Neu
+- **3a-Konto beim Import erkennen:** Ein Finpension-Report enthält immer ein ganzes Konto. Der Import ordnet ihn dem
+  Konto zu, bei dem seine Buchungen schon stehen; sonst fragt er nach (bestehendes Konto oder neuer Name, Vorschlag
+  «Finpension 1», «Finpension 2» …). Mehrere Reports auf einmal gehen auch. Vor dem Update importierte Buchungen
+  werden durch erneutes Hochladen der Reports dem Konto zugeordnet, ohne Duplikate.
+
+### Behoben
+- **Saldierte 3a-Konten** (z.B. VIAC nach dem Übertrag zu Finpension) erschienen als aktives Konto mit Wert 0 und
+  negativem «Eingezahlt» und bekamen Einzahlungen zugeteilt. Sie zählen nicht mehr als Konto und stehen mit Übertrag und
+  Gewinn bis zum Übertrag unter der Tabelle. Beim empfangenden Konto ist der Übertrag als «davon Übertrag» ausgewiesen.
+
+*English:* New: a Finpension report (always one whole account) is assigned to its 3a account when importing; if the
+account cannot be recognised, the import asks. Re-uploading reports assigns bookings imported before the update.
+Fixed: closed 3a accounts (e.g. VIAC after the transfer to Finpension) no longer appear as active accounts.
+
 ## 1.8.0
 
 ### Neu

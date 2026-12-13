@@ -381,11 +381,17 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
 - Die Fonds haben meist keinen Yahoo-Kurs – bewertet wird mit dem letzten Kauf-/Verkaufskurs (bei monatlichen
   Käufen recht aktuell) oder einem manuellen Kurs (Position anklicken).
 - Der PDF-Import braucht `pdftotext` (Paket `poppler-utils`, wird von install.sh installiert).
-- **Mehrere 3a-Konten in einem Portfolio:** Beim Import ins Feld *3a-Konto* den Kontonamen eintragen (z.B.
-  „Finpension 2“) – pro Konto eine Datei. Ohne Namen gilt die Quelle als Konto („Finpension 3a“, „VIAC 3a“). Wurde
-  eine Datei früher ohne Namen importiert, ordnet ein erneuter Import mit Namen die vorhandenen Buchungen dem Konto
-  zu, statt sie doppelt anzulegen. Alternativ Transaktionen auswählen und *Konto zuweisen* wählen, oder das Konto beim
-  Bearbeiten einer Transaktion ändern.
+- **Mehrere 3a-Konten in einem Portfolio:** Ein Finpension-Report enthält immer ein ganzes Konto (eine Datei pro
+  Konto, ohne Kontonummer). Der Import erkennt das Konto an den Buchungen, die schon bei einem Konto stehen (z.B. ein
+  neuerer Report desselben Kontos). Ist es nicht erkennbar, fragt der Import nach: bestehendes Konto wählen oder
+  neuen Namen eingeben (Vorschlag „Finpension 1“, „Finpension 2“ …). Mehrere Reports auf einmal hochladen geht auch.
+  Wer vor dieser Version importiert hat, lädt die Reports einfach nochmals hoch – die vorhandenen Buchungen werden dem
+  gewählten Konto zugeordnet, nicht doppelt angelegt. Ohne Konto (z.B. VIAC-PDFs) gilt die Quelle als Konto; einzelne
+  Transaktionen lassen sich über *Konto zuweisen* oder beim Bearbeiten zuordnen. Das Feld *3a-Konto* im Import
+  ordnet alle Buchungen einem festen Konto zu.
+- **Saldierte Konten** (alles an eine andere Stiftung übertragen oder bezogen, z.B. VIAC → Finpension) zählen nicht
+  mehr als Konto; die Karte nennt sie mit Übertrag und Gewinn bis dahin. Ein Übertrag von einem anderen 3a-Konto
+  zählt beim empfangenden Konto als eingezahlt (ausgewiesen als «davon Übertrag»).
 - **Karte «Säule-3a-Konten»:** Wert, Eingezahlt, Gewinn und Anteil je Konto sowie das Ziel, dass eine bestimmte
   Anzahl Konten (Vorgabe 5) beim gestaffelten Bezug gleich gross ist – ein Konto pro Jahr ab 60, das letzte bei der
   Pensionierung (Vorgabe 65); das bricht die Progression der Kapitalbezugssteuer. Das grösste Konto wird zuerst

@@ -90,6 +90,9 @@ def parse_uploaded_files(files, account=None):
         if r["needs_mapping"]:
             skipped.append(f"{n}: Format nicht erkannt – CSV einzeln importieren und Spalten zuordnen")
             continue
+        for t in r["transactions"]:
+            if t.get("acct_group"):
+                t["acct_group"] = n
         txs += r["transactions"]; skipped += r["skipped"]; providers.append(r["provider"])
         if r.get("bank"):
             banks.add(r["bank"])

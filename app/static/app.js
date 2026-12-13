@@ -601,7 +601,7 @@ function editTitle() {
 
 /* ---------- Import ---------- */
 function openImport() {
-  state.importText = null; state.importFiles = null; state.importRes = null;
+  state.importText = null; state.importFiles = null; state.importRes = null; state.importAccounts = {};
   $("#impFile").value = ""; $("#dropText").textContent = L("CSV-, PDF- oder ZIP-Dateien hierher ziehen oder klicken", "Drop CSV, PDF or ZIP files here or click");
   $("#impResult").innerHTML = ""; $("#impMapping").hidden = true; $("#impCommit").disabled = true;
   showAccountField();
@@ -627,7 +627,7 @@ async function toBase64(file) {
 async function handleFiles(list) {
   const files = [...(list || [])];
   if (!files.length) return;
-  state.mapping = null;
+  state.mapping = null; state.importAccounts = {};
   const binary = files.length > 1 || files.some((f) => /\.(pdf|zip)$/i.test(f.name) || /pdf|zip/.test(f.type));
   $("#dropText").textContent = files.length === 1 ? files[0].name
     : L(`${files.length} Dateien ausgewählt`, `${files.length} files selected`);
@@ -642,16 +642,16 @@ async function handleFiles(list) {
   preview();
 }
 function importBody(extra) {
-  const account = $("#impAccount").value.trim();
-  return state.importFiles ? { files: state.importFiles, portfolio: state.pid, account }
-    : Object.assign({ text: state.importText, portfolio: state.pid, account }, extra);
+  const account = $("#impAccount").value.trim(), accounts = state.importAccounts || {};
+  return state.importFiles ? { files: state.importFiles, portfolio: state.pid, account, accounts }
+    : Object.assign({ text: state.importText, portfolio: state.pid, account, accounts }, extra);
 }
 const curKind = () => state.portfolios.find((p) => p.id === state.pid)?.kind || "standard";
 function showAccountField(provider) {
   const a3 = curKind() === "3a";
   $("#impAccountField").hidden = !(a3 || curKind() === "savings" || $("#impProvider").value === "bank" || provider === "bank");
   $("#impAccountLbl").textContent = a3 ? L("3a-Konto (optional)", "3a account (optional)") : L("Name des Sparkontos", "Savings account name");
-  if (a3) { $("#impAccount").placeholder = L("leer = Quelle, z.B. „Finpension 3a“", "empty = source, e.g. “Finpension 3a”"); a3AccountList(); }
+  if (a3) { $("#impAccount").placeholder = L("leer = automatisch", "empty = automatic"); a3AccountList(); }
 }
 
 function mappingPayload() {
@@ -721,6 +721,7 @@ function renderPreview(r) {
     </div>
     ${r.provider === "bank" && curKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
       "Tip: use a portfolio of type “Savings accounts with pots” for savings accounts – deposits and interest are then counted correctly and you can create pots.")}</p>` : ""}
+    ${a3FilesBlock(r)}
     ${r.same_account ? `<p class="err">${L(`${r.same_account.matches} von ${r.same_account.total} Buchungen stehen schon beim Konto „${esc(r.same_account.existing)}“. Ist es dasselbe Konto? Sonst würden sie doppelt gezählt.`,
       `${r.same_account.matches} of ${r.same_account.total} bookings already exist on the account “${esc(r.same_account.existing)}”. Is it the same account? Otherwise they would be counted twice.`)}
       <button class="btn small ghost" id="impSameAcc">${L(`Als „${esc(r.same_account.existing)}“ importieren`, `Import as “${esc(r.same_account.existing)}”`)}</button></p>` : ""}
@@ -728,6 +729,9 @@ function renderPreview(r) {
       <th class="num">${L("Menge", "Quantity")}</th><th class="num">${L("Kurs", "Price")}</th><th class="num">${L("Gebühr", "Fee")}</th><th class="num">${L("Betrag", "Amount")}</th></tr></thead>
       <tbody>${rows}</tbody></table></div>` : `<p class="hint">${L("Keine importierbaren Transaktionen gefunden.", "No importable transactions found.")}</p>`}
     ${r.skipped.length ? `<details><summary>${L("Übersprungene Zeilen anzeigen", "Show skipped rows")}</summary><ul>${r.skipped.slice(0, 200).map((x) => `<li>${esc(trErr(x))}</li>`).join("")}</ul></details>` : ""}`;
+  for (const el of document.querySelectorAll("#impResult [data-acc-file]")) {
+    el.onchange = () => { state.importAccounts = { ...(state.importAccounts || {}), [el.dataset.accFile]: el.value.trim() }; preview(); };
+  }
   const same = $("#impSameAcc");
   if (same) same.onclick = () => { $("#impAccount").value = r.same_account.existing; $("#impAccountField").hidden = false; preview(); };
   $("#impCommit").disabled = !r.count_new && !r.assign;
@@ -735,6 +739,21 @@ function renderPreview(r) {
     : r.assign ? L("Konto zuordnen", "Assign account") : L("Importieren", "Import");
 }
 
+/* Säule 3a: jede Finpension-Datei ist ein ganzes Konto – erkanntes Konto anzeigen, sonst nachfragen */
+function a3FilesBlock(r) {
+  const list = r.auto_accounts || [];
+  if (!list.length) return "";
+  const names = r.account_names || [];
+  const opts = `<datalist id="impAccNames">${names.map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>`;
+  const label = (f, up) => (f.file === "datei" ? (up ? L("Diese Datei", "This file") : L("diese Datei", "this file")) : L(`„${esc(f.file)}“`, `“${esc(f.file)}”`));
+  return `<div class="imp-acc">${opts}${list.map((f) => f.known
+    ? `<p class="hint">✓ ${L(`${label(f, true)} gehört zum Konto <b>${esc(f.account)}</b> (erkannt, ${f.count} Buchungen).`, `${label(f, true)} belongs to the account <b>${esc(f.account)}</b> (recognised, ${f.count} bookings).`)}</p>`
+    : `<label class="field">${L(`Zu welchem 3a-Konto gehört ${label(f)}? (${f.count} Buchungen ab ${dateCH(f.first)})`, `Which 3a account does ${label(f)} belong to? (${f.count} bookings from ${dateCH(f.first)})`)}
+        <input data-acc-file="${esc(f.file)}" list="impAccNames" maxlength="40" value="${esc(f.account)}">
+        <span class="hint">${names.length ? L(`Bestehendes Konto wählen oder neuen Namen eingeben. Vorschlag: neues Konto „${esc(f.account)}“.`, `Choose an existing account or enter a new name. Suggestion: new account “${esc(f.account)}”.`)
+          : L(`Vorschlag: „${esc(f.account)}“ – Name nach Wunsch ändern.`, `Suggestion: “${esc(f.account)}” – change the name if you like.`)}</span></label>`)
+    .join("")}${list.some((f) => !f.chain) ? `<p class="err">${L("Achtung: Der Saldo in einer Datei ist nicht durchgehend – enthält sie mehrere Konten?", "Note: the balance in a file is not continuous – does it contain several accounts?")}</p>` : ""}</div>`;
+}
 async function commitImport() {
   const btn = $("#impCommit"); btn.disabled = true;
   try {
@@ -1063,7 +1082,7 @@ $("#btnEmptyImport").onclick = openImport;
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => $("#" + b.dataset.close).close();
 // Importierte Dateien nach dem Schliessen sofort aus dem Browser-Speicher entfernen
 $("#dlgImport").addEventListener("close", () => {
-  state.importText = null; state.importFiles = null; state.importRes = null;
+  state.importText = null; state.importFiles = null; state.importRes = null; state.importAccounts = {};
   $("#impFile").value = ""; $("#impResult").innerHTML = "";
 });
 $("#txAll").onchange = (e) => {

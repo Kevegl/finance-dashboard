@@ -706,6 +706,38 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"updated": n})
 
     @staticmethod
+    def _auto_accounts(con, pid, groups):
+        """Säule 3a: jede Datei, die genau ein Konto enthält, einem Konto zuordnen.
+
+        Stehen die Buchungen der Datei schon bei einem benannten Konto (z.B. neuerer Export desselben Kontos), gilt
+        dieses Konto (erkannt); sonst schlägt er ein neues Konto «<Anbieter> 1», «<Anbieter> 2» … vor (älteste Datei
+        zuerst) und der Import-Dialog fragt nach. Früher ohne Konto importierte Buchungen der Datei ordnet der Import
+        danach dem gewählten Konto zu. Rückgabe: ({Datei: Konto}, {erkannte Dateien})."""
+        have, count = {}, {}
+        for h, a in con.execute("SELECT hash, COALESCE(account,'') FROM transactions WHERE portfolio_id=?", (pid,)):
+            have[h] = a
+            if a:
+                count[a] = count.get(a, 0) + 1
+        used, out, known = set(count), {}, set()
+        for g, txs in sorted(groups.items(), key=lambda kv: min(t["date"] for t in kv[1])):
+            best, best_n = None, 0
+            for a in sorted(count):
+                n = sum(1 for h in with_hashes([dict(t, account=a) for t in txs]) if have.get(h["hash"]) == a)
+                if n > best_n and (2 * n >= len(txs) or n >= 0.9 * count[a]):
+                    best, best_n = a, n
+            if best:
+                known.add(g)
+            else:
+                base = re.sub(r"\s*3a\s*$", "", txs[0]["source"]).strip() or "3a"
+                k = 1
+                while f"{base} {k}" in used:
+                    k += 1
+                best = f"{base} {k}"
+            used.add(best)
+            out[g] = best
+        return out, known
+
+    @staticmethod
     def _clean_account(v):
         return re.sub(r"\s+", " ", str(v or "")).strip()[:40]
 
@@ -883,11 +915,36 @@ class Handler(BaseHTTPRequestHandler):
         acc3a = self._clean_account(account) if kind == "3a" else ""
         for t in valid:          # Säule 3a: Name des Kontos (z.B. «Finpension 2»), leer = Konto nach Quelle
             t["account"] = acc3a
+        groups = {}              # Dateien, die sicher genau ein Konto enthalten (Finpension: durchgehender Saldo)
+        if kind == "3a":
+            for t in valid:
+                if t.get("acct_group"):
+                    groups.setdefault(t["acct_group"], []).append(t)
+            if not acc3a and groups:
+                with db_tx() as con:
+                    auto, known = self._auto_accounts(con, pid, groups)
+                    names = sorted({a for (a,) in con.execute(
+                        "SELECT DISTINCT account FROM transactions WHERE portfolio_id=? AND COALESCE(account,'')<>''",
+                        (pid,))})
+                chosen = body.get("accounts") if isinstance(body.get("accounts"), dict) else {}
+                for g in auto:      # Auswahl im Import-Dialog, wenn das Konto nicht erkannt wurde
+                    c = self._clean_account(chosen.get(g))
+                    if c:
+                        auto[g] = c
+                    for t in groups[g]:
+                        t["account"] = auto[g]
+                res["auto_accounts"] = [dict(file=g, account=auto[g], count=len(groups[g]), known=g in known,
+                                             chain=all(t.get("acct_chain", True) for t in groups[g]),
+                                             first=min(t["date"] for t in groups[g])) for g in auto]
+                res["account_names"] = names
         txs = with_hashes(valid)     # Hash mit dem eingelesenen Kontonamen (auch wenn er unten angepasst wird)
-        legacy = {}
-        if acc3a:                # derselbe Hash ohne Konto: früher ohne Kontonamen importierte Buchung
-            for t, h in zip(txs, with_hashes([dict(t, account="") for t in txs])):
-                legacy[t["hash"]] = h["hash"]
+        legacy = {}              # derselbe Hash ohne Konto: früher ohne Kontonamen importierte Buchung
+        parts = list(groups.values()) + [[t for t in txs if not t.get("acct_group")]] if groups else [txs]
+        for part in parts:
+            if any(t["account"] for t in part):
+                for t, h in zip(part, with_hashes([dict(t, account="") for t in part])):
+                    if t["account"]:
+                        legacy[t["hash"]] = h["hash"]
         with db_tx() as con:
             savings = kind == "savings"
             for t in txs:
@@ -904,7 +961,7 @@ class Handler(BaseHTTPRequestHandler):
                 old = unassigned.pop(legacy.get(t["hash"]), None) if not t["duplicate"] and legacy else None
                 if old is not None:
                     t["duplicate"] = t["assign"] = True
-                    assign.append(old)
+                    assign.append((old, t["account"]))
             if assign:
                 res["assign"] = len(assign)
             same = self._same_account(con, pid, [t for t in txs if t.get("statement") and not t["duplicate"]])
@@ -919,8 +976,8 @@ class Handler(BaseHTTPRequestHandler):
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                                 (pid, t["date"], t["type"], t["asset"], t["quantity"], t["price"], t["currency"],
                                  t["fee"], t["total"], t["source"], t.get("note", ""), t["hash"], t["account"]))
-                for i in assign:
-                    self._set_account(con, pid, i, acc3a)
+                for i, a in assign:
+                    self._set_account(con, pid, i, a)
                 # Assets für Dividenden ohne Kauf nicht anlegen; neue Kurse laden
                 spawn(refresh_prices)
                 return self._send(200, {"imported": len(new), "duplicates": len(txs) - len(new) - len(assign),

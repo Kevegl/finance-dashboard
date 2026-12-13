@@ -70,9 +70,15 @@ def accounts_3a(txs, holdings, has_flows):
     for t in txs:
         k = account_key(t)
         a = acc.setdefault(k, dict(name=k, named=bool((t.get("account") or "").strip()), qty={}, cost={}, cash=0.0,
-                                   net=0.0, dep_year=0.0, sources=set(), first=t["date"], count=0))
+                                   net=0.0, dep_year=0.0, t_in=0.0, t_out=0.0, sources=set(), first=t["date"],
+                                   last=t["date"], count=0))
         a["sources"].add(t["source"])
         a["count"] += 1
+        a["last"] = max(a["last"], t["date"])
+        if t["type"] == "transfer":
+            a["t_in" if t["total_base"] > 0 else "t_out"] += abs(t["total_base"])
+        elif t["type"] == "withdrawal":
+            a["t_out"] += abs(t["total_base"])
         s, q = t["asset"], a["qty"].get(t["asset"], 0.0)
         if t["type"] == "buy":
             a["qty"][s] = q + t["quantity"]
@@ -94,7 +100,11 @@ def accounts_3a(txs, holdings, has_flows):
         cash = a["cash"] if not -1.0 < a["cash"] < 0 else 0.0
         value = pos + cash
         net = a["net"] if has_flows else sum(c for s, c in a["cost"].items() if a["qty"].get(s, 0) > 0)
+        # Saldiert: nichts mehr auf dem Konto, Guthaben übertragen oder bezogen (z.B. VIAC -> Finpension)
+        closed = abs(value) < 1.0 and a["t_out"] > 0 and not any(q > 0 for q in a["qty"].values())
         out.append(dict(name=a["name"], named=a["named"], sources=sorted(a["sources"]), value=round(value, 2),
+                        closed=closed, last=a["last"], transfer_in=round(a["t_in"], 2),
+                        transfer_out=round(a["t_out"], 2),
                         cash=round(cash, 2), net=round(net, 2), gain=round(value - net, 2),
                         gain_pct=(value - net) / net * 100 if net > 0 else None,
                         dep_year=round(a["dep_year"], 2), first=a["first"], count=a["count"]))
