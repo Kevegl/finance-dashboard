@@ -394,8 +394,9 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
   mehr als Konto; die Karte nennt sie mit Übertrag und Gewinn bis dahin. Ein Übertrag von einem anderen 3a-Konto
   zählt beim empfangenden Konto als eingezahlt (ausgewiesen als «davon Übertrag»).
 - **Karte «Säule-3a-Konten»:** Wert, Eingezahlt, Gewinn und Anteil je Konto sowie das Ziel, dass eine bestimmte
-  Anzahl Konten (Vorgabe 5) beim gestaffelten Bezug gleich gross ist – ein Konto pro Jahr ab 60, das letzte bei der
-  Pensionierung (Vorgabe 65); das bricht die Progression der Kapitalbezugssteuer. Das grösste Konto wird zuerst
+  Anzahl Konten (Vorgabe 5) beim gestaffelten Bezug gleich gross ist – ein Konto pro Jahr ab 60 (bei 5 Konten 60–64), alle
+  vor dem Kapitalbezug aus der Pensionskasse mit 65, weil Kapitalbezüge im selben Jahr zusammengerechnet werden; das
+  bricht die Progression der Kapitalbezugssteuer. Eingezahlt wird bis zum Arbeitsende, höchstens bis zum letzten Bezug. Das grösste Konto wird zuerst
   bezogen; später bezogene Konten wachsen länger und bekommen länger Einzahlungen. Die Karte zeigt Bezugsalter,
   Zielbetrag je Konto, Prognose und Fortschritt je Konto, zu grosse Konten und wie die nächste Einzahlung verteilt
   werden sollte (reale Rendite aus *Spartipps & Vorsorge*, jedes Jahr das 3a-Maximum). Anzahl, erster Bezug,

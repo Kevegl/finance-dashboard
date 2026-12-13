@@ -3,6 +3,17 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.9.3
+
+### Behoben
+- **3a-Bezüge vor 65:** Bei 5 Konten plante die 3a-Karte die Bezüge mit 60, 61, 62, 63 und 65. Mit 65 kommt aber meist
+  der Kapitalbezug aus der Pensionskasse, und Kapitalbezüge im selben Steuerjahr werden zusammengerechnet – die
+  Progression wäre dort am höchsten. Jetzt wird ein Konto pro Jahr ab dem ersten Bezug geplant (60–64); eingezahlt wird
+  bis zum Arbeitsende, höchstens bis zum letzten 3a-Bezug. Tests entsprechend angepasst.
+
+*English:* Fixed: with 5 accounts the 3a withdrawals are now planned at 60–64 instead of 60–63 and 65, so none falls
+into the year of the pension fund lump sum at 65 (lump sums of one year are taxed together).
+
 ## 1.9.2
 
 ### Behoben

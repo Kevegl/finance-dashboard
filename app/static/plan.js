@@ -910,10 +910,12 @@ function renderTips(c = planCtx()) {
 
 /* ---------- Säule 3a: mehrere Konten, Ziel «N gleich grosse Konten beim gestaffelten Bezug» ----------
    3a-Konten lassen sich ab 60 einzeln beziehen, eines pro Jahr – das bricht die Progression der Kapitalbezugssteuer.
-   Ziel: Jedes Konto hat bei seinem Bezug etwa gleich viel. Das grösste Konto wird zuerst bezogen (60, 61 …), das
-   letzte erst bei der Pensionierung, damit bis dahin weiter eingezahlt werden kann. Später bezogene Konten wachsen
-   länger und bekommen länger Einzahlungen, dürfen heute also kleiner sein.
-   Rechnung in heutiger Kaufkraft (reale Rendite aus dem Profil), jedes Jahr das 3a-Maximum bis zum Arbeitsende.
+   Ziel: Jedes Konto hat bei seinem Bezug etwa gleich viel. Das grösste Konto wird zuerst bezogen (60, 61 … 64 bei
+   5 Konten) – alle vor dem Referenzalter 65, damit kein 3a-Bezug ins selbe Steuerjahr fällt wie ein Kapitalbezug aus
+   der Pensionskasse (Bezüge eines Jahres werden zusammengerechnet). Später bezogene Konten wachsen länger und bekommen
+   länger Einzahlungen, dürfen heute also kleiner sein.
+   Rechnung in heutiger Kaufkraft (reale Rendite aus dem Profil), jedes Jahr das 3a-Maximum bis zum Arbeitsende bzw.
+   bis zum letzten 3a-Bezug (danach ist kein 3a-Konto mehr offen).
    Gesucht ist der höchste gemeinsame Bezugswert T, den alle Konten erreichen können; die Einzahlungen gehen jeweils
    an das offene Konto mit dem frühesten Bezug, dem noch Geld bis T fehlt. Umschichten zwischen Konten geht nicht.
    Einstellungen pro 3a-Portfolio in plan.P.cfg3a[id]: goalN, goalAge (erster Bezug), workEnd, age. */
@@ -927,8 +929,10 @@ function a3Goal(pid) {
 }
 /* Bezugsalter je Konto (Index nach Bezugsreihenfolge) */
 function a3WithdrawAges(g, m) {
-  return Array.from({ length: m }, (_, i) => (i < m - 1 ? g.age + i : Math.max(g.age + m - 1, g.work)));
+  return Array.from({ length: m }, (_, i) => g.age + i);
 }
+/* Einzahlungen bis zum Arbeitsende, höchstens bis zum letzten 3a-Bezug */
+const a3PayEnd = (g, W) => Math.min(g.work, Math.max(...W));
 function a3Plan(pid, accounts) {
   const g = a3Goal(pid), r = nv(plan.P.ret) / 100, cf = cfg3a(pid), lim = a3Limit(cf), y0 = CHV.year;
   const limNext = a3LimitYear(cf, y0 + 1);
@@ -945,7 +949,7 @@ function a3Plan(pid, accounts) {
   const base = slots.map((x) => x.value * grow(x.w - a0));
   // Einzahlungen je Jahr t (Alter a0 + t) bis zum Arbeitsende; im laufenden Jahr nur der Rest bis zum Maximum
   const C = [];
-  for (let t = 0; a0 + t < g.work; t++) C.push(t === 0 ? restYear : a3LimitYear(cf, y0 + t));
+  for (let t = 0; a0 + t < a3PayEnd(g, W); t++) C.push(t === 0 ? restYear : a3LimitYear(cf, y0 + t));
   const order = slots.map((_, i) => i).sort((a, b) => W[a] - W[b]);
   // Einzahlungen nach Ziel je Konto verteilen: frühester Bezug zuerst; was übrig bleibt, ans zuletzt bezogene Konto
   const run = (tg) => {
@@ -1014,8 +1018,9 @@ function render3aAccounts(s) {
   const pid = state.pid, p = a3Plan(pid, accs), g = p.g, year = new Date().getFullYear();
   const total = accs.reduce((a, x) => a + x.value, 0);
   const n = accs.length, missing = Math.max(0, g.n - n), fmt = (v) => amt(v, null, { dec: 0 });
-  $("#a3Hint").textContent = L(`Ziel: ${g.n} Konten, die beim gestaffelten Bezug ab ${g.age} gleich gross sind · Einzahlungen bis ${g.work}`,
-    `Goal: ${g.n} accounts of equal size at staggered withdrawal from ${g.age} · contributions until ${g.work}`);
+  const payEnd = a3PayEnd(g, p.slots.map((x) => x.w));
+  $("#a3Hint").textContent = L(`Ziel: ${g.n} Konten, die beim gestaffelten Bezug ab ${g.age} gleich gross sind · Einzahlungen bis ${payEnd}`,
+    `Goal: ${g.n} accounts of equal size at staggered withdrawal from ${g.age} · contributions until ${payEnd}`);
   const recs = p.slots.map((x, i) => ({ x, v: p.first[i] })).filter((o) => o.v >= 1).sort((a, b) => b.v - a.v);
   const recTxt = recs.map((o) => `${fmt(o.v)} ${L("auf", "into")} <b>${esc(o.x.name)}</b>${o.x.isNew ? ` (${L("eröffnen", "open")})` : ""}`).join(", ");
   let status;
@@ -1073,8 +1078,8 @@ function render3aAccounts(s) {
     ${closed.length ? `<p class="hint a3-closed">${L("Saldiert (zählen nicht als Konto):", "Closed (not counted as accounts):")} ${closed.map((a) =>
       L(`<b>${esc(a.name)}</b> – ${fmt(a.transfer_out)} übertragen bzw. bezogen bis ${dateCH(a.last)}, Gewinn bis dahin ${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}`,
         `<b>${esc(a.name)}</b> – ${fmt(a.transfer_out)} transferred or withdrawn by ${dateCH(a.last)}, gain until then ${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}`)).join(" · ")}</p>` : ""}
-    <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite, bis ${g.work} jedes Jahr das 3a-Maximum (${limTxt}) – Rendite unter „Spartipps & Vorsorge“, Maximum und Alter unter „Ziel anpassen“. Das grösste Konto wird zuerst bezogen, das letzte bei der Pensionierung. Einzahlungen gehen an das Konto mit dem frühesten Bezug, dem noch etwas fehlt; umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
-      `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return, the 3a maximum every year until ${g.work} (${limTxt}) – return under “Savings tips & retirement”, maximum and age under “Adjust goal”. The largest account is withdrawn first, the last one at retirement. Contributions go to the account with the earliest withdrawal that still falls short; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
+    <p class="hint">${L(`Prognose in heutiger Kaufkraft: ${num(nv(plan.P.ret), 1)} % reale Rendite, bis ${payEnd} jedes Jahr das 3a-Maximum (${limTxt}) – Rendite unter „Spartipps & Vorsorge“, Maximum und Alter unter „Ziel anpassen“. Das grösste Konto wird zuerst bezogen, eines pro Jahr${Math.max(...p.slots.map((x) => x.w)) < 65 ? " und alle vor 65 – so fällt kein 3a-Bezug ins Jahr eines Kapitalbezugs aus der Pensionskasse" : ""}. Einzahlungen gehen an das Konto mit dem frühesten Bezug, dem noch etwas fehlt; umschichten zwischen 3a-Konten ist nicht möglich.${n < 2 ? " Mehrere Konten: beim Import den Kontonamen angeben oder Transaktionen auswählen und „Konto zuweisen“." : ""}`,
+      `Forecast in today's purchasing power: ${num(nv(plan.P.ret), 1)} % real return, the 3a maximum every year until ${payEnd} (${limTxt}) – return under “Savings tips & retirement”, maximum and age under “Adjust goal”. The largest account is withdrawn first, one per year${Math.max(...p.slots.map((x) => x.w)) < 65 ? " and all before 65 – so no 3a withdrawal falls into the year of a pension fund lump sum" : ""}. Contributions go to the account with the earliest withdrawal that still falls short; money cannot be moved between 3a accounts.${n < 2 ? " Several accounts: enter the account name when importing, or select transactions and use “Assign account”." : ""}`)}</p>`;
 }
 function openA3Goal() {
   if (!plan.P) return;

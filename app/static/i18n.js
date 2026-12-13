@@ -69,7 +69,8 @@ const EN = {
   "Ziel für die 3a-Konten": "Goal for the 3a accounts",
   "Anzahl Konten": "Number of accounts",
   "Erster Bezug mit Alter": "First withdrawal at age",
-  "Danach ein Konto pro Jahr, das letzte bei der Pensionierung.": "Then one account per year, the last one at retirement.",
+  "Danach ein Konto pro Jahr (bei 5 Konten 60–64, vor dem Kapitalbezug aus der Pensionskasse mit 65).":
+    "Then one account per year (with 5 accounts 60–64, before the pension fund lump sum at 65).",
   "Arbeiten und einzahlen bis Alter": "Work and contribute until age",
   "3a-Maximum (CHF)": "3a maximum (CHF)",
   "Leer = amtlicher Wert. Eintragen, wenn sich der Betrag ändert und noch kein Update da ist.": "Empty = official value. Enter it if the amount changes before an update arrives.",

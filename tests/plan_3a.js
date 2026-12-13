@@ -50,14 +50,14 @@ profile("");
 let p = run([acc("A", 10000), acc("B", 20000)]);
 eq(p.T, null, "ohne Alter keine Prognose");
 eq(p.slots.map((x) => x.name), ["B", "A", "Neues Konto 3", "Neues Konto 4", "Neues Konto 5"], "grösstes Konto zuerst");
-eq(p.slots.map((x) => x.w), [60, 61, 62, 63, 65], "Bezug 60–63 und 65 (Pensionierung)");
+eq(p.slots.map((x) => x.w), [60, 61, 62, 63, 64], "Bezug 60–64, vor dem PK-Kapitalbezug mit 65");
 
 // --- Verschiedene Alter mit realer Rendite 0: Summe beim Bezug = heutiges Guthaben + alle Einzahlungen
 for (const age of [35, 50, 59]) {
   profile(age, { ret: 0 });
   const accs = [acc("Gross", 40000, 7258), acc("Klein", 3000)];
   p = run(accs);
-  const years = 65 - age;                                  // Einzahlungsjahre: Alter heute bis 64
+  const years = 64 - age;                                  // Einzahlungsjahre: Alter heute bis 63 (letzter Bezug 64)
   const paid = 0 + 7373 * (years - 1);                     // 2026 ausgeschöpft, danach je 7'373 (2027 ff.)
   near(sum(p.fin), 43000 + paid, 1, `Alter ${age}: alle Einzahlungen verplant`);
   eq(p.restYear, 0, `Alter ${age}: Maximum 2026 erreicht`);
@@ -66,16 +66,15 @@ for (const age of [35, 50, 59]) {
   assert.ok(rest.length > 0, `Alter ${age}: mindestens ein Konto erreicht das Ziel`);
   for (const v of rest) near(v, p.T, Math.max(1, p.T * 0.005), `Alter ${age}: gleich gross beim Bezug`);
   for (const i of p.over) assert.ok(p.fin[i] > p.T, `Alter ${age}: zu grosses Konto liegt über dem Ziel`);
-  for (const i of p.under) assert.ok(p.slots[i].w < 65, `Alter ${age}: nur früh bezogene Konten bleiben darunter`);
+  for (const i of p.under) assert.ok(p.slots[i].w < 64, `Alter ${age}: nur früh bezogene Konten bleiben darunter`);
   console.log(`  Alter ${age}: Bezug mit ${p.slots.map((x) => x.w).join("/")} -> ${p.fin.map((v) => Math.round(v)).join(" / ")}`);
 }
-// Alter 59 im Detail: «Klein» (Bezug 61) kann nur noch 2027 Geld bekommen und teilt es mit den neuen Konten
+// Alter 59 im Detail: «Klein» (Bezug 61) und die neuen Konten (62–64) teilen sich 4 Einzahlungsjahre gleichmässig
 profile(59, { ret: 0 });
 p = run([acc("Gross", 40000, 7258), acc("Klein", 3000)]);
 eq(p.over, [0], "Alter 59: Gross ist zu gross");
-assert.ok(p.under.length >= 1 && p.under.every((i) => p.slots[i].w <= 63), "Alter 59: früh bezogene Konten bleiben unter dem Ziel");
-near(p.fin[4], p.T, 1, "Alter 59: das bei 65 bezogene Konto erreicht das Ziel");
-n++;
+eq(p.under, [], "Alter 59: die übrigen Konten erreichen alle dasselbe Ziel");
+near(p.T, (3000 + 7373 * 4) / 4, 1, "Alter 59: Ziel = (Guthaben + Einzahlungen 2027–2030) / 4");
 
 // --- Alter 35 mit Rendite: Wachstum je Konto bis zu seinem Bezug, alle gleich gross
 profile(35);
@@ -94,25 +93,34 @@ eq(p.over, [0], "Alter 50: Konto A ist schon zu gross");
 near(p.first[1], 7258 - 2000, 0.5, "Alter 50: Rest 2026 geht an B (Bezug mit 61)");
 near(p.fin[1], p.T, p.T * 0.005, "Alter 50: B erreicht das Ziel");
 
-// --- Alter 59: nur noch 6 Einzahlungsjahre; spätere Konten bekommen die letzten Jahre
+// --- Alter 59: nur noch 5 Einzahlungsjahre; spätere Konten bekommen die letzten Jahre
 profile(59, { ret: 0 });
 p = run([acc("A", 30000), acc("B", 30000), acc("C", 30000), acc("D", 30000), acc("E", 0)]);
-near(sum(p.fin), 120000 + 7258 + 7373 * 5, 1, "Alter 59: sechs Einzahlungsjahre (59–64)");
+near(sum(p.fin), 120000 + 7258 + 7373 * 4, 1, "Alter 59: fünf Einzahlungsjahre (59–63)");
 assert.ok(Math.min(...p.fin) >= 30000 - 1, "Alter 59: das leere Konto wird zuerst auf die Grösse der anderen gebracht"); n++;
 console.log(`  Alter 59, vier gleiche Konten + leeres: ${p.fin.map((v) => Math.round(v)).join(" / ")}`);
 eq(p.done, false, "Alter 59: Bezug noch nicht begonnen");
 
-// --- Alter 62: Bezug hat begonnen, nur noch offene Konten (Bezug 63, 65) bekommen Geld
+// --- Alter 62: Bezug hat begonnen, nur noch offene Konten (Bezug 63, 64) bekommen Geld
 profile(62, { ret: 0 });
 p = run([acc("A", 50000), acc("B", 40000), acc("C", 30000), acc("D", 20000), acc("E", 10000)]);
 eq(p.done, true, "Alter 62: Bezug hat begonnen");
 for (const i of [0, 1, 2]) eq(p.first[i], 0, `Alter 62: Konto mit Bezug ${p.slots[i].w} bekommt nichts mehr`);
-near(sum(p.fin), 150000 + 7258 + 7373 * 2, 1, "Alter 62: drei Einzahlungsjahre (62, 63, 64)");
+near(sum(p.fin), 150000 + 7258 + 7373, 1, "Alter 62: zwei Einzahlungsjahre (62, 63)");
 
-// --- Alter 65: keine Einzahlungen mehr
+// --- Alter 64 und 65: keine Einzahlungen mehr (alle Konten bezogen bzw. Arbeitsende)
+profile(64, { ret: 0 });
+p = run([acc("A", 10000)]);
+near(sum(p.fin), 10000, 0.01, "Alter 64: letzter Bezug, keine Einzahlungen mehr");
 profile(65, { ret: 0 });
 p = run([acc("A", 10000)]);
 near(sum(p.fin), 10000, 0.01, "Alter 65: keine Einzahlungen mehr");
+
+// --- Weniger Konten: Bezüge enden früher, Einzahlungen nur bis zum letzten Bezug
+profile(40, { ret: 0 });
+p = run([acc("A", 1000)], { goalN: 3 });
+eq(p.slots.map((x) => x.w), [60, 61, 62], "3 Konten: Bezug 60, 61, 62");
+near(sum(p.fin), 1000 + 7258 + 7373 * 21, 1, "3 Konten: Einzahlungen 40–61");
 
 // --- Eigene Einstellungen: 3 Konten, erster Bezug 61, Arbeiten bis 63
 profile(45, { ret: 0 });

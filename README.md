@@ -403,8 +403,9 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
   count as accounts; the card lists them with the transfer and the gain until then. A transfer from another 3a account
   counts as paid in at the receiving account (shown as “incl. transfer”).
 - **“Pillar 3a accounts” card:** value, paid in, gain and share per account, plus the goal that a number of accounts
-  (default 5) are equally large at staggered withdrawal – one account per year from 60, the last one at retirement
-  (default 65); this breaks the progression of the capital withdrawal tax. The largest account is withdrawn first;
+  (default 5) are equally large at staggered withdrawal – one account per year from 60 (with 5 accounts 60–64), all
+  before the pension fund lump sum at 65, because lump sums in the same year are added together; this breaks the
+  progression of the capital withdrawal tax. Contributions run until the end of work, at most until the last withdrawal. The largest account is withdrawn first;
   accounts withdrawn later grow longer and receive contributions longer. The card shows withdrawal ages, the target
   amount per account, forecast and progress per account, accounts that are too large and how to split the next
   contribution (real return from *Savings tips & retirement*, the 3a maximum every year). Number of accounts, first
