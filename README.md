@@ -391,14 +391,14 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
 - The funds usually have no Yahoo price – they are valued at the last buy/sell price (quite current with monthly
   purchases) or a manual price (click the position).
 - PDF import needs `pdftotext` (package `poppler-utils`, installed by install.sh).
-- **Several 3a accounts in one portfolio:** a Finpension report always covers one whole account (one file per
-  account, without an account number). The import recognises the account from bookings that already belong to an
-  account (e.g. a newer report of the same account). If it cannot tell, it asks: choose an existing account or enter a
-  new name (suggested “Finpension 1”, “Finpension 2” …). Several reports can be uploaded at once. If you imported
-  before this version, simply upload the reports again – existing bookings are assigned to the chosen account, not
-  duplicated. Without an account (e.g. VIAC PDFs) the source counts as the account; single transactions can be
-  assigned via *Assign account* or when editing. The *3a account* field in the import assigns all bookings to one
-  fixed account.
+- **Several 3a accounts in one portfolio:** a report always covers one whole account – for every provider: each CSV
+  file, each ZIP of statements or all PDF statements selected together (e.g. VIAC). The import recognises the account
+  from bookings that already belong to an account (e.g. a newer report of the same account). If it cannot tell, it
+  asks: choose an existing account or enter a new name. The suggestion is the only account of the same provider that
+  ends before the report (new statements), otherwise a new account (“Finpension 1”, “VIAC 1” …). Several reports can
+  be uploaded at once. If you imported before this version, simply upload the reports again – existing bookings are
+  assigned to the chosen account, not duplicated. Single transactions can be assigned via *Assign account* or when
+  editing; the *3a account* field in the import assigns all bookings to one fixed account.
 - **Closed accounts** (everything transferred to another foundation or withdrawn, e.g. VIAC → Finpension) no longer
   count as accounts; the card lists them with the transfer and the gain until then. A transfer from another 3a account
   counts as paid in at the receiving account (shown as “incl. transfer”).

@@ -215,6 +215,13 @@ def pillar3a_flow(call):
     backup = call("/api/backup")
     assert "account" in backup["transactions_columns"], backup["transactions_columns"]
     call("/api/portfolios/delete", {"id": pid})
+    # Neuer Report, dessen Buchungen nach dem einzigen Konto desselben Anbieters beginnen: dieses Konto vorschlagen
+    pid = call("/api/portfolios", {"name": "Vorsorge 2", "kind": "3a"})["id"]
+    call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid, "accounts": {"datei": "A"}})
+    later = FINPENSION_CSV.split("\n")[0] + "\n2026-02-02;Deposit;;;;;;;700.00;750.40\n"
+    f = call("/api/import/preview", {"text": later, "portfolio": pid})["auto_accounts"][0]
+    assert f["account"] == "A" and not f["known"], f
+    call("/api/portfolios/delete", {"id": pid})
     print("  Säule 3a mit mehreren Konten: OK")
 
 

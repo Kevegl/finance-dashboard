@@ -760,6 +760,7 @@ def parse_documents(docs):
             if not tx.get("date"):
                 skipped.append(f"{fname}: Datum nicht gefunden")
                 continue
+            tx["doc"] = fname
             out.append(tx)
         if why:
             skipped.append(why)
@@ -961,10 +962,8 @@ def parse(text, provider="auto", mapping=None, defaults=None, account=None):
         txs, skipped = parse_relai(rows)
     elif detected == "finpension":
         txs, skipped = parse_finpension(rows)
-        # Finpension exportiert immer ein ganzes 3a-Konto pro Datei -> Zuordnung zu einem Konto beim Import
-        chain = finpension_single_account(rows)
+        chain = finpension_single_account(rows)   # durchgehender Saldo = sicher ein einziges Konto
         for t in txs:
-            t["acct_group"] = "datei"
             t["acct_chain"] = chain
     elif detected == "bank":
         txs, skipped, bank = parse_bank_statement(rows, account)

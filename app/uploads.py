@@ -32,11 +32,15 @@ def parse_uploaded_files(files, account=None):
     pdfs, csvs, seen = [], [], set()
     total = [0]
 
-    def add(name, raw):
+    origin = {}                     # Datei -> ZIP, aus dem sie stammt (ein Report = ein Konto)
+
+    def add(name, raw, zip_name=None):
         digest = hashlib.sha1(raw).hexdigest()
         if digest in seen:          # gleiche Datei doppelt ausgewählt
             return False
         seen.add(digest)
+        if zip_name:
+            origin[name] = zip_name
         low = name.lower()
         if raw[:5] == b"%PDF-" or low.endswith(".pdf"):
             pdfs.append((name, raw))
@@ -58,7 +62,7 @@ def parse_uploaded_files(files, account=None):
                             continue
                         if info.filename.lower().endswith((".pdf", ".csv", ".txt")):
                             # entpackte Grösse (zipfile liest nie mehr als file_size); Duplikate zählen nicht mit
-                            if add(os.path.basename(info.filename), z.read(info)):
+                            if add(os.path.basename(info.filename), z.read(info), name):
                                 total[0] += info.file_size
                                 if total[0] > MAX_TOTAL:
                                     raise ValueError("Die Dateien sind entpackt zu gross (max. 500 MB).")
@@ -80,6 +84,8 @@ def parse_uploaded_files(files, account=None):
         empty = [n for n, t in docs if not t.strip()]
         skipped += [f"{n}: kein Text im PDF (gescannt?)" for n in empty]
         t2, s2, prov = importers.parse_documents([d for d in docs if d[0] not in empty])
+        for t in t2:        # Belege eines ZIP bzw. alle einzeln gewählten PDFs zusammen = ein Konto
+            t["acct_group"] = origin.get(t.pop("doc", ""), "PDF-Belege")
         txs += t2; skipped += s2; providers.append(prov)
     for n, raw in csvs:
         try:
@@ -90,9 +96,8 @@ def parse_uploaded_files(files, account=None):
         if r["needs_mapping"]:
             skipped.append(f"{n}: Format nicht erkannt – CSV einzeln importieren und Spalten zuordnen")
             continue
-        for t in r["transactions"]:
-            if t.get("acct_group"):
-                t["acct_group"] = n
+        for t in r["transactions"]:     # jede CSV-Datei ist ein Report = ein Konto
+            t["acct_group"] = n
         txs += r["transactions"]; skipped += r["skipped"]; providers.append(r["provider"])
         if r.get("bank"):
             banks.add(r["bank"])

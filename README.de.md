@@ -381,14 +381,15 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
 - Die Fonds haben meist keinen Yahoo-Kurs – bewertet wird mit dem letzten Kauf-/Verkaufskurs (bei monatlichen
   Käufen recht aktuell) oder einem manuellen Kurs (Position anklicken).
 - Der PDF-Import braucht `pdftotext` (Paket `poppler-utils`, wird von install.sh installiert).
-- **Mehrere 3a-Konten in einem Portfolio:** Ein Finpension-Report enthält immer ein ganzes Konto (eine Datei pro
-  Konto, ohne Kontonummer). Der Import erkennt das Konto an den Buchungen, die schon bei einem Konto stehen (z.B. ein
-  neuerer Report desselben Kontos). Ist es nicht erkennbar, fragt der Import nach: bestehendes Konto wählen oder
-  neuen Namen eingeben (Vorschlag „Finpension 1“, „Finpension 2“ …). Mehrere Reports auf einmal hochladen geht auch.
-  Wer vor dieser Version importiert hat, lädt die Reports einfach nochmals hoch – die vorhandenen Buchungen werden dem
-  gewählten Konto zugeordnet, nicht doppelt angelegt. Ohne Konto (z.B. VIAC-PDFs) gilt die Quelle als Konto; einzelne
-  Transaktionen lassen sich über *Konto zuweisen* oder beim Bearbeiten zuordnen. Das Feld *3a-Konto* im Import
-  ordnet alle Buchungen einem festen Konto zu.
+- **Mehrere 3a-Konten in einem Portfolio:** Ein Report enthält immer ein ganzes Konto – bei allen Anbietern: jede
+  CSV-Datei, jedes ZIP mit Belegen bzw. alle zusammen gewählten PDF-Belege (z.B. VIAC). Der Import erkennt das Konto
+  an den Buchungen, die schon bei einem Konto stehen (z.B. ein neuerer Report desselben Kontos). Ist es nicht
+  erkennbar, fragt der Import nach: bestehendes Konto wählen oder neuen Namen eingeben. Vorschlag ist das einzige
+  Konto desselben Anbieters, das vor dem Report endet (neue Belege), sonst ein neues Konto („Finpension 1“,
+  „VIAC 1“ …). Mehrere Reports auf einmal hochladen geht auch. Wer vor dieser Version importiert hat, lädt die
+  Reports einfach nochmals hoch – die vorhandenen Buchungen werden dem gewählten Konto zugeordnet, nicht doppelt
+  angelegt. Einzelne Transaktionen lassen sich über *Konto zuweisen* oder beim Bearbeiten zuordnen; das Feld
+  *3a-Konto* im Import ordnet alle Buchungen einem festen Konto zu.
 - **Saldierte Konten** (alles an eine andere Stiftung übertragen oder bezogen, z.B. VIAC → Finpension) zählen nicht
   mehr als Konto; die Karte nennt sie mit Übertrag und Gewinn bis dahin. Ein Übertrag von einem anderen 3a-Konto
   zählt beim empfangenden Konto als eingezahlt (ausgewiesen als «davon Übertrag»).

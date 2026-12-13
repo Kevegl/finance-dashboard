@@ -707,11 +707,11 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _auto_accounts(con, pid, groups):
-        """Säule 3a: jede Datei, die genau ein Konto enthält, einem Konto zuordnen.
+        """Säule 3a: jeder Report (CSV-Datei, ZIP bzw. Auswahl von PDF-Belegen) enthält genau ein Konto.
 
-        Stehen die Buchungen der Datei schon bei einem benannten Konto (z.B. neuerer Export desselben Kontos), gilt
-        dieses Konto (erkannt); sonst schlägt er ein neues Konto «<Anbieter> 1», «<Anbieter> 2» … vor (älteste Datei
-        zuerst) und der Import-Dialog fragt nach. Früher ohne Konto importierte Buchungen der Datei ordnet der Import
+        Stehen seine Buchungen schon bei einem benannten Konto (z.B. neuerer Export desselben Kontos), gilt dieses
+        Konto (erkannt). Sonst fragt der Import-Dialog nach; Vorschlag ist das einzige Konto desselben Anbieters, das
+        vor dem Report endet (neue Belege), oder ein neues Konto «<Anbieter> 1», «<Anbieter> 2» … (älteste zuerst). Früher ohne Konto importierte Buchungen der Datei ordnet der Import
         danach dem gewählten Konto zu. Rückgabe: ({Datei: Konto}, {erkannte Dateien})."""
         have, count = {}, {}
         for h, a in con.execute("SELECT hash, COALESCE(account,'') FROM transactions WHERE portfolio_id=?", (pid,)):
@@ -719,14 +719,24 @@ class Handler(BaseHTTPRequestHandler):
             if a:
                 count[a] = count.get(a, 0) + 1
         used, out, known = set(count), {}, set()
+        span = {}                # Konto -> (Quellen, letztes Datum) für den Vorschlag bei neuen Belegen
+        for a, src, last in con.execute("SELECT account, source, MAX(date) FROM transactions WHERE portfolio_id=? "
+                                        "AND COALESCE(account,'')<>'' GROUP BY account, source", (pid,)):
+            s, d = span.get(a, (set(), ""))
+            span[a] = (s | {src}, max(d, last))
         for g, txs in sorted(groups.items(), key=lambda kv: min(t["date"] for t in kv[1])):
             best, best_n = None, 0
             for a in sorted(count):
                 n = sum(1 for h in with_hashes([dict(t, account=a) for t in txs]) if have.get(h["hash"]) == a)
                 if n > best_n and (2 * n >= len(txs) or n >= 0.9 * count[a]):
                     best, best_n = a, n
+            first = min(t["date"] for t in txs)
+            # nichts bekannt, aber genau ein Konto desselben Anbieters endet vorher: wohl neue Belege dieses Kontos
+            cont = [a for a, (s, last) in span.items() if txs[0]["source"] in s and last < first]
             if best:
                 known.add(g)
+            elif len(cont) == 1 and cont[0] not in out.values():
+                best = cont[0]
             else:
                 base = re.sub(r"\s*3a\s*$", "", txs[0]["source"]).strip() or "3a"
                 k = 1
@@ -915,9 +925,10 @@ class Handler(BaseHTTPRequestHandler):
         acc3a = self._clean_account(account) if kind == "3a" else ""
         for t in valid:          # Säule 3a: Name des Kontos (z.B. «Finpension 2»), leer = Konto nach Quelle
             t["account"] = acc3a
-        groups = {}              # Dateien, die sicher genau ein Konto enthalten (Finpension: durchgehender Saldo)
+        groups = {}              # Säule 3a: jeder Report (Datei, ZIP mit Belegen) enthält genau ein Konto
         if kind == "3a":
             for t in valid:
+                t.setdefault("acct_group", "datei")
                 if t.get("acct_group"):
                     groups.setdefault(t["acct_group"], []).append(t)
             if not acc3a and groups:

@@ -3,6 +3,17 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.9.1
+
+### Verbessert
+- **3a-Konto beim Import für alle Anbieter:** Nicht nur Finpension – jeder Report gilt als ganzes Konto: jede CSV-Datei,
+  jedes ZIP mit Belegen bzw. alle zusammen gewählten PDF-Belege (z.B. VIAC). Erkannt wird das Konto an bereits
+  vorhandenen Buchungen, sonst fragt der Import nach. Bei neuen Belegen ist das bisherige Konto desselben Anbieters
+  vorgeschlagen, wenn es vor dem Report endet.
+
+*English:* Improved: every pillar 3a report counts as one whole account for all providers (each CSV, each ZIP or all
+PDF statements selected together, e.g. VIAC); the import recognises the account or asks.
+
 ## 1.9.0
 
 ### Neu
