@@ -40,6 +40,9 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
    all positions – each with its price change over the last 24 hours in percent.
    Next to its current value, each position shows the purchase amount (*Invested*, incl. fees).
    In the transaction list, the *Since buy* column shows how each purchase has performed since – in percent and as an amount (incl. fees).
+   With two or more portfolios, the *Total* tab combines them all: total value, money invested, profit and history.
+   The switch next to each portfolio leaves it out of the total; the figures update immediately and the choice is
+   saved (also for the [iPhone widget](#iphone-widget-scriptable)).
 4. **Set goals** – enter a [target quantity](#target-quantity-goal-per-holding) per holding and see what is still
    missing at the current price. Savings accounts get [pots](#savings-accounts-and-pots) with a savings goal.
 
@@ -474,7 +477,7 @@ Your key figures on the iPhone Home Screen: total value, money invested, gain, l
 
 The widget refreshes about every 30 minutes; a tap opens the dashboard. The iPhone must reach the dashboard: at home in
 your Wi-Fi or on the go through your VPN (WireGuard/Tailscale). Without a connection the widget shows the last figures
-with their time.
+with their time. Portfolios you switched off in the *Total* tab are left out of the widget as well.
 
 **Security:** the password is not stored. The dashboard gives the widget its own token that can only read these
 figures (no transactions, no other functions), is kept in the iOS keychain and expires after 30 days; then run the

@@ -49,7 +49,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
 from prices import refresh_prices
 from news import portfolio_news
 from portfolio import compute_summary
-from widget import widget_summary
+from widget import overview, set_hidden_portfolios, widget_summary
 import pots
 from uploads import parse_uploaded_files
 from updates import HTTPD, local_update_checker, request_exit, request_update, update_status
@@ -391,6 +391,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/users": "_get_users",
         "/api/widget/summary": "_get_widget_summary",
         "/api/widget/tokens": "_get_widget_tokens",
+        "/api/overview": "_get_overview",
     }
 
     POST_ROUTES = {
@@ -423,6 +424,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/users/delete": "_post_users_delete",
         "/api/users/registration": "_post_users_registration",
         "/api/widget/tokens/delete": "_post_widget_tokens_delete",
+        "/api/overview/hidden": "_post_overview_hidden",
         "/api/pots": "_post_pots",
         "/api/pots/update": "_post_pots",
         "/api/pots/delete": "_post_pots",
@@ -574,6 +576,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(401, {"error": "widget_login_required"})
         use_user(uid)
         return self._send(200, widget_summary())
+
+    def _get_overview(self, path):
+        return self._send(200, overview())
+
+    def _post_overview_hidden(self, path, body):
+        ids = body.get("hidden")
+        if not isinstance(ids, list):
+            raise ValueError("Ungültige Auswahl")
+        return self._send(200, {"hidden": set_hidden_portfolios(ids)})
 
     def _get_widget_tokens(self, path):
         return self._send(200, {"tokens": list_widget_tokens()})

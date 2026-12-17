@@ -14,14 +14,20 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   (`/api/widget/summary`, keine Buchungen, keine anderen Schnittstellen), im iOS-Schlüsselbund liegt und nach
   30 Tagen abläuft. Zugänge lassen sich in den Einstellungen einzeln oder alle widerrufen; Passwortwechsel und
   «Alle anderen Geräte abmelden» melden auch Widgets ab. Anmeldungen und Widerrufe stehen im Anmeldeprotokoll.
-- Neue Tabelle `widget_tokens` (nur additiv, Rollback auf 1.9.3 mit derselben Datenbank möglich).
+- **Reiter «Gesamt»:** Ab zwei Portfolios zeigt ein eigener Reiter alle Portfolios zusammen – Gesamtwert, investiertes
+  Geld, Gewinn, Erträge und Verlauf. Mit einem Schalter pro Portfolio lässt es sich aus der Gesamtzahl ausblenden;
+  die Zahlen rechnen sich sofort neu. Die Auswahl wird gespeichert und gilt auch für das iPhone-Widget.
+- Neue Tabelle `widget_tokens` (nur additiv, Rollback auf 1.9.3 mit derselben Datenbank möglich). Die Auswahl der
+  ausgeblendeten Portfolios liegt als Einstellung `overview_hidden` in der bestehenden Tabelle `settings`.
 
 ### Tests
-- `tests/widget_api.py`: Widget-Anmeldung, Kennzahlen, Trennung der Benutzer, Widerruf, Abmeldung beim Passwortwechsel.
+- `tests/widget_api.py`: Widget-Anmeldung, Kennzahlen, ausgeblendete Portfolios (`/api/overview`), Trennung der
+  Benutzer, Widerruf, Abmeldung beim Passwortwechsel.
 
 *English:* New: iPhone widget for the Scriptable app (total value, money invested, gain, last day, 12-month history,
 portfolios). It signs in once and gets its own read-only token that expires after 30 days and can be revoked under
-*Settings → iPhone widget*.
+*Settings → iPhone widget*. New *Total* tab combining all portfolios, with a switch per portfolio to leave it out of
+the total (also applies to the widget).
 
 ## 1.9.3
 

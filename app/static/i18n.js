@@ -97,6 +97,7 @@ const EN = {
   "Wert": "Value",
   "1J": "1Y",
   "Aufteilung": "Allocation",
+  "Ausgeblendete Portfolios zählen nicht zur Gesamtzahl.": "Hidden portfolios are not counted in the total.",
   "Positionen": "Holdings",
   "Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen": "Click a holding to adjust its price ticker, name, news search term or target quantity",
   "Bis Ziel": "To target",
@@ -259,6 +260,7 @@ const EN_HTML = {
 /* Fehlermeldungen des Servers */
 const EN_ERR = {
   "Ungültige Daten": "Invalid data",
+  "Ungültige Auswahl": "Invalid selection",
   "Daten zu gross": "Data too large",
   "Keine Steuerfüsse gefunden": "No tax rates found",
   "Unerwartetes Format der Steuerfuss-Daten": "Unexpected format of the tax rate data",

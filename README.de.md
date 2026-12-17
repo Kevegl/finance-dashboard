@@ -38,6 +38,9 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
    Aufteilung und alle Positionen – jeweils mit der Kursveränderung der letzten 24 Stunden in Prozent.
    Bei jeder Position steht neben dem aktuellen Wert auch der Einkaufsbetrag (*Investiert*, inkl. Gebühren).
    In der Transaktionsliste zeigt die Spalte *Seit Kauf*, wie sich jeder Kauf seither entwickelt hat – in Prozent und als Betrag (inkl. Gebühren).
+   Ab zwei Portfolios fasst der Reiter *Gesamt* alle zusammen: Gesamtwert, investiertes Geld, Gewinn und Verlauf.
+   Mit dem Schalter neben jedem Portfolio blendest du es aus der Gesamtzahl aus; die Zahlen rechnen sich sofort neu,
+   und die Auswahl bleibt gespeichert (auch für das [iPhone-Widget](#iphone-widget-scriptable)).
 4. **Ziele setzen** – pro Position eine [Wunschanzahl](#wunschanzahl-ziel-pro-position) eintragen und sehen, was dir
    zum aktuellen Kurs noch fehlt. Für Sparkonten gibt es [Töpfe](#sparkonten-und-töpfe) mit Sparziel.
 
@@ -472,7 +475,7 @@ extragross).
 
 Das Widget aktualisiert sich etwa alle 30 Minuten; ein Tippen öffnet das Dashboard. Das iPhone muss das Dashboard
 erreichen: zu Hause im WLAN oder unterwegs über dein VPN (WireGuard/Tailscale). Ohne Verbindung zeigt das Widget die
-letzten Zahlen mit ihrem Zeitpunkt.
+letzten Zahlen mit ihrem Zeitpunkt. Portfolios, die du im Reiter *Gesamt* ausgeblendet hast, fehlen auch im Widget.
 
 **Sicherheit:** Das Passwort wird nicht gespeichert. Das Dashboard gibt dem Widget ein eigenes Token, das nur diese
 Zahlen lesen darf (keine Buchungen, keine anderen Funktionen), im iOS-Schlüsselbund liegt und nach 30 Tagen abläuft;

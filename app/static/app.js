@@ -122,6 +122,13 @@ function toast(msg, ms = 2800) {
 /* ---------- Laden ---------- */
 async function load() {
   await loadPortfolios();
+  if (state.total) {
+    state.overview = await api("/api/overview");
+    state.summary = totalSummary();
+    render();
+    $("#news").hidden = true;
+    return;
+  }
   const q = `?p=${state.pid}`;
   const [summary, txs] = await Promise.all([api("/api/summary" + q), api("/api/transactions" + q)]);
   state.summary = summary; state.txs = txs;
@@ -184,9 +191,13 @@ function applyLanguage(lang) {
 
 function render() {
   const s = state.summary;
-  const hasData = s.kpis.count > 0;
+  const total = s.kind === "total";
+  const hasData = total || s.kpis.count > 0;
   $("#empty").hidden = hasData;
-  for (const el of document.querySelectorAll("#dashView > .kpis, #dashView > .grid, #dashView > .card")) el.hidden = !hasData;
+  for (const el of document.querySelectorAll("#dashView > .kpis, #dashView > .grid, #dashView > .card")) el.hidden = !hasData || (total && el.matches(".card"));
+  $("#btnAdd").hidden = $("#btnImport").hidden = total;
+  $("#allocTitle").textContent = total ? L("Portfolios", "Portfolios") : L("Aufteilung", "Allocation");
+  $("#allocHint").hidden = !total;
   $("#lastUpdate").textContent = s.last_refresh
     ? L("Kurse aktualisiert ", "Prices updated ") + new Date(s.last_refresh * 1000).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" })
     : L("Kurse noch nicht geladen", "Prices not loaded yet");
@@ -198,6 +209,7 @@ function render() {
   if (intro) state.intro = false;
   renderKpis(s, intro);
   renderChart(intro);
+  if (total) return renderTotalList();
   renderAlloc(s);
   renderPots(s);
   if (typeof render3aAccounts === "function") render3aAccounts(s);
@@ -254,6 +266,10 @@ function renderKpis(s, intro) {
     ? L(`Gebühren ${amt(k.fees)}${feePct}, davon Konto ${amt(acct)} · ${k.count} Transaktionen`, `Fees ${amt(k.fees)}${feePct}, account ${amt(acct)} · ${k.count} transactions`)
     : acct ? L(`Kontogebühren ${amt(acct)}${feePct} · ${k.count} Transaktionen`, `Account fees ${amt(acct)}${feePct} · ${k.count} transactions`)
     : L(`davon Gebühren ${amt(k.fees)}${feePct} · ${k.count} Transaktionen`, `incl. fees ${amt(k.fees)}${feePct} · ${k.count} transactions`);
+  if (s.kind === "total") {
+    const all = state.overview.portfolios.length, n = all - state.overview.portfolios.filter((p) => p.hidden).length;
+    $("#kCount").textContent = L(`${n} von ${all} Portfolios · ${k.count} Transaktionen`, `${n} of ${all} portfolios · ${k.count} transactions`);
+  }
   if (f) {
     // Säule 3a & Co.: alles gegen das selbst eingezahlte Geld gerechnet – Umschichtungen und Transfers sind neutral
     $("#kCost").textContent = amt(f.own);
@@ -415,6 +431,66 @@ function renderChart(intro = false) {
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerdown", move);
   hit.addEventListener("pointerleave", () => { g.style.display = "none"; tip.hidden = true; });
+}
+
+/* ---------- Gesamtübersicht über alle Portfolios ---------- */
+/* Summe der eingeblendeten Portfolios im Format von /api/summary, damit Kennzahlen und Verlauf dieselben
+   Darstellungen nutzen. Der Server liefert den Verlauf je Portfolio, so rechnet der Browser beim Umschalten sofort. */
+function totalSummary() {
+  const o = state.overview, vis = o.portfolios.filter((p) => !p.hidden);
+  const sum = (f) => vis.reduce((a, p) => a + (p[f] || 0), 0);
+  const value = sum("value"), cost = sum("cost"), gain = sum("gain");
+  const days = vis.filter((p) => p.day != null);
+  const day = days.length ? days.reduce((a, p) => a + p.day, 0) : null;
+  const history = [];
+  const n = o.portfolios[0]?.hist_value.length || 0;
+  const t0 = Date.parse(o.start + "T00:00:00Z");
+  for (let i = 0; i < n; i++) {
+    let v = 0, c = 0;
+    for (const p of vis) { v += p.hist_value[i] || 0; c += p.hist_cost[i] || 0; }
+    if (!history.length && !v && !c) continue;          // vor dem ersten eingeblendeten Portfolio
+    history.push([new Date(t0 + i * 864e5).toISOString().slice(0, 10), Math.round(v * 100) / 100, Math.round(c * 100) / 100]);
+  }
+  if (history.length) history[history.length - 1][1] = Math.round(value * 100) / 100;
+  return {
+    kind: "total", title: o.title, base: o.base, last_refresh: o.prices_at, history,
+    holdings: [], fx_missing: [], basis_missing: [], invalid_tx: 0, sources: [], pots: null, accounts3a: null,
+    kpis: {
+      value, cost, gain, gain_pct: cost > 0 ? (gain / cost) * 100 : null, flows: null,
+      fees: sum("fees"), account_fees: sum("account_fees"), dividends: sum("dividends"), interest: sum("interest"),
+      taxes: sum("taxes"), realized: sum("realized"), count: sum("count"),
+      day_change: day, day_change_pct: day != null && value - day > 0 ? (day / (value - day)) * 100 : null,
+    },
+  };
+}
+function renderTotalList() {
+  const o = state.overview, value = state.summary.kpis.value;
+  const kindChip = (p) => (p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : "");
+  const list = [...o.portfolios].sort((a, b) => (b.value || 0) - (a.value || 0));
+  const color = (p) => slotColor(o.portfolios.indexOf(p) % 8);
+  const vis = list.filter((p) => !p.hidden && p.value > 0);
+  const stack = vis.map((p) => `<div style="flex:${p.value};background:${color(p)}" title="${esc(p.name)} ${num((p.value / value) * 100, 1)} %"></div>`).join("");
+  const rows = list.map((p) => `<div class="alloc-row tot-row${p.hidden ? " off" : ""}">
+      <label class="switch" title="${p.hidden ? L("In der Gesamtzahl einblenden", "Include in the total") : L("Aus der Gesamtzahl ausblenden", "Exclude from the total")}">
+        <input type="checkbox" data-tot="${p.id}" ${p.hidden ? "" : "checked"} aria-label="${esc(p.name)}: ${L("in der Gesamtzahl", "in the total")}"><span></span></label>
+      <i style="background:${color(p)}"></i>
+      <button class="nm link" data-open="${p.id}" title="${L("Portfolio öffnen", "Open portfolio")}">${esc(p.name)}${kindChip(p)}<small class="${p.gain >= 0 ? "up" : "down"}">${signed(p.gain || 0)}${p.cost > 0 ? ` (${pct((p.gain / p.cost) * 100)})` : ""}</small></button>
+      <span class="pc">${p.hidden || !value ? "–" : num((p.value / value) * 100, 1) + " %"}<small>${amt(p.value, null, { dec: 0 })}</small></span>
+    </div>`).join("");
+  $("#alloc").innerHTML = (vis.length ? `<div class="stack" role="img" aria-label="${L("Aufteilung nach Portfolio", "Allocation by portfolio")}">${stack}</div>` : "")
+    + `<div class="alloc-list">${rows}</div>`;
+  for (const cb of $("#alloc").querySelectorAll("[data-tot]")) cb.onchange = () => toggleTotal(Number(cb.dataset.tot), cb.checked);
+  for (const b of $("#alloc").querySelectorAll("[data-open]")) b.onclick = () => switchPortfolio(Number(b.dataset.open));
+}
+async function toggleTotal(id, on) {
+  const p = state.overview.portfolios.find((x) => x.id === id);
+  if (!p) return;
+  p.hidden = !on;
+  state.summary = totalSummary();
+  render();
+  try {
+    await api("/api/overview/hidden", { method: "POST", body: { hidden: state.overview.portfolios.filter((x) => x.hidden).map((x) => x.id) } });
+  } catch (e) { toast(e.message); }
 }
 
 /* ---------- Aufteilung ---------- */
@@ -1568,6 +1644,8 @@ async function loadPortfolios() {
   if (pid == null) { try { pid = Number(localStorage.getItem("fd-pid")); } catch {} }
   if (!state.portfolios.some((p) => p.id === pid)) pid = state.portfolios[0]?.id;
   state.pid = pid;
+  if (state.total == null) { try { state.total = localStorage.getItem("fd-total") === "1"; } catch {} }
+  if (state.portfolios.length < 2) state.total = false;
   renderTabs();
 }
 /* Unterstrich des aktiven Tabs gleitet zum neuen Tab. Das Element wird bei jedem renderTabs() neu eingefügt,
@@ -1588,8 +1666,11 @@ function placeTabInd() {
 }
 function renderTabs() {
   const nav = $("#pfTabs");
-  const html = state.portfolios.map((p) => `<span class="pf-tab-wrap ${p.id === state.pid ? "on" : ""}"><button class="pf-tab ${p.id === state.pid ? "on" : ""}" role="tab"
-      aria-selected="${p.id === state.pid}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : ""}</button><button class="pf-del" data-del="${p.id}" title="${L("Portfolio löschen", "Delete portfolio")}" aria-label="${L("Portfolio löschen", "Delete portfolio")}: ${esc(p.name)}">✕</button></span>`).join("")
+  const on = (p) => p.id === state.pid && !state.total;
+  const html = (state.portfolios.length > 1 ? `<span class="pf-tab-wrap ${state.total ? "on" : ""}"><button class="pf-tab pf-total ${state.total ? "on" : ""}" role="tab"
+      aria-selected="${!!state.total}" id="pfTotal" title="${L("Alle Portfolios zusammen", "All portfolios combined")}">${L("Gesamt", "Total")}</button></span>` : "")
+    + state.portfolios.map((p) => `<span class="pf-tab-wrap ${on(p) ? "on" : ""}"><button class="pf-tab ${on(p) ? "on" : ""}" role="tab"
+      aria-selected="${on(p)}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : ""}</button><button class="pf-del" data-del="${p.id}" title="${L("Portfolio löschen", "Delete portfolio")}" aria-label="${L("Portfolio löschen", "Delete portfolio")}: ${esc(p.name)}">✕</button></span>`).join("")
     + `<button class="pf-tab add" id="pfAdd" title="${L("Portfolio hinzufügen", "Add portfolio")}" aria-label="${L("Portfolio hinzufügen", "Add portfolio")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
   // Unveränderte Tabs nicht neu aufbauen – sonst bricht der laufende Übergang des Unterstrichs ab
   if (nav._html === html && tabInd.isConnected) return placeTabInd();
@@ -1602,6 +1683,14 @@ function renderTabs() {
   }
   for (const b of nav.querySelectorAll("[data-del]")) b.onclick = () => deletePortfolio(Number(b.dataset.del));
   $("#pfAdd").onclick = () => createPortfolio();
+  if ($("#pfTotal")) $("#pfTotal").onclick = showTotal;
+}
+async function showTotal() {
+  if (state.total) return;
+  state.total = true; state.intro = true;
+  try { localStorage.setItem("fd-total", "1"); } catch {}
+  renderTabs();
+  await load().catch((e) => toast(e.message));
 }
 /* Neues Portfolio: Name + Art (normal / Säule 3a) abfragen */
 function newPortfolioDialog(name = "") {
@@ -1641,7 +1730,8 @@ async function setPortfolioKind(pid, kind) {
 }
 function savePid() { try { localStorage.setItem("fd-pid", String(state.pid)); } catch {} }
 async function switchPortfolio(pid) {
-  if (pid === state.pid) return;
+  if (pid === state.pid && !state.total) return;
+  if (state.total) { state.total = false; try { localStorage.setItem("fd-total", "0"); } catch {} }
   state.pid = pid; savePid(); state.intro = true;
   state.sel.clear(); state.txLimit = 50;
   $("#txSearch").value = ""; $("#txSource").value = "";

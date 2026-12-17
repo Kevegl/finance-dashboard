@@ -114,6 +114,23 @@ def main():
         blob = json.dumps(s)
         assert "transactions" not in s and "holdings" not in s and "token" not in blob
 
+        # Gesamtübersicht: Portfolios ausblenden – Auswahl bleibt gespeichert und gilt auch fürs Widget
+        o = admin("/api/overview")
+        assert len(o["portfolios"]) == len(s["portfolios"]) and not any(p["hidden"] for p in o["portfolios"]), o
+        n_days = len(o["portfolios"][0]["hist_value"])
+        assert n_days and all(len(p["hist_value"]) == n_days == len(p["hist_cost"]) for p in o["portfolios"])
+        assert abs(sum(p["hist_value"][-1] for p in o["portfolios"]) - s["total"]["value"]) < 1, o
+        admin("/api/overview/hidden", {"hidden": "x"}, expect=400)
+        r = admin("/api/overview/hidden", {"hidden": [pid, 99999, True]})
+        assert r["hidden"] == [pid], r
+        assert next(p for p in admin("/api/overview")["portfolios"] if p["id"] == pid)["hidden"]
+        s2 = widget("/api/widget/summary", token=tok)
+        assert all(p["id"] != pid for p in s2["portfolios"]), s2["portfolios"]
+        assert abs(s2["total"]["value"] - (s["total"]["value"] - v3a["value"])) < 0.05, (s2["total"], s["total"])
+        assert admin("/api/overview/hidden", {"hidden": []})["hidden"] == []
+        assert widget("/api/widget/summary", token=tok)["total"]["value"] == s["total"]["value"]
+        widget("/api/overview", token=tok, expect=401)
+
         # Das Widget-Token öffnet keine andere Schnittstelle, auch nicht als Cookie
         widget("/api/summary", token=tok, expect=401)
         widget("/api/transactions", cookie="fd_session=" + tok, expect=401)
@@ -147,7 +164,7 @@ def main():
         widget("/api/widget/summary", token=tok, expect=401)
         events = {e["event"] for e in admin("/api/auth/log")["entries"]}
         assert {"widget_login", "widget_revoked"} <= events, events
-        print("✓ Widget: Anmeldung, Kennzahlen, Trennung der Benutzer, Widerruf")
+        print("✓ Widget: Anmeldung, Kennzahlen, ausgeblendete Portfolios, Trennung der Benutzer, Widerruf")
     finally:
         proc.terminate()
         proc.wait(10)
