@@ -45,14 +45,16 @@ async function call(cfg, path, body) {
   const req = new Request(cfg.server.replace(/\/+$/, "") + path);
   req.timeoutInterval = 15;
   if (cfg.insecure) req.allowInsecureRequest = true;
-  req.headers = { Accept: "application/json" };
+  // Scriptable übernimmt Header nur bei einer Zuweisung des ganzen Objekts (req.headers[...] = … geht verloren)
+  const headers = { Accept: "application/json" };
   if (body) {
     req.method = "POST";
-    req.headers["Content-Type"] = "application/json";
+    headers["Content-Type"] = "application/json";
     req.body = JSON.stringify(body);
   } else if (cfg.token) {
-    req.headers.Authorization = "Bearer " + cfg.token;
+    headers.Authorization = "Bearer " + cfg.token;
   }
+  req.headers = headers;
   let data = null;
   try { data = await req.loadJSON(); } catch (e) {
     if (!req.response || !req.response.statusCode) throw e;          // keine Verbindung / Zertifikat
