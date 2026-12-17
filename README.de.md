@@ -109,7 +109,7 @@ sind dafür auch vom Handy aus erreichbar, zu Hause oder per VPN.
 Solange das Dashboard läuft, zeigt ein kleines **Statusfenster** «Finanz-Dashboard – Läuft auf diesem Computer»
 mit den Knöpfen *Im Browser öffnen* und *Beenden*. Es bleibt in der Taskleiste bzw. im Dock, auch wenn du den
 Browser schliesst, und lässt sich minimieren. Schliesst du das Fenster, wird das Dashboard beendet. Beenden geht
-auch im Dashboard unter *Einstellungen → Programm → Dashboard beenden*. Klickst du das Programm erneut an, während
+auch im Dashboard unter *Einstellungen → Updates → Dashboard beenden*. Klickst du das Programm erneut an, während
 es schon läuft, öffnet sich nur der Browser. Meldungen zur Fehlersuche stehen in `local/launcher.log` im
 Datenordner (siehe unten).
 
@@ -128,7 +128,7 @@ Datenordner (siehe unten).
    Es öffnen sich ein Konsolenfenster, das kleine Statusfenster (wie beim Programm, siehe oben) und der Browser.
    Unter Linux erscheint das Statusfenster nur, wenn `python3-tk` installiert ist, sonst bleibt nur die Konsole.
 
-**Beenden:** *Beenden* im Statusfenster, *Einstellungen → Programm → Dashboard beenden* oder `Strg+C` im
+**Beenden:** *Beenden* im Statusfenster, *Einstellungen → Updates → Dashboard beenden* oder `Strg+C` im
 Konsolenfenster.
 
 ### Daten, Updates und Passwort (Programm und Python-Variante)
@@ -143,7 +143,7 @@ denselben Ordner, du kannst also jederzeit wechseln:
 | Linux   | `~/.local/share/finanz-dashboard` |
 
 Den Programm- bzw. Download-Ordner kannst du jederzeit löschen oder ersetzen, deine Daten bleiben erhalten.
-Lade trotzdem ab und zu unter *Einstellungen → Sicherung* eine Sicherung herunter.
+Lade trotzdem ab und zu unter *Einstellungen → Daten → Sicherung* eine Sicherung herunter.
 Mit der Umgebungsvariable `FD_DATA_DIR` lässt sich ein anderer Datenordner wählen, mit `FD_PORT` ein anderer Port.
 
 **Updates:** Das Dashboard prüft einmal täglich bei GitHub, ob es eine neue Version gibt. Ein Punkt am Zahnrad
@@ -234,7 +234,7 @@ Passwort vergessen: auf der Anmeldeseite mit dem Wiederherstellungscode. Ohne Co
 erscheint wieder die Ersteinrichtung. Weitere Schutzmassnahmen stehen unter [Sicherheit](#sicherheit).
 Von aussen nur über VPN (WireGuard/Tailscale) erreichbar machen, keine Portweiterleitung im Router.
 
-**Sicherung:** Unter *Einstellungen → Sicherung & Wiederherstellung* lädst du eine JSON-Datei mit allen Portfolios, Transaktionen, Töpfen, Ticker-Einstellungen und der Kurshistorie herunter (ohne Passwort). Nach einer Neuinstallation: Zugang einrichten → Sicherung wiederherstellen. Zusätzlich empfohlen: den Container in den Proxmox-Backup-Job aufnehmen.
+**Sicherung:** Unter *Einstellungen → Daten → Sicherung & Wiederherstellung* lädst du eine JSON-Datei mit allen Portfolios, Transaktionen, Töpfen, Ticker-Einstellungen und der Kurshistorie herunter (ohne Passwort). Nach einer Neuinstallation: Zugang einrichten → Sicherung wiederherstellen. Zusätzlich empfohlen: den Container in den Proxmox-Backup-Job aufnehmen.
 
 **Mehrere Portfolios:** Über die Tabs oben im Dashboard (+ = neues Portfolio, Doppelklick = umbenennen). Jedes Portfolio hat eigene Transaktionen und Importe; verwalten/löschen unter *Einstellungen → Portfolios*. Beim Anlegen wählst du die Art: *Normales Portfolio* (Aktien, ETFs, Krypto), *Säule 3a / Vorsorgekonto* (rechnet mit den Einzahlungen) oder *Sparkonten mit Töpfen*.
 
@@ -487,6 +487,14 @@ vertrauen (*Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinste
 Zertifikatsprüfung verbinden. Im lokalen Betrieb (Programm/`start.*`) gibt es kein Widget, weil das Dashboard nur vom
 selben Computer aus erreichbar ist.
 
+## Einstellungen
+
+Die Einstellungen sind in Reiter gegliedert: *Allgemein* (Titel, Basiswährung, Sprache, News-Ticker, Portfolios),
+*Sicherheit* (Konto & Passwort, Zwei-Faktor-Anmeldung, Wiederherstellungscode, Sitzungen), *Benutzer* (nur
+Administrator), *iPhone-Widget*, *Daten* (Sicherung & Wiederherstellung, CSV-Export) und *Updates*. Ein Punkt am Reiter
+*Updates* zeigt eine neue Version an, ein roter Punkt an *Sicherheit* einen fehlenden Wiederherstellungscode. Jeder
+Reiter hat eine eigene Adresse (z.B. `#/einstellungen/updates`).
+
 ## Sprache & News-Ticker
 
 - **Sprache:** Deutsch oder Englisch unter *Einstellungen → Allgemein*. Gilt für das ganze Dashboard und die News.
@@ -593,17 +601,17 @@ Release-Workflow auch ohne Veröffentlichung testen. Die gebauten Dateien liegen
 - **Wiederherstellungscode:** Nach der Einrichtung zeigt das Dashboard einmalig einen Code wie
   `K7Q2M-…` an. Bewahre ihn getrennt vom Passwort auf, z.B. im Passwortmanager oder ausgedruckt. Damit setzt du auf
   der Anmeldeseite unter *Passwort vergessen?* ein neues Passwort, ganz ohne Befehle. Danach gibt es sofort einen
-  neuen Code. Bestehende Installationen erzeugen ihren Code unter *Einstellungen → Wiederherstellungscode*.
-- **Zwei-Faktor-Anmeldung (optional):** Unter *Einstellungen → Zwei-Faktor-Anmeldung* einschalten und den
+  neuen Code. Bestehende Installationen erzeugen ihren Code unter *Einstellungen → Sicherheit → Wiederherstellungscode*.
+- **Zwei-Faktor-Anmeldung (optional):** Unter *Einstellungen → Sicherheit → Zwei-Faktor-Anmeldung* einschalten und den
   QR-Code mit einer Authenticator-App scannen (z.B. Google Authenticator, Microsoft Authenticator, 1Password,
   Bitwarden). Alternativ den Schlüssel von Hand eintippen. Auf dem Handy öffnet der Link *In Authenticator-App
   öffnen* die App direkt. Danach
   braucht die Anmeldung zusätzlich den 6-stelligen Code. Handy verloren? Der Wiederherstellungscode schaltet die
   Zwei-Faktor-Anmeldung aus.
-- **Anmeldeprotokoll:** *Einstellungen → Sitzungen* zeigt die letzte Anmeldung, die Fehlversuche der letzten
+- **Anmeldeprotokoll:** *Einstellungen → Sicherheit → Sitzungen* zeigt die letzte Anmeldung, die Fehlversuche der letzten
   30 Tage und ein Protokoll mit Zeit und Adresse. Auf dem Server stehen die Ereignisse zusätzlich im Systemprotokoll
   (`journalctl -u finance-dashboard`).
-- Sitzungen laufen nach 30 Tagen ab. Unter *Einstellungen → Sitzungen* kannst du alle anderen Geräte abmelden.
+- Sitzungen laufen nach 30 Tagen ab. Unter *Einstellungen → Sicherheit → Sitzungen* kannst du alle anderen Geräte abmelden.
   Ein Passwortwechsel meldet sie automatisch ab.
 
 **Server-Installation (Proxmox/LXC)**

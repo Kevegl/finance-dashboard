@@ -17,6 +17,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Reiter «Gesamt»:** Ab zwei Portfolios zeigt ein eigener Reiter alle Portfolios zusammen – Gesamtwert, investiertes
   Geld, Gewinn, Erträge und Verlauf. Mit einem Schalter pro Portfolio lässt es sich aus der Gesamtzahl ausblenden;
   die Zahlen rechnen sich sofort neu. Die Auswahl wird gespeichert und gilt auch für das iPhone-Widget.
+- **Einstellungen mit Reitern:** Statt einer langen Seite gliedern sich die Einstellungen in *Allgemein*,
+  *Sicherheit*, *Benutzer* (nur Administrator), *iPhone-Widget*, *Daten* und *Updates*. Auf dem Handy lässt sich die
+  Reiterleiste seitlich wischen. Der zuletzt geöffnete Reiter bleibt in der Sitzung erhalten; ein Punkt markiert ein
+  verfügbares Update bzw. einen fehlenden Wiederherstellungscode, und das Zahnrad öffnet bei einem Update direkt den
+  Reiter *Updates*.
 - Neue Tabelle `widget_tokens` (nur additiv, Rollback auf 1.9.3 mit derselben Datenbank möglich). Die Auswahl der
   ausgeblendeten Portfolios liegt als Einstellung `overview_hidden` in der bestehenden Tabelle `settings`.
 

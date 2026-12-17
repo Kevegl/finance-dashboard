@@ -223,7 +223,7 @@ function renderBanner(s) {
   const msgs = [];
   const noTicker = s.holdings.filter((h) => h.quantity > 0 && h.price_source === "letzter Kauf");
   const syms = `<b>${noTicker.map((h) => esc(h.symbol)).join(", ")}</b>`;
-  const set = `<a href="#/einstellungen">${L("Einstellungen → Portfolios", "Settings → Portfolios")}</a>`;
+  const set = `<a href="#/einstellungen/allgemein">${L("Einstellungen → Portfolios", "Settings → Portfolios")}</a>`;
   if (s.kind === "3a" && !s.flow_txs && s.kpis.count)
     msgs.push(L(`Für „Selbst einbezahlt“ und „Gewinn seit Beginn“ fehlen noch die Einzahlungen – Finpension-CSV bzw. VIAC-Belege importieren oder Einzahlungen erfassen.`,
       `“Paid in” and “gain since start” need the deposits – import the Finpension CSV / VIAC statements or add deposits.`));
@@ -1385,18 +1385,57 @@ function showRecoveryCode(code, afterReset = false) {
 }
 
 /* ---------- Einstellungen ---------- */
+const SET_ROUTE = "#/einstellungen";
+const isSettingsRoute = () => location.hash === SET_ROUTE || location.hash.startsWith(SET_ROUTE + "/");
 function applyRoute() {
-  const settings = location.hash === "#/einstellungen", plan = location.hash === "#/vorsorge";
+  const settings = isSettingsRoute(), plan = location.hash === "#/vorsorge";
   const back = $("#dashView").hidden && !(settings || plan);
   $("#dashView").hidden = settings || plan; $("#settingsView").hidden = !settings; $("#planView").hidden = !plan;
   $("#btnSettings").classList.toggle("active", settings);
   $("#btnPlan").classList.toggle("active", plan);
-  if (settings) loadSettings();
+  if (settings) { showSetTab(location.hash.slice(SET_ROUTE.length + 1) || setTabLast(), false); loadSettings(); }
   if (plan && typeof loadPlan === "function") loadPlan();
   if (back) { state.intro = true; if (state.summary) render(); }   // zurück zum Dashboard: wieder einblenden
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", applyRoute);
+/* Reiter der Einstellungen: Adresse #/einstellungen/<reiter>, Wechsel ohne neuen Verlaufseintrag */
+const setTabs = () => [...document.querySelectorAll("#setTabs .set-tab")];
+function setTabLast() { try { return sessionStorage.getItem("fd-set-tab") || ""; } catch { return ""; } }
+function showSetTab(name, focus) {
+  const tabs = setTabs().filter((b) => !b.hidden);
+  const tab = tabs.find((b) => b.dataset.tab === name) || tabs[0];
+  if (!tab) return;
+  for (const b of setTabs()) {
+    const on = b === tab;
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    $("#setPane-" + b.dataset.tab).hidden = !on;
+  }
+  try { sessionStorage.setItem("fd-set-tab", tab.dataset.tab); } catch {}
+  const want = `${SET_ROUTE}/${tab.dataset.tab}`;
+  if (isSettingsRoute() && location.hash !== want) history.replaceState(null, "", want);
+  if (focus) tab.focus();
+  tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+/* Reiter ohne sichtbare Karte ausblenden (z.B. «Benutzer» nur für Administratoren) */
+function syncSetTabs() {
+  for (const b of setTabs())
+    b.hidden = ![...$("#setPane-" + b.dataset.tab).querySelectorAll(".settings-card")].some((c) => !c.hidden);
+  const cur = setTabs().find((b) => b.classList.contains("on"));
+  if (!cur || cur.hidden) showSetTab(cur ? "" : setTabLast(), false);
+}
+$("#setTabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".set-tab");
+  if (b) showSetTab(b.dataset.tab, false);
+});
+$("#setTabs").addEventListener("keydown", (e) => {
+  const tabs = setTabs().filter((b) => !b.hidden), i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (j === undefined) return;
+  e.preventDefault();
+  showSetTab(tabs[(j + tabs.length) % tabs.length].dataset.tab, true);
+});
 async function loadSettings() {
   try {
     const s = await api("/api/settings");
@@ -1412,6 +1451,7 @@ async function loadSettings() {
     $("#setSessions").textContent = L(`${s.sessions} aktive ${s.sessions === 1 ? "Sitzung" : "Sitzungen"} (angemeldete Browser/Geräte). Sitzungen laufen nach 30 Tagen ab.`,
       `${s.sessions} active ${s.sessions === 1 ? "session" : "sessions"} (signed-in browsers/devices). Sessions expire after 30 days.`);
     renderTotp(s);
+    $("#setTabDot-sicherheit").hidden = !!s.recovery;
     $("#recState").innerHTML = s.recovery
       ? esc(L("Ein Wiederherstellungscode ist vorhanden. Aus Sicherheitsgründen wird er nicht mehr angezeigt – bei Verlust kannst du einen neuen erzeugen (der alte wird dann ungültig).",
         "A recovery code exists. For security it is not shown again – if you lose it you can generate a new one (the old one becomes invalid)."))
@@ -1425,6 +1465,7 @@ async function loadSettings() {
     $("#localCard").hidden = !s.local;
     $("#widgetCard").hidden = !!s.local;          // lokal nur über 127.0.0.1 erreichbar: kein Widget möglich
     if (!s.local) { loadWidgets(); widgetScript().catch(() => {}); }
+    syncSetTabs();
     state.localStarter = s.local ? s.local.starter : null;
     if (s.local) $("#setLocal").textContent = L(
       `Läuft lokal auf diesem Computer (nur hier erreichbar) · Version ${s.local.version || "–"} · Daten in ${s.local.data_dir}`,
@@ -1575,7 +1616,10 @@ async function loadAuthLog() {
     }).join("") || `<li>${esc(L("Noch keine Einträge.", "No entries yet."))}</li>`;
   } catch (e) { /* Protokoll ist optional */ }
 }
-$("#btnSettings").onclick = () => { location.hash = location.hash === "#/einstellungen" ? "" : "#/einstellungen"; };
+$("#btnSettings").onclick = () => {
+  if (isSettingsRoute()) { location.hash = ""; return; }
+  location.hash = $("#updDot").hidden ? SET_ROUTE : SET_ROUTE + "/updates";   // Punkt = Update verfügbar
+};
 $("#btnBack").onclick = () => { location.hash = ""; };
 $("#btnPlan").onclick = () => { location.hash = location.hash === "#/vorsorge" ? "" : "#/vorsorge"; };
 $("#formGeneral").onsubmit = async (e) => {
@@ -1892,7 +1936,7 @@ function updSummary(st) {
 }
 function renderUpdate() {
   const st = upd.st || {};
-  $("#updDot").hidden = !(st.available && st.behind > 0);
+  $("#updDot").hidden = $("#setTabDot-updates").hidden = !(st.available && st.behind > 0);
   if (!$("#settingsView") || $("#settingsView").hidden) return;
   $("#updUnavailable").hidden = st.available !== false;
   $("#updBody").hidden = !st.available;

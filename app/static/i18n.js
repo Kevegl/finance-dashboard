@@ -166,8 +166,11 @@ const EN = {
   "Zurück zur Anmeldung": "Back to sign in",
   "Neues Konto erstellen": "Create a new account",
   "Benutzer": "Users",
-  "Jeder Benutzer hat sein eigenes Dashboard mit eigenen Portfolios, Transaktionen und Einstellungen und sieht nur seine Daten. Als Administrator verwaltest du hier die Benutzer und installierst Updates.":
-    "Every user has their own dashboard with their own portfolios, transactions and settings and sees only their own data. As administrator you manage the users here and install updates.",
+  "Jeder Benutzer hat sein eigenes Dashboard mit eigenen Portfolios, Transaktionen und Einstellungen und sieht nur seine Daten. Als Administrator verwaltest du hier die Benutzer; Updates installierst du im Reiter «Updates».":
+    "Every user has their own dashboard with their own portfolios, transactions and settings and sees only their own data. As administrator you manage the users here; updates are installed in the “Updates” tab.",
+  "Bereiche der Einstellungen": "Settings sections",
+  "Sicherheit": "Security",
+  "iPhone-Widget": "iPhone widget",
   "Neue Benutzer dürfen sich auf der Anmeldeseite registrieren": "New users may sign up on the sign-in page",
   "Code aus der Authenticator-App": "Code from the authenticator app",
   "Zwei-Faktor-Anmeldung": "Two-factor sign-in",

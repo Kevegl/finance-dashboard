@@ -109,7 +109,7 @@ your phone, at home or through a VPN.
 
 While the dashboard runs, a small **status window** shows «Finance Dashboard – running on this computer» with the
 buttons *Open in browser* and *Quit*. It stays in the taskbar or dock even if you close the browser, and can be
-minimised. Closing the window quits the dashboard. You can also quit under *Settings → Program → Quit dashboard*.
+minimised. Closing the window quits the dashboard. You can also quit under *Settings → Updates → Quit dashboard*.
 If you launch the program again while it is running, it only opens the browser. Troubleshooting messages are in
 `local/launcher.log` in the data folder (see below).
 
@@ -128,7 +128,7 @@ If you launch the program again while it is running, it only opens the browser. 
    A console window, the small status window (as with the program, see above) and the browser open.
    On Linux the status window only appears if `python3-tk` is installed, otherwise only the console is shown.
 
-**Quit:** *Quit* in the status window, *Settings → Program → Quit dashboard*, or `Ctrl+C` in the console window.
+**Quit:** *Quit* in the status window, *Settings → Updates → Quit dashboard*, or `Ctrl+C` in the console window.
 
 ### Data, updates and password (program and Python variant)
 
@@ -142,7 +142,7 @@ same folder, so you can switch at any time:
 | Linux   | `~/.local/share/finanz-dashboard` |
 
 You can delete or replace the program / download folder at any time, your data is kept.
-Still, download a backup from time to time under *Settings → Backup*.
+Still, download a backup from time to time under *Settings → Data → Backup*.
 Use the environment variable `FD_DATA_DIR` to choose a different data folder and `FD_PORT` for a different port.
 
 **Updates:** Once a day the dashboard asks GitHub whether a new version exists. A dot on the gear icon shows that an
@@ -235,7 +235,7 @@ Forgot your password: on the sign-in page with the recovery code. Without a code
 the initial setup then appears again. Further protections are described under [Security](#security).
 Make it reachable from outside only through a VPN (WireGuard/Tailscale), no port forwarding on your router.
 
-**Backup:** Under *Settings → Backup & restore* you download a JSON file with all portfolios, transactions, pots,
+**Backup:** Under *Settings → Data → Backup & restore* you download a JSON file with all portfolios, transactions, pots,
 ticker settings and the price history (without the password). After a reinstall: set up your login → restore the backup.
 Also recommended: include the container in your Proxmox backup job.
 
@@ -488,6 +488,13 @@ install the certificate on the iPhone and trust it (*Settings → General → Ab
 script can alternatively connect without checking the certificate. In local mode (program/`start.*`) the widget is not
 available, because the dashboard is reachable only from the same computer.
 
+## Settings
+
+The settings are split into tabs: *General* (title, base currency, language, news ticker, portfolios), *Security*
+(account & password, two-factor sign-in, recovery code, sessions), *Users* (administrator only), *iPhone widget*,
+*Data* (backup & restore, CSV export) and *Updates*. A dot on the *Updates* tab marks a new version, a red dot on
+*Security* a missing recovery code. Each tab has its own address (e.g. `#/einstellungen/updates`).
+
 ## Language & news ticker
 
 - **Language:** German or English under *Settings → General*. Applies to the whole dashboard and the news.
@@ -592,14 +599,14 @@ The built files are then available as artifacts of the run.
 - **Recovery code:** after setup the dashboard shows a code like `K7Q2M-…` once. Keep it separate from your password,
   e.g. in a password manager or printed. With it you set a new password on the sign-in page under *Forgot password?*,
   without any commands. A new code is issued immediately afterwards. Existing installations generate their code under
-  *Settings → Recovery code*.
-- **Two-factor sign-in (optional):** switch it on under *Settings → Two-factor sign-in* and scan the QR code with an
+  *Settings → Security → Recovery code*.
+- **Two-factor sign-in (optional):** switch it on under *Settings → Security → Two-factor sign-in* and scan the QR code with an
   authenticator app (e.g. Google Authenticator, Microsoft Authenticator, 1Password, Bitwarden). Alternatively type
   the key in by hand. On a phone the link *Open in authenticator app* opens the app directly. After that sign-in
   additionally needs the 6-digit code. Lost your phone? The recovery code switches two-factor sign-in off.
-- **Sign-in log:** *Settings → Sessions* shows the last sign-in, the failed attempts of the last 30 days and a log
+- **Sign-in log:** *Settings → Security → Sessions* shows the last sign-in, the failed attempts of the last 30 days and a log
   with time and address. On the server the events are also in the system log (`journalctl -u finance-dashboard`).
-- Sessions expire after 30 days. Under *Settings → Sessions* you can sign out all other devices. Changing the
+- Sessions expire after 30 days. Under *Settings → Security → Sessions* you can sign out all other devices. Changing the
   password signs them out automatically.
 
 **Server installation (Proxmox/LXC)**
