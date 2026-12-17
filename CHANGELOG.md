@@ -20,14 +20,31 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - Neue Tabelle `widget_tokens` (nur additiv, Rollback auf 1.9.3 mit derselben Datenbank möglich). Die Auswahl der
   ausgeblendeten Portfolios liegt als Einstellung `overview_hidden` in der bestehenden Tabelle `settings`.
 
+### Behoben (Codereview)
+- **Widget abmelden:** *Abmelden* und *Neu anmelden* im Scriptable-Skript widerrufen den bisherigen Zugang jetzt auch
+  im Dashboard (neu `POST /api/widget/logout` mit dem eigenen Token); vorher blieb er bis zum Ablauf nach 30 Tagen
+  gültig.
+- **3a-Empfehlung:** Einzahlungen des laufenden Jahres auf ein inzwischen saldiertes Konto (z.B. vor einem
+  Anbieterwechsel) zählen wieder zum Jahresmaximum. Die Karte im Dashboard empfahl sonst mehr, als noch erlaubt ist
+  (die Ansicht «Spartipps & Vorsorge» rechnete schon richtig).
+- **Import:** Zwei ZIP-Reports mit gleich benannter Datei (z.B. `transactions.csv` zweier Konten) werden nicht mehr
+  zu einem Konto zusammengelegt; die zweite Datei heisst im Import-Dialog «transactions (2).csv».
+- **Import:** Beträge mit typografischem Minus (−12.50) werden als negativ erkannt.
+- Anfragen mit JSON, das kein Objekt ist (z.B. eine Liste), ergeben «Ungültige Anfrage» (400) statt eines
+  Serverfehlers (500).
+
 ### Tests
 - `tests/widget_api.py`: Widget-Anmeldung, Kennzahlen, ausgeblendete Portfolios (`/api/overview`), Trennung der
-  Benutzer, Widerruf, Abmeldung beim Passwortwechsel.
+  Benutzer, Widerruf, Abmeldung beim Passwortwechsel, Abmelden im Skript, JSON-Liste statt Objekt.
+- `tests/plan_3a.js`: Jahresmaximum mit Einzahlungen auf ein saldiertes Konto.
+- `tests/calc_unit.py`: typografisches Minus, gleich benannte Dateien in zwei ZIPs.
 
 *English:* New: iPhone widget for the Scriptable app (total value, money invested, gain, last day, 12-month history,
 portfolios). It signs in once and gets its own read-only token that expires after 30 days and can be revoked under
 *Settings → iPhone widget*. New *Total* tab combining all portfolios, with a switch per portfolio to leave it out of
-the total (also applies to the widget).
+the total (also applies to the widget). Fixed: signing out in the widget script now revokes its access on the
+dashboard; the 3a card counts this year's contributions to closed accounts towards the annual maximum; two ZIP
+reports with the same file name stay two accounts; a typographic minus sign is read as negative.
 
 ## 1.9.3
 

@@ -140,6 +140,18 @@ def widget_lookup(token):
     return r["uid"]
 
 
+def widget_revoke_token(token):
+    """Widerruft genau diesen Widget-Zugang (Abmelden im Widget). Gibt die uid zurück oder None."""
+    if not token or not token.startswith("fdw_"):
+        return None
+    with db_tx(main=True) as con:
+        r = con.execute("SELECT uid FROM widget_tokens WHERE token_hash=?", (_th(token),)).fetchone()
+        if not r:
+            return None
+        con.execute("DELETE FROM widget_tokens WHERE token_hash=?", (_th(token),))
+    return r["uid"]
+
+
 def list_widget_tokens(uid=None):
     uid = current_uid() if uid is None else int(uid)
     with db_tx(main=True) as con:

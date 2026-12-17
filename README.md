@@ -481,7 +481,8 @@ with their time. Portfolios you switched off in the *Total* tab are left out of 
 
 **Security:** the password is not stored. The dashboard gives the widget its own token that can only read these
 figures (no transactions, no other functions), is kept in the iOS keychain and expires after 30 days; then run the
-script again to sign in. *Settings → iPhone widget* lists all widgets with their last use and revokes them. Changing
+script again to sign in. *Settings → iPhone widget* lists all widgets with their last use and revokes them; *Sign out* or *Sign in again* in
+the script revokes its own access right away. Changing
 the password or *Sign out all other devices* also signs out all widgets. With a self-signed certificate it is best to
 install the certificate on the iPhone and trust it (*Settings → General → About → Certificate Trust Settings*); the
 script can alternatively connect without checking the certificate. In local mode (program/`start.*`) the widget is not

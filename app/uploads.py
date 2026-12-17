@@ -34,11 +34,24 @@ def parse_uploaded_files(files, account=None):
 
     origin = {}                     # Datei -> ZIP, aus dem sie stammt (ein Report = ein Konto)
 
+    names = set()
+
+    def unique(name):
+        """Gleich benannte Dateien (z.B. «transactions.csv» in zwei ZIPs zweier Konten) eindeutig machen – der Name
+        ist der Schlüssel des Reports, sonst landeten beide Konten im selben."""
+        stem, ext = os.path.splitext(name)
+        k, out = 2, name
+        while out.lower() in names:
+            out, k = f"{stem} ({k}){ext}", k + 1
+        names.add(out.lower())
+        return out
+
     def add(name, raw, zip_name=None):
         digest = hashlib.sha1(raw).hexdigest()
         if digest in seen:          # gleiche Datei doppelt ausgewählt
             return False
         seen.add(digest)
+        name = unique(name)
         if zip_name:
             origin[name] = zip_name
         low = name.lower()

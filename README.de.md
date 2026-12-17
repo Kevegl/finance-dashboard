@@ -480,7 +480,8 @@ letzten Zahlen mit ihrem Zeitpunkt. Portfolios, die du im Reiter *Gesamt* ausgeb
 **Sicherheit:** Das Passwort wird nicht gespeichert. Das Dashboard gibt dem Widget ein eigenes Token, das nur diese
 Zahlen lesen darf (keine Buchungen, keine anderen Funktionen), im iOS-Schlüsselbund liegt und nach 30 Tagen abläuft;
 danach das Skript erneut starten und anmelden. Unter *Einstellungen → iPhone-Widget* stehen alle Widgets mit ihrem
-letzten Abruf, dort lassen sie sich widerrufen. Ein Passwortwechsel oder *Alle anderen Geräte abmelden* meldet auch
+letzten Abruf, dort lassen sie sich widerrufen; *Abmelden* bzw. *Neu anmelden* im Skript widerruft den eigenen Zugang
+sofort. Ein Passwortwechsel oder *Alle anderen Geräte abmelden* meldet auch
 alle Widgets ab. Bei einem selbst signierten Zertifikat das Zertifikat am besten auf dem iPhone installieren und ihm
 vertrauen (*Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen*); alternativ kann das Skript ohne
 Zertifikatsprüfung verbinden. Im lokalen Betrieb (Programm/`start.*`) gibt es kein Widget, weil das Dashboard nur vom

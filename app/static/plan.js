@@ -933,7 +933,9 @@ function a3WithdrawAges(g, m) {
 }
 /* Einzahlungen bis zum Arbeitsende, höchstens bis zum letzten 3a-Bezug */
 const a3PayEnd = (g, W) => Math.min(g.work, Math.max(...W));
-function a3Plan(pid, accounts) {
+/* paid: Einzahlungen des laufenden Jahres über alle Konten der Person (auch saldierte, z.B. vor einem
+   Anbieterwechsel) – das 3a-Maximum gilt pro Person, nicht pro Konto. Standard: Summe der übergebenen Konten. */
+function a3Plan(pid, accounts, paid) {
   const g = a3Goal(pid), r = nv(plan.P.ret) / 100, cf = cfg3a(pid), lim = a3Limit(cf), y0 = CHV.year;
   const limNext = a3LimitYear(cf, y0 + 1);
   // grösstes Konto zuerst beziehen, neue (leere) Konten zuletzt
@@ -942,7 +944,7 @@ function a3Plan(pid, accounts) {
   const m = slots.length, W = a3WithdrawAges(g, m);
   slots.forEach((x, i) => (x.w = W[i]));
   const total = slots.reduce((a, x) => a + x.value, 0);
-  const paidYear = accounts.reduce((a, x) => a + (x.dep_year || 0), 0), restYear = Math.max(0, lim - paidYear);
+  const paidYear = paid ?? accounts.reduce((a, x) => a + (x.dep_year || 0), 0), restYear = Math.max(0, lim - paidYear);
   const out = { g, lim, limNext, restYear, nextYear: restYear <= 0, slots, total, first: slots.map(() => 0), T: null };
   if (g.now == null || !g.ageKnown) return out;
   const a0 = g.now, grow = (yrs) => Math.pow(1 + r, Math.max(0, yrs));
@@ -1015,7 +1017,8 @@ function render3aAccounts(s) {
     return;
   }
   setYearValues();
-  const pid = state.pid, p = a3Plan(pid, accs), g = p.g, year = new Date().getFullYear();
+  const paid = all.reduce((a, x) => a + (x.dep_year || 0), 0);   // inkl. saldierter Konten (gleiches Jahresmaximum)
+  const pid = state.pid, p = a3Plan(pid, accs, paid), g = p.g, year = new Date().getFullYear();
   const total = accs.reduce((a, x) => a + x.value, 0);
   const n = accs.length, missing = Math.max(0, g.n - n), fmt = (v) => amt(v, null, { dec: 0 });
   const payEnd = a3PayEnd(g, p.slots.map((x) => x.w));

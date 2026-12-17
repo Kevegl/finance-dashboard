@@ -128,4 +128,13 @@ p = run([acc("A", 1000)], { goalN: 3, goalAge: 61, workEnd: 63 });
 eq(p.slots.map((x) => x.w), [61, 62, 63], "3 Konten: Bezug 61, 62, 63");
 near(sum(p.fin), 1000 + 7258 + 7373 * 17, 1, "Arbeiten bis 63: 18 Einzahlungsjahre (45–62)");
 
+// --- Einzahlungen dieses Jahres auf ein inzwischen saldiertes Konto zählen zum Jahresmaximum (pro Person)
+profile(40, { ret: 0 });
+X.plan.P.cfg3a = {};
+p = ctx.a3Plan(1, [acc("A", 1000, 2000)], 2000 + 5000);
+eq(p.restYear, 7258 - 7000, "saldiertes Konto: Einzahlungen 2026 zählen mit");
+near(sum(p.first), 258, 0.01, "saldiertes Konto: Empfehlung nur bis zum Maximum");
+p = ctx.a3Plan(1, [acc("A", 1000, 2000)]);
+eq(p.restYear, 7258 - 2000, "ohne Angabe: Summe der offenen Konten");
+
 console.log(`3a-Ziel (plan.js): ${n} Prüfungen OK`);

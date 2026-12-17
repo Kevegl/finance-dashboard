@@ -163,6 +163,19 @@ def main():
         widget("/api/widget/summary", token=tok, expect=401)
         assert admin("/api/widget/tokens")["tokens"] == []
 
+        # Abmelden im Widget-Skript widerruft genau dieses Token
+        t3 = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})["token"]
+        t4 = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})["token"]
+        widget("/api/widget/logout", token=t3, body={})
+        widget("/api/widget/summary", token=t3, expect=401)
+        widget("/api/widget/summary", token=t4)
+        widget("/api/widget/logout", token="fdw_unsinn", body={})          # unbekannt: keine Auskunft
+        widget("/api/widget/logout", token=t4, body={})
+        assert admin("/api/widget/tokens")["tokens"] == []
+        # Ungültiger JSON-Inhalt (Liste statt Objekt): 400 statt Serverfehler
+        widget("/api/widget/login", body=["admin"], expect=400)
+        admin("/api/settings", ["x"], expect=400)
+
         # Passwortwechsel meldet auch Widgets ab
         tok = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})["token"]
         widget("/api/widget/summary", token=tok)
@@ -170,7 +183,7 @@ def main():
         widget("/api/widget/summary", token=tok, expect=401)
         events = {e["event"] for e in admin("/api/auth/log")["entries"]}
         assert {"widget_login", "widget_revoked"} <= events, events
-        print("✓ Widget: Anmeldung, Kennzahlen, ausgeblendete Portfolios, Trennung der Benutzer, Widerruf")
+        print("✓ Widget: Anmeldung, Kennzahlen, ausgeblendete Portfolios, Trennung der Benutzer, Widerruf, Abmelden")
     finally:
         proc.terminate()
         proc.wait(10)

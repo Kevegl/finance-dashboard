@@ -43,6 +43,7 @@ def parse_num(v):
     s = str(v).strip()
     if not s or s in {"-", "--", "N/A", "n/a"}:
         return None
+    s = s.replace("\u2212", "-")           # typografisches Minus (z.B. aus PDF-Belegen) – sonst ginge das Vorzeichen verloren
     neg = s.startswith("(") and s.endswith(")")
     s = s.replace("'", "").replace("’", "")
     # e/E nur bei wissenschaftlicher Schreibweise behalten – sonst würde z.B. «EUR 12.50» zu «E12.50»

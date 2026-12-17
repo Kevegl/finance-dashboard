@@ -43,7 +43,7 @@ from muni import MUNI_SOURCES, muni_state, refresh_muni_rates, save_muni_rates
 from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, auth_log_summary,
     check_new_password, check_username, count_sessions, create_session, create_user, delete_user, find_user, hash_pw,
     list_users, log_auth, recovery_check, recovery_new, registration_open, rename_user, revoke_sessions,
-    create_widget_token, list_widget_tokens, revoke_widget_tokens, widget_lookup,
+    create_widget_token, list_widget_tokens, revoke_widget_tokens, widget_lookup, widget_revoke_token,
     session_lookup, setup_code, setup_code_clear, setup_code_ok, setup_code_pending, setup_code_required, totp_active,
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
 from prices import refresh_prices
@@ -194,10 +194,13 @@ class Handler(BaseHTTPRequestHandler):
         if n > limit:
             raise ValueError("Datei zu gross (max. 100 MB)" if limit == MAX_BODY else "Anfrage zu gross")
         raw = self.rfile.read(n) if n else b"{}"
-        return json.loads(raw.decode("utf-8") or "{}")
+        body = json.loads(raw.decode("utf-8") or "{}")
+        if not isinstance(body, dict):          # z.B. JSON-Liste: sonst AttributeError bei body.get() -> 500
+            raise ValueError("Ungültige Anfrage")
+        return body
 
     PUBLIC = {"/api/auth/status", "/api/login", "/api/setup", "/api/health", "/api/recovery", "/api/register",
-              "/api/widget/login", "/api/widget/summary"}
+              "/api/widget/login", "/api/widget/summary", "/api/widget/logout"}
 
     def _log(self, event):
         if event == "login_blocked":     # während einer Sperre nur ein Eintrag pro Sperrfenster (kein Verdrängen)
@@ -371,6 +374,14 @@ class Handler(BaseHTTPRequestHandler):
                               extra={"Set-Cookie": self._cookie(token, SESSION_DAYS * 86400)})
         if path == "/api/widget/summary":
             return self._send(405, {"error": "Nur GET erlaubt"})
+        if path == "/api/widget/logout":
+            # Abmelden im Widget-Skript: das eigene Token sofort ungültig machen (nicht erst nach 30 Tagen)
+            auth = self.headers.get("Authorization") or ""
+            revoked = widget_revoke_token(auth[7:].strip()) if auth.startswith("Bearer ") else None
+            if revoked is not None:
+                use_user(revoked)
+                self._log("widget_revoked")
+            return self._send(200, {"ok": True})
         return None
 
     # --- Routing

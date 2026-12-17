@@ -35,6 +35,11 @@ function loadCfg() {
 }
 function saveCfg(cfg) { Keychain.set(KEY, JSON.stringify(cfg)); }
 function clearToken(cfg) { if (cfg) { delete cfg.token; delete cfg.expires; saveCfg(cfg); } }
+// Abmelden: Zugang auch im Dashboard widerrufen (sonst bliebe das Token bis zum Ablauf gültig)
+async function revoke(cfg) {
+  if (!cfg || !cfg.token || !cfg.server) return;
+  try { await call(cfg, "/api/widget/logout", {}); } catch (e) { /* offline: läuft nach 30 Tagen ab */ }
+}
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), CACHE);
 function readCache() { try { return fm.fileExists(cachePath) ? JSON.parse(fm.readString(cachePath)) : null; } catch (e) { return null; } }
@@ -51,9 +56,8 @@ async function call(cfg, path, body) {
     req.method = "POST";
     headers["Content-Type"] = "application/json";
     req.body = JSON.stringify(body);
-  } else if (cfg.token) {
-    headers.Authorization = "Bearer " + cfg.token;
   }
+  if (cfg.token && !path.endsWith("/login")) headers.Authorization = "Bearer " + cfg.token;
   req.headers = headers;
   let data = null;
   try { data = await req.loadJSON(); } catch (e) {
@@ -87,7 +91,8 @@ async function login(old) {
   if (!r) return null;
   let [server, user, password] = r;
   if (!/^https?:\/\//i.test(server)) server = "https://" + server;
-  const cfg = { server: server.replace(/\/+$/, ""), user, insecure: !!(old && old.insecure && old.server === server) };
+  server = server.replace(/\/+$/, "");
+  const cfg = { server, user, insecure: !!(old && old.insecure && old.server === server) };
   const name = "Scriptable · " + Device.name();
   let res;
   try {
@@ -335,8 +340,9 @@ async function main() {
     const w = build(await fetchSummary(loadCfg()), fam);
     await (fam === "large" ? w.presentLarge() : fam === "medium" ? w.presentMedium() : w.presentSmall());
   } else if (i === 3) {
-    clearToken(cfg); await login(cfg);
+    await revoke(cfg); clearToken(cfg); await login(cfg);
   } else if (i === 4) {
+    await revoke(cfg);
     Keychain.remove(KEY);
     try { fm.remove(cachePath); } catch (e) { /* egal */ }
   }

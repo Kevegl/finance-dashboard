@@ -78,6 +78,31 @@ class ParseNum(unittest.TestCase):
         self.assertEqual(P("1.2e3"), 1200.0)
         self.assertEqual(P("2.5E-2"), 0.025)
 
+    def test_unicode_minus(self):
+        P = importers.parse_num
+        self.assertEqual(P("\u221212.50"), -12.5)
+        self.assertEqual(P("CHF \u22121\u2019234.50"), -1234.5)
+
+
+class Uploads(unittest.TestCase):
+    def test_same_file_name_in_two_zips(self):
+        """Zwei ZIPs mit gleich benannter CSV (zwei Konten) bleiben zwei Reports."""
+        import base64
+        import io
+        import zipfile
+        import uploads
+        src = (ROOT / "beispiel-csv" / "relai_beispiel.csv").read_text(encoding="utf-8-sig")
+
+        def zipped(text):
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w") as z:
+                z.writestr("export/transactions.csv", text)
+            return base64.b64encode(b.getvalue()).decode()
+        r = uploads.parse_uploaded_files([{"name": "a.zip", "data": zipped(src)},
+                                          {"name": "b.zip", "data": zipped(src.rstrip("\n").rsplit("\n", 1)[0])}])
+        self.assertEqual(r["files"], 2)
+        self.assertEqual({t["acct_group"] for t in r["transactions"]}, {"transactions.csv", "transactions (2).csv"})
+
 
 class Dates(unittest.TestCase):
     def test_iso_must_exist(self):
