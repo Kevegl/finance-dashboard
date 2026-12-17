@@ -1347,6 +1347,8 @@ async function loadSettings() {
     if (s.admin) loadUsers();
     if (s.admin) loadUpdate(true).then(() => { if (updWaiting() || (upd.st && upd.st.busy)) { upd.since = upd.since || Date.now(); updPoll(); } });
     $("#localCard").hidden = !s.local;
+    $("#widgetCard").hidden = !!s.local;          // lokal nur über 127.0.0.1 erreichbar: kein Widget möglich
+    if (!s.local) { loadWidgets(); widgetScript().catch(() => {}); }
     state.localStarter = s.local ? s.local.starter : null;
     if (s.local) $("#setLocal").textContent = L(
       `Läuft lokal auf diesem Computer (nur hier erreichbar) · Version ${s.local.version || "–"} · Daten in ${s.local.data_dir}`,
@@ -1415,7 +1417,43 @@ const authEvent = (e) => ({
   recovery_new: L("Neuer Wiederherstellungscode", "New recovery code"), totp_on: L("Zwei-Faktor eingeschaltet", "Two-factor switched on"),
   totp_off: L("Zwei-Faktor ausgeschaltet", "Two-factor switched off"), reset_cli: L("Anmeldung per Befehl zurückgesetzt", "Sign-in reset via command"),
   logout_others: L("Andere Geräte abgemeldet", "Other devices signed out"), register: L("Konto erstellt", "Account created"),
-  user_deleted: L("Benutzer gelöscht", "User deleted") }[e] || e);
+  user_deleted: L("Benutzer gelöscht", "User deleted"),
+  widget_login: L("Widget angemeldet", "Widget signed in"), widget_revoked: L("Widget-Zugang widerrufen", "Widget access revoked") }[e] || e);
+/* iPhone-Widget (Scriptable): Skript kopieren, Widget-Zugänge anzeigen und widerrufen */
+async function loadWidgets() {
+  try {
+    const r = await api("/api/widget/tokens");
+    const fmt = (ts) => new Date(ts * 1000).toLocaleString(LANG === "en" ? "en-GB" : "de-CH", { dateStyle: "medium", timeStyle: "short" });
+    const day = (ts) => new Date(ts * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "de-CH", { dateStyle: "medium" });
+    const list = $("#widgetList");
+    list.innerHTML = r.tokens.map((w) => `<li data-id="${w.id}"><span class="ev">${esc(w.name || "Widget")}</span>
+      <span class="t">${esc(L(`gültig bis ${day(w.expires)}`, `valid until ${day(w.expires)}`))} · ${esc(w.last_used ? L(`zuletzt ${fmt(w.last_used)}`, `last used ${fmt(w.last_used)}`) : L("noch nicht abgerufen", "not used yet"))}</span>
+      <button class="btn small ghost danger" type="button">${esc(L("Widerrufen", "Revoke"))}</button></li>`).join("")
+      || `<li class="hint">${esc(L("Noch kein Widget angemeldet.", "No widget signed in yet."))}</li>`;
+    $("#btnWidgetRevokeAll").hidden = r.tokens.length < 2;
+    for (const li of list.querySelectorAll("li[data-id]")) {
+      li.querySelector("button").onclick = () => revokeWidget(Number(li.dataset.id));
+    }
+  } catch (e) { /* optional */ }
+}
+async function revokeWidget(id) {
+  try { await api("/api/widget/tokens/delete", { method: "POST", body: { id } }); toast(L("Widget-Zugang widerrufen", "Widget access revoked")); loadWidgets(); }
+  catch (e) { toast(e.message); }
+}
+$("#btnWidgetRevokeAll").onclick = () => revokeWidget("all");
+// Skript vorab laden: Safari erlaubt das Kopieren nur direkt im Klick, nicht erst nach einem Netzwerkabruf
+async function widgetScript() {
+  if (state.widgetScript) return state.widgetScript;
+  const r = await fetch("/scriptable-widget.js", { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return (state.widgetScript = (await r.text()).replace("const DEFAULT_SERVER = \"\";", `const DEFAULT_SERVER = ${JSON.stringify(location.origin)};`));
+}
+$("#btnWidgetCopy").onclick = () => {
+  const done = () => toast(L("Skript kopiert – in Scriptable ein neues Skript anlegen und einfügen", "Script copied – create a new script in Scriptable and paste it"));
+  const fail = () => toast(L("Kopieren nicht möglich – bitte das Skript herunterladen", "Copy not possible – please download the script"));
+  if (state.widgetScript) return copyText(state.widgetScript).then(done, fail);
+  widgetScript().then(copyText).then(done, fail);
+};
 /* Benutzerverwaltung (nur Administrator) */
 async function loadUsers() {
   try {

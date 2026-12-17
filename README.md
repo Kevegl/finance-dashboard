@@ -461,6 +461,29 @@ settings, savings profile and sign-in (password, two-factor, recovery code). Nob
 - **Forgot password?** Enter your username and recovery code. `--reset-password` resets only the administrator's sign-in.
 - At most 3 new accounts per hour and address can be created.
 
+## iPhone widget (Scriptable)
+
+Your key figures on the iPhone Home Screen: total value, money invested, gain, last day, the history of the last
+12 months and your portfolios (small, medium and large widget; extra large on the iPad).
+
+1. Install the free app [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) on the iPhone.
+2. Open the dashboard on the iPhone, go to *Settings → iPhone widget* and tap *Copy script* (or *Download script*).
+3. In Scriptable create a new script with **+**, paste it and run it once (▶). Enter the dashboard address, your
+   username and password (and the two-factor code, if switched on).
+4. On the Home Screen add a Scriptable widget, tap it while editing and choose the script.
+
+The widget refreshes about every 30 minutes; a tap opens the dashboard. The iPhone must reach the dashboard: at home in
+your Wi-Fi or on the go through your VPN (WireGuard/Tailscale). Without a connection the widget shows the last figures
+with their time.
+
+**Security:** the password is not stored. The dashboard gives the widget its own token that can only read these
+figures (no transactions, no other functions), is kept in the iOS keychain and expires after 30 days; then run the
+script again to sign in. *Settings → iPhone widget* lists all widgets with their last use and revokes them. Changing
+the password or *Sign out all other devices* also signs out all widgets. With a self-signed certificate it is best to
+install the certificate on the iPhone and trust it (*Settings → General → About → Certificate Trust Settings*); the
+script can alternatively connect without checking the certificate. In local mode (program/`start.*`) the widget is not
+available, because the dashboard is reachable only from the same computer.
+
 ## Language & news ticker
 
 - **Language:** German or English under *Settings → General*. Applies to the whole dashboard and the news.
@@ -497,6 +520,7 @@ cd app && python3 server.py      # server mode, http://localhost:8080, data in d
 python3 app/launcher.py          # local mode as with a double-click, http://127.0.0.1:8765
 python3 tests/smoke_server.py    # quick test of server mode incl. import of all sample CSVs
 python3 tests/multi_user.py      # several users: sign-up, separate data, administrator rights, deleting a user
+python3 tests/widget_api.py      # iPhone widget: read-only token, key figures, revoking
 python3 tests/calc_unit.py       # unit tests: numbers, dates, calculation, login lockout, setup code
 python3 tests/update_verify.py   # signature check of the update service (git + ssh-keygen)
 python3 tests/smoke_local.py     # quick test of local mode (start, sign-in, second instance, quit)
@@ -514,6 +538,7 @@ The folder `beispiel-csv/` contains test files for all formats (made-up values).
 | `validate.py` | Validation of date, numbers and type of a transaction |
 | `auth.py` | Password hash, sessions, users (sign-up, administrator), two-factor, recovery code, sign-in log |
 | `portfolio.py` | Calculation: holdings, cost basis, income, history |
+| `widget.py` | Key figures for the iPhone widget (`/api/widget/summary`); script in `static/scriptable-widget.js` |
 | `prices.py`, `news.py`, `muni.py` | Prices/exchange rates, news ticker, municipal tax rates (external requests) |
 | `importers.py`, `uploads.py` | Provider CSV formats, PDF/ZIP upload |
 | `updates.py`, `local_update.py`, `launcher.py` | Updates (root service, releases), local mode |

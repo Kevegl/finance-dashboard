@@ -271,6 +271,10 @@ def init_db():
             CREATE TABLE IF NOT EXISTS user_sessions (
                 token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created REAL, expires REAL
             );
+            CREATE TABLE IF NOT EXISTS widget_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, token_hash TEXT NOT NULL UNIQUE, uid INTEGER NOT NULL,
+                name TEXT, created REAL, expires REAL, last_used REAL
+            );
             """)
         if "news_query" not in [r[1] for r in con.execute("PRAGMA table_info(assets)")]:
             con.execute("ALTER TABLE assets ADD COLUMN news_query TEXT DEFAULT ''")

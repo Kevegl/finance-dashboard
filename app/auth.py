@@ -105,6 +105,59 @@ def session_lookup(token):
     return r["uid"], r["username"], r["created"]
 
 
+# --- Widget-Zugänge (z.B. Scriptable auf dem iPhone): eigenes Token, nur zum Lesen der Kennzahlen über
+# /api/widget/summary. Es öffnet keine andere Schnittstelle und läuft nach WIDGET_DAYS Tagen ab.
+WIDGET_DAYS = 30
+WIDGET_MAX = 10                       # höchstens so viele gültige Widget-Zugänge pro Benutzer
+
+
+def create_widget_token(name, uid=None):
+    uid = current_uid() if uid is None else int(uid)
+    token = "fdw_" + secrets.token_urlsafe(32)
+    now = time.time()
+    name = re.sub(r"[\x00-\x1f\x7f]", "", str(name or "").strip())[:40] or "Widget"
+    with db_tx(main=True) as con:
+        con.execute("DELETE FROM widget_tokens WHERE expires < ?", (now,))
+        ids = [r[0] for r in con.execute("SELECT id FROM widget_tokens WHERE uid=? ORDER BY created DESC, id DESC",
+                                         (uid,))]
+        for old in ids[WIDGET_MAX - 1:]:          # ältester Zugang fällt weg
+            con.execute("DELETE FROM widget_tokens WHERE id=?", (old,))
+        con.execute("INSERT INTO widget_tokens(token_hash,uid,name,created,expires,last_used) VALUES (?,?,?,?,?,NULL)",
+                    (_th(token), uid, name, now, now + WIDGET_DAYS * 86400))
+    return token, now + WIDGET_DAYS * 86400
+
+
+def widget_lookup(token):
+    """uid des gültigen Widget-Zugangs oder None. Merkt sich den letzten Abruf."""
+    if not token or not token.startswith("fdw_"):
+        return None
+    now = time.time()
+    with db_tx(main=True) as con:
+        r = con.execute("SELECT id, uid, expires FROM widget_tokens WHERE token_hash=?", (_th(token),)).fetchone()
+        if not r or r["expires"] < now:
+            return None
+        con.execute("UPDATE widget_tokens SET last_used=? WHERE id=?", (now, r["id"]))
+    return r["uid"]
+
+
+def list_widget_tokens(uid=None):
+    uid = current_uid() if uid is None else int(uid)
+    with db_tx(main=True) as con:
+        return [dict(r) for r in con.execute(
+            "SELECT id, name, created, expires, last_used FROM widget_tokens WHERE uid=? AND expires > ? "
+            "ORDER BY created DESC, id DESC", (uid, time.time()))]
+
+
+def revoke_widget_tokens(token_id=None, uid=None):
+    """Widerruft einen (token_id) oder alle Widget-Zugänge des Benutzers."""
+    uid = current_uid() if uid is None else int(uid)
+    with db_tx(main=True) as con:
+        if token_id is None:
+            con.execute("DELETE FROM widget_tokens WHERE uid=?", (uid,))
+        else:
+            con.execute("DELETE FROM widget_tokens WHERE uid=? AND id=?", (uid, int(token_id)))
+
+
 def session_user(token):
     r = session_lookup(token)
     return r[1] if r else None
@@ -118,6 +171,7 @@ def revoke_sessions(keep_token=None, uid=None):
         where, args = where + " AND token_hash != ?", args + [_th(keep_token)]
     with db_tx(main=True) as con:
         con.execute(f"DELETE FROM {table} WHERE {where}", args)
+    revoke_widget_tokens(uid=uid)          # neues Passwort / «andere abmelden»: auch Widgets melden sich neu an
 
 
 def count_sessions(uid=None):
@@ -241,6 +295,7 @@ def delete_user(uid):
             if not con.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
                 raise ValueError("Benutzer nicht gefunden.")
             con.execute("DELETE FROM user_sessions WHERE uid=?", (uid,))
+            con.execute("DELETE FROM widget_tokens WHERE uid=?", (uid,))
             con.execute("DELETE FROM users WHERE id=?", (uid,))
         _remove_db_files(uid)
 

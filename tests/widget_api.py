@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Widget-Schnittstelle (iPhone-Widget mit Scriptable): Anmeldung mit eigenem Lese-Token, Kennzahlen über
+/api/widget/summary, getrennte Benutzer, Widerruf, Ablauf bei Passwortwechsel. Nur Standardbibliothek.
+
+  python3 tests/widget_api.py
+"""
+import http.cookiejar
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = int(os.environ.get("WIDGET_PORT", "18096"))
+BASE = f"http://127.0.0.1:{PORT}"
+
+for _s in (sys.stdout, sys.stderr):   # Windows-Konsole in GitHub Actions: cp1252 -> UTF-8
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
+def client():
+    """Browser mit Cookie-Speicher."""
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(path, body=None, expect=200):
+        req = urllib.request.Request(BASE + path, method="POST" if body is not None else "GET",
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Content-Type": "application/json", "Origin": BASE})
+        try:
+            with opener.open(req, timeout=30) as r:
+                code, raw = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            code, raw = e.code, e.read()
+        assert code == expect, f"{path}: HTTP {code} statt {expect}: {raw[:300]!r}"
+        return json.loads(raw.decode() or "null")
+    return call
+
+
+def widget(path, token=None, body=None, expect=200, cookie=None):
+    """Wie Scriptable: ohne Origin und ohne Cookie, Token im Authorization-Header."""
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    if cookie:
+        headers["Cookie"] = cookie
+    req = urllib.request.Request(BASE + path, method="POST" if body is not None else "GET",
+                                 data=json.dumps(body).encode() if body is not None else None, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            code, raw = r.status, r.read()
+    except urllib.error.HTTPError as e:
+        code, raw = e.code, e.read()
+    assert code == expect, f"{path}: HTTP {code} statt {expect}: {raw[:300]!r}"
+    return json.loads(raw.decode() or "null")
+
+
+def main():
+    data = tempfile.mkdtemp(prefix="fd-widget-")
+    env = {k: v for k, v in os.environ.items() if k not in ("FD_LOCAL", "FD_DOCKER", "FD_REPO_DIR")}
+    env.update(FD_DATA_DIR=data, FD_PORT=str(PORT), FD_HOST="127.0.0.1", FD_PRICE_TTL="999999999")
+    admin, anna = client(), client()
+    proc = subprocess.Popen([sys.executable, "server.py"], cwd=str(ROOT / "app"), env=env)
+    try:
+        for _ in range(60):
+            try:
+                admin("/api/health")
+                break
+            except (OSError, AssertionError):
+                time.sleep(0.5)
+        else:
+            raise SystemExit("FEHLER: Server startet nicht")
+        # vor der Einrichtung: kein Widget-Zugang
+        widget("/api/widget/login", body={"username": "admin", "password": "x"}, expect=401)
+        code = Path(data, "setup-code.txt").read_text(encoding="ascii").strip()
+        admin("/api/setup", {"username": "Admin", "password": "adminadmin1", "setup_code": code})
+        for name in ("relai_beispiel.csv", "ibkr_flex_query.csv"):
+            f = ROOT / "beispiel-csv" / name
+            if f.exists():
+                admin("/api/import/commit", {"text": f.read_text(encoding="utf-8-sig")})
+        pid = admin("/api/portfolios", {"name": "Vorsorge", "kind": "3a"})["id"]
+        admin("/api/transactions", {"portfolio": pid, "date": "2025-01-10", "type": "deposit", "asset": "CASH",
+                                    "quantity": 0, "price": 0, "currency": "CHF", "total": 5000})
+
+        # Anmeldung: falsches Passwort, dann richtig; Token beginnt mit fdw_, kein Cookie
+        widget("/api/widget/login", body={"username": "admin", "password": "falsch"}, expect=401)
+        widget("/api/widget/summary", expect=401)
+        widget("/api/widget/summary", token="fdw_unsinn", expect=401)
+        widget("/api/widget/summary", body={}, expect=405)
+        r = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1", "name": "Test-iPhone"})
+        tok = r["token"]
+        assert tok.startswith("fdw_") and r["expires"] > time.time() + 29 * 86400, r
+
+        # Kennzahlen
+        s = widget("/api/widget/summary", token=tok)
+        assert s["base"] == "CHF" and s["total"]["value"] > 0, s["total"]
+        assert len(s["portfolios"]) >= 2, s["portfolios"]
+        tot = sum(p["value"] for p in s["portfolios"])
+        assert abs(tot - s["total"]["value"]) < 0.05, (tot, s["total"])
+        assert abs(s["total"]["value"] - s["total"]["cost"] - s["total"]["gain"]) < 0.05, s["total"]
+        v3a = next(p for p in s["portfolios"] if p["kind"] == "3a")
+        assert v3a["cost"] == 5000 and v3a["value"] == 5000, v3a
+        assert s["history"] and all(len(h) == 3 for h in s["history"]), s["history"][:3]
+        assert s["history"][-1][0] == time.strftime("%Y-%m-%d"), s["history"][-1]
+        blob = json.dumps(s)
+        assert "transactions" not in s and "holdings" not in s and "token" not in blob
+
+        # Das Widget-Token öffnet keine andere Schnittstelle, auch nicht als Cookie
+        widget("/api/summary", token=tok, expect=401)
+        widget("/api/transactions", cookie="fd_session=" + tok, expect=401)
+        # Die Browser-Sitzung allein reicht für die Widget-Kennzahlen nicht
+        admin("/api/widget/summary", expect=401)
+
+        # Liste und Widerruf in den Einstellungen
+        lst = admin("/api/widget/tokens")["tokens"]
+        assert len(lst) == 1 and lst[0]["name"] == "Test-iPhone" and lst[0]["last_used"], lst
+        assert "token_hash" not in lst[0]
+
+        # Zweiter Benutzer sieht nur seine Daten und Zugänge
+        admin("/api/users/registration", {"enabled": True})
+        anna("/api/register", {"username": "anna", "password": "annaanna1"})
+        t2 = widget("/api/widget/login", body={"username": "anna", "password": "annaanna1"})["token"]
+        assert widget("/api/widget/summary", token=t2)["portfolios"] == []
+        assert len(anna("/api/widget/tokens")["tokens"]) == 1
+        anna("/api/widget/tokens/delete", {"id": lst[0]["id"]})          # fremder Zugang: bleibt
+        widget("/api/widget/summary", token=tok)
+        anna("/api/widget/tokens/delete", {"id": "all"})
+        widget("/api/widget/summary", token=t2, expect=401)
+
+        admin("/api/widget/tokens/delete", {"id": lst[0]["id"]})
+        widget("/api/widget/summary", token=tok, expect=401)
+        assert admin("/api/widget/tokens")["tokens"] == []
+
+        # Passwortwechsel meldet auch Widgets ab
+        tok = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})["token"]
+        widget("/api/widget/summary", token=tok)
+        admin("/api/account/password", {"current": "adminadmin1", "new": "adminadmin2"})
+        widget("/api/widget/summary", token=tok, expect=401)
+        events = {e["event"] for e in admin("/api/auth/log")["entries"]}
+        assert {"widget_login", "widget_revoked"} <= events, events
+        print("✓ Widget: Anmeldung, Kennzahlen, Trennung der Benutzer, Widerruf")
+    finally:
+        proc.terminate()
+        proc.wait(10)
+    print("WIDGET-TEST OK")
+
+
+if __name__ == "__main__":
+    main()

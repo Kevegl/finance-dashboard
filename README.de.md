@@ -457,6 +457,32 @@ sieht die Daten der anderen.
   des Administrators zurück.
 - Pro Adresse lassen sich höchstens 3 neue Konten pro Stunde erstellen.
 
+## iPhone-Widget (Scriptable)
+
+Deine wichtigsten Zahlen auf dem Home-Screen des iPhones: Gesamtwert, investiertes Geld, Gewinn, letzte
+Tagesänderung, Verlauf der letzten 12 Monate und deine Portfolios (Widget klein, mittel und gross; auf dem iPad auch
+extragross).
+
+1. Die Gratis-App [Scriptable](https://apps.apple.com/app/scriptable/id1405459188) auf dem iPhone installieren.
+2. Das Dashboard auf dem iPhone öffnen, *Einstellungen → iPhone-Widget* und *Skript kopieren* tippen (oder
+   *Skript herunterladen*).
+3. In Scriptable mit **+** ein neues Skript anlegen, einfügen und einmal starten (▶). Adresse des Dashboards,
+   Benutzername und Passwort eingeben (und den Zwei-Faktor-Code, falls eingeschaltet).
+4. Auf dem Home-Screen ein Scriptable-Widget hinzufügen, im Bearbeiten-Modus antippen und das Skript wählen.
+
+Das Widget aktualisiert sich etwa alle 30 Minuten; ein Tippen öffnet das Dashboard. Das iPhone muss das Dashboard
+erreichen: zu Hause im WLAN oder unterwegs über dein VPN (WireGuard/Tailscale). Ohne Verbindung zeigt das Widget die
+letzten Zahlen mit ihrem Zeitpunkt.
+
+**Sicherheit:** Das Passwort wird nicht gespeichert. Das Dashboard gibt dem Widget ein eigenes Token, das nur diese
+Zahlen lesen darf (keine Buchungen, keine anderen Funktionen), im iOS-Schlüsselbund liegt und nach 30 Tagen abläuft;
+danach das Skript erneut starten und anmelden. Unter *Einstellungen → iPhone-Widget* stehen alle Widgets mit ihrem
+letzten Abruf, dort lassen sie sich widerrufen. Ein Passwortwechsel oder *Alle anderen Geräte abmelden* meldet auch
+alle Widgets ab. Bei einem selbst signierten Zertifikat das Zertifikat am besten auf dem iPhone installieren und ihm
+vertrauen (*Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen*); alternativ kann das Skript ohne
+Zertifikatsprüfung verbinden. Im lokalen Betrieb (Programm/`start.*`) gibt es kein Widget, weil das Dashboard nur vom
+selben Computer aus erreichbar ist.
+
 ## Sprache & News-Ticker
 
 - **Sprache:** Deutsch oder Englisch unter *Einstellungen → Allgemein*. Gilt für das ganze Dashboard und die News.
@@ -492,6 +518,7 @@ cd app && python3 server.py      # Server-Modus, http://localhost:8080, Daten in
 python3 app/launcher.py          # lokaler Betrieb wie beim Doppelklick, http://127.0.0.1:8765
 python3 tests/smoke_server.py    # Kurztest Server-Modus inkl. Import aller Beispiel-CSVs
 python3 tests/multi_user.py      # mehrere Benutzer: Registrierung, getrennte Daten, Administrator, Löschen
+python3 tests/widget_api.py      # iPhone-Widget: Lese-Token, Kennzahlen, Widerruf
 python3 tests/calc_unit.py       # Unit-Tests: Zahlen, Daten, Berechnung, Login-Sperre, Einrichtungscode
 python3 tests/update_verify.py   # Signaturprüfung des Update-Dienstes (git + ssh-keygen)
 python3 tests/smoke_local.py     # Kurztest lokaler Betrieb (Start, Anmeldung, zweite Instanz, Beenden)
@@ -509,6 +536,7 @@ Im Ordner `beispiel-csv/` liegen Testdateien für alle Formate (erfundene Werte)
 | `validate.py` | Prüfung von Datum, Zahlen und Typ einer Transaktion |
 | `auth.py` | Passwort-Hash, Sitzungen, Benutzer (Registrierung, Administrator), Zwei-Faktor, Wiederherstellungscode, Anmeldeprotokoll |
 | `portfolio.py` | Berechnung: Bestände, Kostenbasis, Erträge, Historie |
+| `widget.py` | Kennzahlen für das iPhone-Widget (`/api/widget/summary`); Skript in `static/scriptable-widget.js` |
 | `prices.py`, `news.py`, `muni.py` | Kurse/Wechselkurse, News-Ticker, Gemeindesteuerfüsse (externe Abfragen) |
 | `importers.py`, `uploads.py` | CSV-Formate der Anbieter, PDF-/ZIP-Upload |
 | `updates.py`, `local_update.py`, `launcher.py` | Updates (root-Dienst, Releases), lokaler Betrieb |

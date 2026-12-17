@@ -624,6 +624,11 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 .auth-card .btn.wide.ghost { height: 38px; }
 .auth-card code { font-size: 12px; white-space: nowrap; }
 .auth-log { margin-top: 8px; }
+.widget-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.widget-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.widget-list li .ev { font-weight: 600; }
+.widget-list li .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.widget-list li .btn { margin-left: auto; }
 .auth-log ul { list-style: none; padding: 0; margin: 8px 0 0; max-height: 320px; overflow-y: auto; color: var(--ink-2); }
 .auth-log li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
 .auth-log li .t { color: var(--muted); font-variant-numeric: tabular-nums; }

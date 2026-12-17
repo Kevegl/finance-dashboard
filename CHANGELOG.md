@@ -3,6 +3,26 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.10.0
+
+### Neu
+- **iPhone-Widget (Scriptable):** Gesamtwert, investiertes Geld, Gewinn, letzte Tagesänderung, Verlauf der letzten
+  12 Monate und die Portfolios als Home-Screen-Widget (klein, mittel, gross; auf dem iPad auch extragross).
+  Das Skript gibt es unter *Einstellungen → iPhone-Widget* zum Kopieren oder Herunterladen; in der App Scriptable
+  einfügen und einmal starten, um sich anzumelden (Passwort und ggf. Zwei-Faktor-Code).
+- **Widget-Zugang:** Das Dashboard gibt dem Widget ein eigenes Token, das nur die Kennzahlen lesen darf
+  (`/api/widget/summary`, keine Buchungen, keine anderen Schnittstellen), im iOS-Schlüsselbund liegt und nach
+  30 Tagen abläuft. Zugänge lassen sich in den Einstellungen einzeln oder alle widerrufen; Passwortwechsel und
+  «Alle anderen Geräte abmelden» melden auch Widgets ab. Anmeldungen und Widerrufe stehen im Anmeldeprotokoll.
+- Neue Tabelle `widget_tokens` (nur additiv, Rollback auf 1.9.3 mit derselben Datenbank möglich).
+
+### Tests
+- `tests/widget_api.py`: Widget-Anmeldung, Kennzahlen, Trennung der Benutzer, Widerruf, Abmeldung beim Passwortwechsel.
+
+*English:* New: iPhone widget for the Scriptable app (total value, money invested, gain, last day, 12-month history,
+portfolios). It signs in once and gets its own read-only token that expires after 30 days and can be revoked under
+*Settings → iPhone widget*.
+
 ## 1.9.3
 
 ### Behoben

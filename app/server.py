@@ -43,11 +43,13 @@ from muni import MUNI_SOURCES, muni_state, refresh_muni_rates, save_muni_rates
 from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, auth_log_summary,
     check_new_password, check_username, count_sessions, create_session, create_user, delete_user, find_user, hash_pw,
     list_users, log_auth, recovery_check, recovery_new, registration_open, rename_user, revoke_sessions,
+    create_widget_token, list_widget_tokens, revoke_widget_tokens, widget_lookup,
     session_lookup, setup_code, setup_code_clear, setup_code_ok, setup_code_pending, setup_code_required, totp_active,
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
 from prices import refresh_prices
 from news import portfolio_news
 from portfolio import compute_summary
+from widget import widget_summary
 import pots
 from uploads import parse_uploaded_files
 from updates import HTTPD, local_update_checker, request_exit, request_update, update_status
@@ -194,7 +196,8 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(n) if n else b"{}"
         return json.loads(raw.decode("utf-8") or "{}")
 
-    PUBLIC = {"/api/auth/status", "/api/login", "/api/setup", "/api/health", "/api/recovery", "/api/register"}
+    PUBLIC = {"/api/auth/status", "/api/login", "/api/setup", "/api/health", "/api/recovery", "/api/register",
+              "/api/widget/login", "/api/widget/summary"}
 
     def _log(self, event):
         if event == "login_blocked":     # während einer Sperre nur ein Eintrag pro Sperrfenster (kein Verdrängen)
@@ -297,7 +300,7 @@ class Handler(BaseHTTPRequestHandler):
             self._log("setup")
             return self._send(200, {"ok": True, "user": user, "recovery_code": code},
                               extra={"Set-Cookie": self._cookie(token, SESSION_DAYS * 86400)})
-        if path == "/api/login":
+        if path in ("/api/login", "/api/widget/login"):
             stamp = self._reserve_attempt()
             if stamp is None:
                 return self._blocked_reply()
@@ -315,6 +318,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not totp_verify_login(body.get("code")):
                     return self._fail(401, "Der Code aus der Authenticator-App ist falsch.", "totp_fail", counted=True)
             self._release_attempt(stamp)
+            if path == "/api/widget/login":
+                # Widget-Zugang: Token nur zum Lesen der Kennzahlen, kein Cookie, keine Sitzung
+                token, expires = create_widget_token(body.get("name"))
+                self._log("widget_login")
+                return self._send(200, {"ok": True, "token": token, "expires": int(expires),
+                                        "user": get_setting("auth_user")})
             token = create_session(get_setting("auth_user"))
             self._log("login_ok")
             return self._send(200, {"ok": True, "lang": get_lang(), "news": get_setting("news", "1") == "1"},
@@ -360,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
             self._log("recovery_used")
             return self._send(200, {"ok": True, "recovery_code": code},
                               extra={"Set-Cookie": self._cookie(token, SESSION_DAYS * 86400)})
+        if path == "/api/widget/summary":
+            return self._send(405, {"error": "Nur GET erlaubt"})
         return None
 
     # --- Routing
@@ -378,6 +389,8 @@ class Handler(BaseHTTPRequestHandler):
         "/api/portfolios": "_get_portfolios",
         "/api/backup": "_get_backup",
         "/api/users": "_get_users",
+        "/api/widget/summary": "_get_widget_summary",
+        "/api/widget/tokens": "_get_widget_tokens",
     }
 
     POST_ROUTES = {
@@ -409,6 +422,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/account/logout-others": "_post_account",
         "/api/users/delete": "_post_users_delete",
         "/api/users/registration": "_post_users_registration",
+        "/api/widget/tokens/delete": "_post_widget_tokens_delete",
         "/api/pots": "_post_pots",
         "/api/pots/update": "_post_pots",
         "/api/pots/delete": "_post_pots",
@@ -549,6 +563,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def _get_auth_log(self, path):
         return self._send(200, auth_log_summary(self.session[2] if self.session else None))
+
+    def _get_widget_summary(self, path):
+        """Kennzahlen für das Widget. Nur mit Widget-Token im Header «Authorization: Bearer …» (ohne Cookie):
+        ein gestohlenes Widget-Token öffnet sonst nichts, und eine fremde Webseite kommt mangels Cookie nicht dran."""
+        auth = self.headers.get("Authorization") or ""
+        uid = widget_lookup(auth[7:].strip()) if auth.startswith("Bearer ") and auth_configured() else None
+        if uid is None:
+            time.sleep(0.2)
+            return self._send(401, {"error": "widget_login_required"})
+        use_user(uid)
+        return self._send(200, widget_summary())
+
+    def _get_widget_tokens(self, path):
+        return self._send(200, {"tokens": list_widget_tokens()})
+
+    def _post_widget_tokens_delete(self, path, body):
+        tid = body.get("id")
+        revoke_widget_tokens(None if tid in (None, "", "all") else int(tid))
+        self._log("widget_revoked")
+        return self._send(200, {"ok": True, "tokens": list_widget_tokens()})
 
     def _get_users(self, path):
         if not self._admin_only():

@@ -316,6 +316,19 @@
     </div>
   </article>
 
+  <article class="card settings-card" id="widgetCard">
+    <h3>iPhone-Widget (Scriptable)</h3>
+    <p class="hint" data-i18n-html="widget-hint">Zeigt Gesamtwert, investiertes Geld, Gewinn, Verlauf und Portfolios auf dem Home-Screen.
+      Kopiere das Skript in die App <b>Scriptable</b> und starte es dort einmal, um dich anzumelden.
+      Der Widget-Zugang darf nur diese Zahlen lesen und läuft nach 30 Tagen ab. Das iPhone muss das Dashboard erreichen (WLAN oder VPN).</p>
+    <div class="form-actions left">
+      <button class="btn primary" id="btnWidgetCopy" type="button">Skript kopieren</button>
+      <a class="btn ghost" href="/scriptable-widget.js" download="Finanz-Dashboard.js">Skript herunterladen</a>
+    </div>
+    <ul class="widget-list" id="widgetList"></ul>
+    <div class="form-actions left"><button class="btn ghost danger" id="btnWidgetRevokeAll" type="button" hidden>Alle Widget-Zugänge widerrufen</button></div>
+  </article>
+
   <article class="card settings-card" id="localCard" hidden>
     <h3>Programm</h3>
     <p class="hint" id="setLocal">–</p>

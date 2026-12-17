@@ -150,6 +150,10 @@ const EN = {
   "Änderungen speichern": "Save changes",
   "Sitzungen": "Sessions",
   "Alle anderen Geräte abmelden": "Sign out all other devices",
+  "iPhone-Widget (Scriptable)": "iPhone widget (Scriptable)",
+  "Skript kopieren": "Copy script",
+  "Skript herunterladen": "Download script",
+  "Alle Widget-Zugänge widerrufen": "Revoke all widget access",
   "Programm": "Application",
   "Dashboard beenden": "Quit dashboard",
   "Das Dashboard wurde beendet": "The dashboard has been closed",
@@ -239,6 +243,9 @@ const EN = {
 };
 
 const EN_HTML = {
+  "widget-hint": "Shows total value, money invested, gain, history and portfolios on the Home Screen. "
+    + "Copy the script into the <b>Scriptable</b> app and run it there once to sign in. "
+    + "The widget access can only read these figures and expires after 30 days. The iPhone must reach the dashboard (Wi-Fi or VPN).",
   authSetupHint: "<code>install.sh</code> shows the setup code at the end. It is also in the dashboard's log (<code>journalctl -u finance-dashboard</code> or <code>docker logs</code>) and in the file <code>setup-code.txt</code> in the data folder.",
   recNoCode: "No code any more? When running locally (program/Python) the only option is to start over: in the status window choose “Forgot password …” → “Start over” – this deletes all data. On a server or in Docker, run <code>python3 server.py --reset-password</code> (on the server).",
   updUnavailable: "Updates via the dashboard are only available if it was installed with <code>git clone</code>. See the README for instructions.",
@@ -292,6 +299,7 @@ const EN_ERR = {
   "Das aktuelle Passwort ist falsch.": "The current password is wrong.",
   "Fremde Herkunft": "Request from foreign origin",
   "Nur JSON erlaubt": "Only JSON allowed",
+  "Nur GET erlaubt": "Only GET allowed",
   "Transaktion nicht gefunden": "Transaction not found",
   "Zu viele Fehlversuche – bitte 15 Minuten warten.": "Too many failed attempts – please wait 15 minutes.",
   "nicht gefunden": "not found",
