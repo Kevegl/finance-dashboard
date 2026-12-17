@@ -6,8 +6,9 @@ import time
 from datetime import date, timedelta
 
 import config
+import pots as pots_mod
 from portfolio import compute_summary
-from store import get_setting, json_setting, list_portfolios, set_setting
+from store import db_tx, get_setting, json_setting, list_portfolios, set_setting
 
 HISTORY_DAYS = 365          # Verlauf: letzte 12 Monate …
 HISTORY_STEP = 7            # … ein Punkt pro Woche (plus heute)
@@ -51,6 +52,58 @@ def set_hidden_portfolios(ids):
     return clean
 
 
+POTS_KEY = "overview_hidden_pots"
+
+
+def hidden_pots():
+    """Töpfe von Sparkonten, deren Geld nicht zur Gesamtzahl zählt (z.B. Geld, das jemand anderem gehört)."""
+    return {i for i in json_setting(POTS_KEY, []) if isinstance(i, int) and not isinstance(i, bool)}
+
+
+def set_hidden_pots(ids):
+    with db_tx() as con:
+        known = {r[0] for r in con.execute("SELECT id FROM pots")}
+    clean = sorted({i for i in ids if isinstance(i, int) and not isinstance(i, bool) and i in known})
+    set_setting(POTS_KEY, json.dumps(clean) if clean else None)
+    return clean
+
+
+def _pot_steps(s, pid):
+    """Töpfe eines Sparkonto-Portfolios mit aktuellem Betrag und Verlauf [[datum, betrag], …] (nach jeder
+    Verschiebung). Andere Portfolios haben keine Töpfe."""
+    info = s.get("pots") if s.get("kind") == "savings" else None
+    if not info or not info.get("pots"):
+        return []
+    with db_tx() as con:
+        moves = pots_mod._moves(con, pid)
+    steps, cur = {}, {}
+    for m in moves:
+        for pot, sign in ((m["to_pot"], 1), (m["from_pot"], -1)):
+            if pot is not None:
+                cur[pot] = cur.get(pot, 0.0) + sign * m["amount"]
+                st = steps.setdefault(pot, [])
+                if st and st[-1][0] == m["date"]:
+                    st[-1][1] = cur[pot]
+                else:
+                    st.append([m["date"], cur[pot]])
+    return [dict(id=p["id"], name=p["name"], amount=_num(p["amount"]), steps=steps.get(p["id"], []))
+            for p in info["pots"]]
+
+
+def _step_daily(steps, first, today):
+    """Betrag eines Topfs Tag für Tag ab «first» (vor der ersten Verschiebung 0)."""
+    out, i, cur = [], 0, 0.0
+    d = first
+    while d <= today:
+        ds = d.isoformat()
+        while i < len(steps) and steps[i][0] <= ds:
+            cur = steps[i][1]
+            i += 1
+        out.append(_num(cur) if abs(cur) >= 0.005 else 0.0)
+        d += timedelta(days=1)
+    return out
+
+
 def _daily(rows, first, today):
     """Verlauf eines Portfolios Tag für Tag ab «first»: vor dem ersten Eintrag 0, Lücken mit dem letzten Stand."""
     vals, costs = [], []
@@ -68,7 +121,7 @@ def _daily(rows, first, today):
 def overview():
     """Gesamtübersicht für das Dashboard: Kennzahlen und täglicher Verlauf je Portfolio (auch der ausgeblendeten),
     damit der Browser die Summe beim Ein- und Ausblenden sofort neu rechnen kann."""
-    hidden = hidden_portfolios()
+    hidden, hidden_p = hidden_portfolios(), hidden_pots()
     items, last_refresh = [], 0
     for p in list_portfolios():
         if not p["count"]:
@@ -82,11 +135,14 @@ def overview():
                           fees=_num(k.get("fees")), account_fees=_num(k.get("account_fees")),
                           dividends=_num(k.get("dividends")), interest=_num(k.get("interest")),
                           taxes=_num(k.get("taxes")), realized=_num(k.get("realized")), count=k.get("count") or 0,
+                          pots=[dict(t, hidden=t["id"] in hidden_p) for t in _pot_steps(s, p["id"])],
                           rows=s.get("history") or []))
     starts = [date.fromisoformat(i["rows"][0][0]) for i in items if i["rows"]]
     first, today = (min(starts) if starts else date.today()), date.today()
     for i in items:
         i["hist_value"], i["hist_cost"] = _daily(i.pop("rows"), first, today)
+        for t in i["pots"]:
+            t["hist"] = _step_daily(t.pop("steps"), first, today)
     return dict(base=config.BASE, title=get_setting("title", "Portfolio"), prices_at=int(last_refresh) or None,
                 start=first.isoformat(), portfolios=items)
 
@@ -97,12 +153,16 @@ def widget_summary():
     pfs, hist, last_refresh = [], {}, 0
     tot_value = tot_cost = tot_gain = tot_day = 0.0
     day_known = False
-    hidden = hidden_portfolios()
+    hidden, hidden_p = hidden_portfolios(), hidden_pots()
     for p in list_portfolios():
         if not p["count"] or p["id"] in hidden:
             continue
         s = compute_summary(p["id"])
         value, cost, gain, day = _figures(s)
+        # Ausgeblendete Töpfe: ihr Geld zählt weder zum Wert noch zum eingezahlten Geld, der Gewinn bleibt
+        off = [t for t in _pot_steps(s, p["id"]) if t["id"] in hidden_p]
+        cut = sum(t["amount"] or 0.0 for t in off)
+        value, cost = value - cut, cost - cut
         tot_value, tot_cost, tot_gain = tot_value + value, tot_cost + cost, tot_gain + gain
         if day is not None:
             tot_day, day_known = tot_day + day, True
@@ -118,13 +178,17 @@ def widget_summary():
             by_day = {r[0]: r for r in rows}
             last = rows[0]
             d, today = first, date.today()
+            pot_days = [_step_daily(t["steps"], first, today) for t in off]
+            k = 0
             while d <= today:
                 ds = d.isoformat()
                 last = by_day.get(ds, last)
                 acc = hist.setdefault(ds, [0.0, 0.0])
-                acc[0] += last[1] or 0.0
-                acc[1] += last[2] or 0.0
+                c = sum(x[k] for x in pot_days)
+                acc[0] += (last[1] or 0.0) - c
+                acc[1] += (last[2] or 0.0) - c
                 d += timedelta(days=1)
+                k += 1
     pfs.sort(key=lambda x: -(x["value"] or 0))
     days = sorted(hist)
     start = (date.today() - timedelta(days=HISTORY_DAYS)).isoformat()

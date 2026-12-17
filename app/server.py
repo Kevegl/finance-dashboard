@@ -49,7 +49,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
 from prices import refresh_prices
 from news import portfolio_news
 from portfolio import compute_summary
-from widget import overview, set_hidden_portfolios, widget_summary
+from widget import overview, set_hidden_portfolios, set_hidden_pots, widget_summary
 import pots
 from uploads import parse_uploaded_files
 from updates import HTTPD, local_update_checker, request_exit, request_update, update_status
@@ -593,9 +593,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def _post_overview_hidden(self, path, body):
         ids = body.get("hidden")
-        if not isinstance(ids, list):
+        pots = body.get("pots")
+        if not isinstance(ids, list) or not isinstance(pots, (list, type(None))):
             raise ValueError("Ungültige Auswahl")
-        return self._send(200, {"hidden": set_hidden_portfolios(ids)})
+        out = {"hidden": set_hidden_portfolios(ids)}
+        if pots is not None:
+            out["pots"] = set_hidden_pots(pots)
+        return self._send(200, out)
 
     def _get_widget_tokens(self, path):
         return self._send(200, {"tokens": list_widget_tokens()})

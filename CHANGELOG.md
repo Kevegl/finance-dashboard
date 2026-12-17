@@ -17,13 +17,16 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Reiter «Gesamt»:** Ab zwei Portfolios zeigt ein eigener Reiter alle Portfolios zusammen – Gesamtwert, investiertes
   Geld, Gewinn, Erträge und Verlauf. Mit einem Schalter pro Portfolio lässt es sich aus der Gesamtzahl ausblenden;
   die Zahlen rechnen sich sofort neu. Die Auswahl wird gespeichert und gilt auch für das iPhone-Widget.
+  Bei Sparkonten lassen sich zusätzlich einzelne Töpfe ausblenden (z.B. Geld, das Eltern bei dir parkieren): Ihr
+  Betrag zählt dann weder zum Wert noch zum eingezahlten Geld, der Gewinn bleibt gleich.
 - **Einstellungen mit Reitern:** Statt einer langen Seite gliedern sich die Einstellungen in *Allgemein*,
   *Sicherheit*, *Benutzer* (nur Administrator), *iPhone-Widget*, *Daten* und *Updates*. Auf dem Handy lässt sich die
   Reiterleiste seitlich wischen. Der zuletzt geöffnete Reiter bleibt in der Sitzung erhalten; ein Punkt markiert ein
   verfügbares Update bzw. einen fehlenden Wiederherstellungscode, und das Zahnrad öffnet bei einem Update direkt den
   Reiter *Updates*.
 - Neue Tabelle `widget_tokens` (nur additiv, Rollback auf 1.9.3 mit derselben Datenbank möglich). Die Auswahl der
-  ausgeblendeten Portfolios liegt als Einstellung `overview_hidden` in der bestehenden Tabelle `settings`.
+  ausgeblendeten Portfolios und Töpfe liegt als Einstellungen `overview_hidden` und `overview_hidden_pots` in der
+  bestehenden Tabelle `settings`.
 
 ### Behoben (Codereview)
 - **Widget abmelden:** *Abmelden* und *Neu anmelden* im Scriptable-Skript widerrufen den bisherigen Zugang jetzt auch
@@ -47,7 +50,7 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 *English:* New: iPhone widget for the Scriptable app (total value, money invested, gain, last day, 12-month history,
 portfolios). It signs in once and gets its own read-only token that expires after 30 days and can be revoked under
 *Settings → iPhone widget*. New *Total* tab combining all portfolios, with a switch per portfolio to leave it out of
-the total (also applies to the widget). Fixed: signing out in the widget script now revokes its access on the
+the total, and per savings pot (also applies to the widget). Fixed: signing out in the widget script now revokes its access on the
 dashboard; the 3a card counts this year's contributions to closed accounts towards the annual maximum; two ZIP
 reports with the same file name stay two accounts; a typographic minus sign is read as negative.
 

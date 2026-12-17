@@ -40,7 +40,9 @@ Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. P
    In der Transaktionsliste zeigt die Spalte *Seit Kauf*, wie sich jeder Kauf seither entwickelt hat – in Prozent und als Betrag (inkl. Gebühren).
    Ab zwei Portfolios fasst der Reiter *Gesamt* alle zusammen: Gesamtwert, investiertes Geld, Gewinn und Verlauf.
    Mit dem Schalter neben jedem Portfolio blendest du es aus der Gesamtzahl aus; die Zahlen rechnen sich sofort neu,
-   und die Auswahl bleibt gespeichert (auch für das [iPhone-Widget](#iphone-widget-scriptable)).
+   und die Auswahl bleibt gespeichert (auch für das [iPhone-Widget](#iphone-widget-scriptable)). Bei Sparkonten hat
+   zusätzlich jeder [Topf](#sparkonten-und-töpfe) einen Schalter, z.B. für Geld, das jemand bei dir parkiert: Ein
+   ausgeblendeter Topf zählt weder zum Wert noch zum eingezahlten Geld, im Verlauf ab dem Datum seiner Verschiebungen.
 4. **Ziele setzen** – pro Position eine [Wunschanzahl](#wunschanzahl-ziel-pro-position) eintragen und sehen, was dir
    zum aktuellen Kurs noch fehlt. Für Sparkonten gibt es [Töpfe](#sparkonten-und-töpfe) mit Sparziel.
 

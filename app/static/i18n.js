@@ -97,7 +97,7 @@ const EN = {
   "Wert": "Value",
   "1J": "1Y",
   "Aufteilung": "Allocation",
-  "Ausgeblendete Portfolios zählen nicht zur Gesamtzahl.": "Hidden portfolios are not counted in the total.",
+  "Ausgeblendete Portfolios und Töpfe zählen nicht zur Gesamtzahl.": "Hidden portfolios and pots are not counted in the total.",
   "Positionen": "Holdings",
   "Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen": "Click a holding to adjust its price ticker, name, news search term or target quantity",
   "Bis Ziel": "To target",

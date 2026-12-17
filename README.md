@@ -42,7 +42,9 @@ More features are planned, e.g. imports from further brokers and 3a providers. P
    In the transaction list, the *Since buy* column shows how each purchase has performed since – in percent and as an amount (incl. fees).
    With two or more portfolios, the *Total* tab combines them all: total value, money invested, profit and history.
    The switch next to each portfolio leaves it out of the total; the figures update immediately and the choice is
-   saved (also for the [iPhone widget](#iphone-widget-scriptable)).
+   saved (also for the [iPhone widget](#iphone-widget-scriptable)). For savings accounts each
+   [pot](#savings-accounts-and-pots) has its own switch too, e.g. for money someone else keeps with you: a hidden pot
+   counts neither towards the value nor the money paid in, in the history from the date of its moves.
 4. **Set goals** – enter a [target quantity](#target-quantity-goal-per-holding) per holding and see what is still
    missing at the current price. Savings accounts get [pots](#savings-accounts-and-pots) with a savings goal.
 

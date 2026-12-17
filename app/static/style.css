@@ -193,6 +193,12 @@ div.ret { display: block; }
 .tot-row .nm small.up { color: var(--up, inherit); }
 .tot-row .nm small.down { color: var(--down, inherit); }
 .tot-row.off .nm, .tot-row.off .pc, .tot-row.off i { opacity: .45; }
+.tot-pot { padding-top: 2px; padding-bottom: 2px; padding-left: 26px; font-size: 13px; }
+.tot-pot .nm small { display: inline; margin-left: 6px; }
+.switch.small { width: 28px; height: 16px; }
+.switch.small span::after { width: 12px; height: 12px; }
+.switch.small input:checked + span::after { transform: translateX(12px); }
+.switch input:disabled { cursor: default; }
 .switch { position: relative; display: inline-block; width: 34px; height: 20px; flex: none; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--border); transition: background .15s; pointer-events: none; }

@@ -137,6 +137,34 @@ def main():
         assert abs(s3["total"]["cost"] - s["total"]["cost"]) < 0.05, (s3["total"], s["total"])
         widget("/api/overview", token=tok, expect=401)
 
+        # Töpfe eines Sparkontos (z.B. geparktes Geld der Eltern) separat ausblenden: Wert und eingezahltes Geld
+        # sinken um den Topf, der Gewinn bleibt; gilt auch fürs Widget
+        sp = admin("/api/portfolios", {"name": "Sparen", "kind": "savings"})["id"]
+        admin("/api/transactions", {"portfolio": sp, "date": "2025-02-01", "type": "deposit", "asset": "Sparkonto",
+                                    "quantity": 0, "price": 0, "currency": "CHF", "total": 10000})
+        pot = admin("/api/pots", {"portfolio": sp, "name": "Eltern"})["id"]
+        admin("/api/pots/move", {"portfolio": sp, "account": "Sparkonto", "to": pot, "amount": 4000,
+                                 "date": "2025-03-01"})
+        o = admin("/api/overview")
+        spo = next(p for p in o["portfolios"] if p["id"] == sp)
+        assert [(t["id"], t["amount"], t["hidden"]) for t in spo["pots"]] == [(pot, 4000, False)], spo["pots"]
+        ph = spo["pots"][0]["hist"]
+        assert len(ph) == len(spo["hist_value"]) and ph[-1] == 4000 and ph[0] == 0, ph[:3]
+        assert all(not p["pots"] for p in o["portfolios"] if p["id"] != sp)
+        admin("/api/overview/hidden", {"hidden": [], "pots": "x"}, expect=400)
+        assert admin("/api/overview/hidden", {"hidden": [], "pots": [pot, 424242]})["pots"] == [pot]
+        assert next(p for p in admin("/api/overview")["portfolios"] if p["id"] == sp)["pots"][0]["hidden"]
+        s4 = widget("/api/widget/summary", token=tok)
+        w = next(p for p in s4["portfolios"] if p["id"] == sp)
+        assert w["value"] == 6000 and w["cost"] == 6000 and w["gain"] == 0, w
+        assert abs(sum(p["value"] for p in s4["portfolios"]) - s4["total"]["value"]) < 0.05, s4
+        # Portfolios ohne «pots» im Body: Topf-Auswahl bleibt
+        admin("/api/overview/hidden", {"hidden": []})
+        assert next(p for p in admin("/api/overview")["portfolios"] if p["id"] == sp)["pots"][0]["hidden"]
+        assert admin("/api/overview/hidden", {"hidden": [], "pots": []})["pots"] == []
+        w = next(p for p in widget("/api/widget/summary", token=tok)["portfolios"] if p["id"] == sp)
+        assert w["value"] == 10000, w
+
         # Das Widget-Token öffnet keine andere Schnittstelle, auch nicht als Cookie
         widget("/api/summary", token=tok, expect=401)
         widget("/api/transactions", cookie="fd_session=" + tok, expect=401)

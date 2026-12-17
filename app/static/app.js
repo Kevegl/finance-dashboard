@@ -268,7 +268,9 @@ function renderKpis(s, intro) {
     : L(`davon Gebühren ${amt(k.fees)}${feePct} · ${k.count} Transaktionen`, `incl. fees ${amt(k.fees)}${feePct} · ${k.count} transactions`);
   if (s.kind === "total") {
     const all = state.overview.portfolios.length, n = all - state.overview.portfolios.filter((p) => p.hidden).length;
-    $("#kCount").textContent = L(`${n} von ${all} Portfolios · ${k.count} Transaktionen`, `${n} of ${all} portfolios · ${k.count} transactions`);
+    const cut = state.overview.portfolios.filter((p) => !p.hidden).reduce((a, p) => a + potCut(p), 0);
+    $("#kCount").textContent = L(`${n} von ${all} Portfolios · ${k.count} Transaktionen`, `${n} of ${all} portfolios · ${k.count} transactions`)
+      + (cut ? L(` · ohne Töpfe ${amt(cut)}`, ` · excl. pots ${amt(cut)}`) : "");
   }
   if (f) {
     // Säule 3a & Co.: alles gegen das selbst eingezahlte Geld gerechnet – Umschichtungen und Transfers sind neutral
@@ -436,10 +438,14 @@ function renderChart(intro = false) {
 /* ---------- Gesamtübersicht über alle Portfolios ---------- */
 /* Summe der eingeblendeten Portfolios im Format von /api/summary, damit Kennzahlen und Verlauf dieselben
    Darstellungen nutzen. Der Server liefert den Verlauf je Portfolio, so rechnet der Browser beim Umschalten sofort. */
+/* Ausgeblendete Töpfe (Sparkonten): ihr Geld zählt weder zum Wert noch zum eingezahlten Geld, der Gewinn bleibt. */
+const potsOff = (p) => (p.pots || []).filter((t) => t.hidden);
+const potCut = (p) => potsOff(p).reduce((a, t) => a + (t.amount || 0), 0);
 function totalSummary() {
   const o = state.overview, vis = o.portfolios.filter((p) => !p.hidden);
   const sum = (f) => vis.reduce((a, p) => a + (p[f] || 0), 0);
-  const value = sum("value"), cost = sum("cost"), gain = sum("gain");
+  const cut = vis.reduce((a, p) => a + potCut(p), 0);
+  const value = sum("value") - cut, cost = sum("cost") - cut, gain = sum("gain");
   const days = vis.filter((p) => p.day != null);
   const day = days.length ? days.reduce((a, p) => a + p.day, 0) : null;
   const history = [];
@@ -447,7 +453,10 @@ function totalSummary() {
   const t0 = Date.parse(o.start + "T00:00:00Z");
   for (let i = 0; i < n; i++) {
     let v = 0, c = 0;
-    for (const p of vis) { v += p.hist_value[i] || 0; c += p.hist_cost[i] || 0; }
+    for (const p of vis) {
+      const off = potsOff(p).reduce((a, t) => a + (t.hist[i] || 0), 0);
+      v += (p.hist_value[i] || 0) - off; c += (p.hist_cost[i] || 0) - off;
+    }
     if (!history.length && !v && !c) continue;          // vor dem ersten eingeblendeten Portfolio
     history.push([new Date(t0 + i * 864e5).toISOString().slice(0, 10), Math.round(v * 100) / 100, Math.round(c * 100) / 100]);
   }
@@ -465,32 +474,48 @@ function totalSummary() {
 }
 function renderTotalList() {
   const o = state.overview, value = state.summary.kpis.value;
+  const net = (p) => (p.value || 0) - potCut(p);
   const kindChip = (p) => (p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : "");
-  const list = [...o.portfolios].sort((a, b) => (b.value || 0) - (a.value || 0));
+  const list = [...o.portfolios].sort((a, b) => net(b) - net(a));
   const color = (p) => slotColor(o.portfolios.indexOf(p) % 8);
-  const vis = list.filter((p) => !p.hidden && p.value > 0);
-  const stack = vis.map((p) => `<div style="flex:${p.value};background:${color(p)}" title="${esc(p.name)} ${num((p.value / value) * 100, 1)} %"></div>`).join("");
+  const vis = list.filter((p) => !p.hidden && net(p) > 0);
+  const stack = vis.map((p) => `<div style="flex:${net(p)};background:${color(p)}" title="${esc(p.name)} ${num((net(p) / value) * 100, 1)} %"></div>`).join("");
+  const potRows = (p) => (p.pots || []).map((t) => `<div class="alloc-row tot-row tot-pot${t.hidden || p.hidden ? " off" : ""}">
+      <label class="switch small" title="${t.hidden ? L("Topf in der Gesamtzahl einblenden", "Include pot in the total") : L("Topf aus der Gesamtzahl ausblenden", "Exclude pot from the total")}">
+        <input type="checkbox" data-pot="${t.id}" ${t.hidden ? "" : "checked"} ${p.hidden ? "disabled" : ""} aria-label="${esc(t.name)}: ${L("in der Gesamtzahl", "in the total")}"><span></span></label>
+      <i></i>
+      <span class="nm">${esc(t.name)}<small>${L("Topf", "Pot")}</small></span>
+      <span class="pc"><small>${amt(t.amount, null, { dec: 0 })}</small></span>
+    </div>`).join("");
   const rows = list.map((p) => `<div class="alloc-row tot-row${p.hidden ? " off" : ""}">
       <label class="switch" title="${p.hidden ? L("In der Gesamtzahl einblenden", "Include in the total") : L("Aus der Gesamtzahl ausblenden", "Exclude from the total")}">
         <input type="checkbox" data-tot="${p.id}" ${p.hidden ? "" : "checked"} aria-label="${esc(p.name)}: ${L("in der Gesamtzahl", "in the total")}"><span></span></label>
       <i style="background:${color(p)}"></i>
       <button class="nm link" data-open="${p.id}" title="${L("Portfolio öffnen", "Open portfolio")}">${esc(p.name)}${kindChip(p)}<small class="${p.gain >= 0 ? "up" : "down"}">${signed(p.gain || 0)}${p.cost > 0 ? ` (${pct((p.gain / p.cost) * 100)})` : ""}</small></button>
-      <span class="pc">${p.hidden || !value ? "–" : num((p.value / value) * 100, 1) + " %"}<small>${amt(p.value, null, { dec: 0 })}</small></span>
-    </div>`).join("");
+      <span class="pc">${p.hidden || !value ? "–" : num((net(p) / value) * 100, 1) + " %"}<small>${amt(net(p), null, { dec: 0 })}</small></span>
+    </div>` + potRows(p)).join("");
   $("#alloc").innerHTML = (vis.length ? `<div class="stack" role="img" aria-label="${L("Aufteilung nach Portfolio", "Allocation by portfolio")}">${stack}</div>` : "")
     + `<div class="alloc-list">${rows}</div>`;
   for (const cb of $("#alloc").querySelectorAll("[data-tot]")) cb.onchange = () => toggleTotal(Number(cb.dataset.tot), cb.checked);
+  for (const cb of $("#alloc").querySelectorAll("[data-pot]")) cb.onchange = () => togglePot(Number(cb.dataset.pot), cb.checked);
   for (const b of $("#alloc").querySelectorAll("[data-open]")) b.onclick = () => switchPortfolio(Number(b.dataset.open));
 }
-async function toggleTotal(id, on) {
-  const p = state.overview.portfolios.find((x) => x.id === id);
-  if (!p) return;
-  p.hidden = !on;
+async function saveTotal() {
+  const pf = state.overview.portfolios;
   state.summary = totalSummary();
   render();
   try {
-    await api("/api/overview/hidden", { method: "POST", body: { hidden: state.overview.portfolios.filter((x) => x.hidden).map((x) => x.id) } });
+    await api("/api/overview/hidden", { method: "POST", body: { hidden: pf.filter((x) => x.hidden).map((x) => x.id),
+      pots: pf.flatMap((x) => potsOff(x).map((t) => t.id)) } });
   } catch (e) { toast(e.message); }
+}
+function toggleTotal(id, on) {
+  const p = state.overview.portfolios.find((x) => x.id === id);
+  if (p) { p.hidden = !on; saveTotal(); }
+}
+function togglePot(id, on) {
+  const t = state.overview.portfolios.flatMap((x) => x.pots || []).find((x) => x.id === id);
+  if (t) { t.hidden = !on; saveTotal(); }
 }
 
 /* ---------- Aufteilung ---------- */
