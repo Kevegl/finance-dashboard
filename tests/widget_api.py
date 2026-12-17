@@ -119,16 +119,22 @@ def main():
         assert len(o["portfolios"]) == len(s["portfolios"]) and not any(p["hidden"] for p in o["portfolios"]), o
         n_days = len(o["portfolios"][0]["hist_value"])
         assert n_days and all(len(p["hist_value"]) == n_days == len(p["hist_cost"]) for p in o["portfolios"])
-        assert abs(sum(p["hist_value"][-1] for p in o["portfolios"]) - s["total"]["value"]) < 1, o
+        assert all(abs(p["hist_value"][-1] - p["value"]) < 0.05 for p in o["portfolios"]), o
         admin("/api/overview/hidden", {"hidden": "x"}, expect=400)
         r = admin("/api/overview/hidden", {"hidden": [pid, 99999, True]})
         assert r["hidden"] == [pid], r
         assert next(p for p in admin("/api/overview")["portfolios"] if p["id"] == pid)["hidden"]
         s2 = widget("/api/widget/summary", token=tok)
         assert all(p["id"] != pid for p in s2["portfolios"]), s2["portfolios"]
-        assert abs(s2["total"]["value"] - (s["total"]["value"] - v3a["value"])) < 0.05, (s2["total"], s["total"])
+        # Kurse können sich zwischen zwei Abfragen ändern (in GitHub Actions werden echte Kurse geladen):
+        # deshalb jede Antwort nur in sich prüfen, nicht gegen eine frühere
+        assert len(s2["portfolios"]) == len(s["portfolios"]) - 1, s2["portfolios"]
+        assert abs(sum(p["value"] for p in s2["portfolios"]) - s2["total"]["value"]) < 0.05, s2
+        assert abs(sum(p["cost"] for p in s2["portfolios"]) - s2["total"]["cost"]) < 0.05, s2
         assert admin("/api/overview/hidden", {"hidden": []})["hidden"] == []
-        assert widget("/api/widget/summary", token=tok)["total"]["value"] == s["total"]["value"]
+        s3 = widget("/api/widget/summary", token=tok)
+        assert {p["id"] for p in s3["portfolios"]} == {p["id"] for p in s["portfolios"]}, s3["portfolios"]
+        assert abs(s3["total"]["cost"] - s["total"]["cost"]) < 0.05, (s3["total"], s["total"])
         widget("/api/overview", token=tok, expect=401)
 
         # Das Widget-Token öffnet keine andere Schnittstelle, auch nicht als Cookie
