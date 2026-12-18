@@ -5,7 +5,8 @@
 //  1. Dieses Skript in Scriptable als neues Skript einfügen und einmal in der App starten.
 //  2. Adresse des Dashboards, Benutzername, Passwort (und ggf. den Code der Authenticator-App) eingeben.
 //     Das Dashboard gibt dafür einen eigenen Widget-Zugang aus: Er darf nur die Kennzahlen lesen, liegt im
-//     iOS-Schlüsselbund und läuft nach 30 Tagen ab. Danach das Skript erneut starten und neu anmelden.
+//     iOS-Schlüsselbund und gilt so lange, wie im Dashboard eingestellt (Standard 30 Tage, auch unbegrenzt möglich).
+//     Ist er abgelaufen, das Skript erneut starten und neu anmelden.
 //  3. Auf dem Home-Screen ein Scriptable-Widget (klein, mittel oder gross) hinzufügen und dieses Skript wählen.
 // Das iPhone muss das Dashboard erreichen (zu Hause im WLAN oder unterwegs per VPN).
 // Widget-Zugänge lassen sich im Dashboard unter Einstellungen → iPhone-Widget widerrufen.
@@ -38,7 +39,7 @@ function clearToken(cfg) { if (cfg) { delete cfg.token; delete cfg.expires; save
 // Abmelden: Zugang auch im Dashboard widerrufen (sonst bliebe das Token bis zum Ablauf gültig)
 async function revoke(cfg) {
   if (!cfg || !cfg.token || !cfg.server) return;
-  try { await call(cfg, "/api/widget/logout", {}); } catch (e) { /* offline: läuft nach 30 Tagen ab */ }
+  try { await call(cfg, "/api/widget/logout", {}); } catch (e) { /* offline: bleibt bis zum Ablauf bzw. Widerruf im Dashboard */ }
 }
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.documentsDirectory(), CACHE);
@@ -128,11 +129,12 @@ async function login(old) {
 // ---------- Daten ----------
 async function fetchSummary(cfg) {
   if (!cfg || !cfg.token) return { state: "login" };
-  if (cfg.expires && cfg.expires * 1000 < Date.now()) { clearToken(cfg); return { state: "login" }; }
+  // Ob der Zugang noch gilt, entscheidet der Server (die Gültigkeit lässt sich im Dashboard ändern)
   try {
     const r = await call(cfg, "/api/widget/summary");
     if (r.status === 401) { clearToken(cfg); return { state: "login" }; }
     if (r.status !== 200 || !r.data.total) throw new Error("HTTP " + r.status);
+    if ("valid_until" in r.data && r.data.valid_until !== cfg.expires) { cfg.expires = r.data.valid_until; saveCfg(cfg); }
     r.data.fetched = Date.now();
     writeCache(r.data);
     return { state: "ok", data: r.data, cfg };
@@ -326,8 +328,9 @@ async function main() {
   if (!cfg) return Script.complete();
   const a = new Alert();
   a.title = L("Finanz-Widget", "Finance widget");
-  const days = cfg.expires ? Math.max(0, Math.floor((cfg.expires * 1000 - Date.now()) / 86400000)) : "?";
-  a.message = L(`Angemeldet als ${cfg.user} – noch ${days} Tage gültig.`, `Signed in as ${cfg.user} – valid for ${days} more days.`);
+  const days = cfg.expires ? Math.max(0, Math.floor((cfg.expires * 1000 - Date.now()) / 86400000)) : null;
+  a.message = days == null ? L(`Angemeldet als ${cfg.user} – unbegrenzt gültig.`, `Signed in as ${cfg.user} – valid indefinitely.`)
+    : L(`Angemeldet als ${cfg.user} – noch ${days} Tage gültig.`, `Signed in as ${cfg.user} – valid for ${days} more days.`);
   a.addAction(L("Vorschau gross", "Preview large"));
   a.addAction(L("Vorschau mittel", "Preview medium"));
   a.addAction(L("Vorschau klein", "Preview small"));

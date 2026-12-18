@@ -3,6 +3,22 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.11.0
+
+### Neu
+- **Gültigkeit des Widget-Zugangs selbst wählen:** Unter *Einstellungen → iPhone-Widget* lässt sich einstellen, wie
+  lange ein Widget-Zugang gilt – eine beliebige Anzahl Tage (1–3650, Standard weiterhin 30) oder unbegrenzt. Die
+  Einstellung gilt pro Benutzer und auch für bereits angemeldete Widgets (gerechnet ab ihrer Anmeldung). Ein
+  unbegrenzter Zugang bleibt gültig, bis er widerrufen, das Passwort geändert oder «Alle anderen Geräte abmelden»
+  gewählt wird. Neu `POST /api/widget/days`.
+- **Widget-Skript:** übernimmt die aktuelle Gültigkeit bei jedem Abruf vom Dashboard und zeigt «unbegrenzt gültig».
+  Wer das Skript aus 1.10.0 nutzt, kopiert es am besten neu – das alte Skript meldet sich sonst nach den
+  ursprünglichen 30 Tagen von sich aus ab.
+
+### Technisch
+- Keine Datenbankänderung: «unbegrenzt» wird als Ablaufdatum 31.12.9999 gespeichert, ein Rollback auf 1.10.0 mit
+  derselben Datenbank bleibt möglich.
+
 ## 1.10.0
 
 ### Neu

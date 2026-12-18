@@ -106,9 +106,44 @@ def session_lookup(token):
 
 
 # --- Widget-Zugänge (z.B. Scriptable auf dem iPhone): eigenes Token, nur zum Lesen der Kennzahlen über
-# /api/widget/summary. Es öffnet keine andere Schnittstelle und läuft nach WIDGET_DAYS Tagen ab.
+# /api/widget/summary. Es öffnet keine andere Schnittstelle. Wie lange es gilt, wählt jeder Benutzer selbst
+# (Einstellung widget_days: Anzahl Tage, 0 = unbegrenzt; ohne Einstellung WIDGET_DAYS).
 WIDGET_DAYS = 30
+WIDGET_DAYS_MAX = 3650
+WIDGET_FOREVER = 253402300799.0       # 31.12.9999 – «unbegrenzt», bleibt für ältere Versionen eine gültige Zahl
 WIDGET_MAX = 10                       # höchstens so viele gültige Widget-Zugänge pro Benutzer
+
+
+def widget_days():
+    """Gültigkeit neuer Widget-Zugänge des aktuellen Benutzers in Tagen, 0 = unbegrenzt."""
+    try:
+        d = int(get_setting("widget_days", str(WIDGET_DAYS)))
+    except (TypeError, ValueError):
+        d = WIDGET_DAYS
+    return d if 0 <= d <= WIDGET_DAYS_MAX else WIDGET_DAYS
+
+
+def _widget_expiry(created, days):
+    return WIDGET_FOREVER if days == 0 else created + days * 86400
+
+
+def set_widget_days(days, uid=None):
+    """Legt die Gültigkeit fest und passt bestehende Zugänge an (ab ihrer Anmeldung gerechnet)."""
+    if isinstance(days, bool) or not isinstance(days, (int, float, str)):
+        raise ValueError("Ungültige Anzahl Tage für den Widget-Zugang.")
+    try:
+        days = int(days)
+    except ValueError:
+        raise ValueError("Ungültige Anzahl Tage für den Widget-Zugang.") from None
+    if not 0 <= days <= WIDGET_DAYS_MAX:
+        raise ValueError("Ungültige Anzahl Tage für den Widget-Zugang.")
+    uid = current_uid() if uid is None else int(uid)
+    set_setting("widget_days", str(days))
+    with db_tx(main=True) as con:
+        for r in con.execute("SELECT id, created FROM widget_tokens WHERE uid=?", (uid,)).fetchall():
+            con.execute("UPDATE widget_tokens SET expires=? WHERE id=?", (_widget_expiry(r["created"] or 0, days), r["id"]))
+        con.execute("DELETE FROM widget_tokens WHERE uid=? AND expires < ?", (uid, time.time()))
+    return days
 
 
 def create_widget_token(name, uid=None):
@@ -116,6 +151,7 @@ def create_widget_token(name, uid=None):
     token = "fdw_" + secrets.token_urlsafe(32)
     now = time.time()
     name = re.sub(r"[\x00-\x1f\x7f]", "", str(name or "").strip())[:40] or "Widget"
+    expires = _widget_expiry(now, widget_days())
     with db_tx(main=True) as con:
         con.execute("DELETE FROM widget_tokens WHERE expires < ?", (now,))
         ids = [r[0] for r in con.execute("SELECT id FROM widget_tokens WHERE uid=? ORDER BY created DESC, id DESC",
@@ -123,12 +159,12 @@ def create_widget_token(name, uid=None):
         for old in ids[WIDGET_MAX - 1:]:          # ältester Zugang fällt weg
             con.execute("DELETE FROM widget_tokens WHERE id=?", (old,))
         con.execute("INSERT INTO widget_tokens(token_hash,uid,name,created,expires,last_used) VALUES (?,?,?,?,?,NULL)",
-                    (_th(token), uid, name, now, now + WIDGET_DAYS * 86400))
-    return token, now + WIDGET_DAYS * 86400
+                    (_th(token), uid, name, now, expires))
+    return token, (None if expires == WIDGET_FOREVER else expires)
 
 
 def widget_lookup(token):
-    """uid des gültigen Widget-Zugangs oder None. Merkt sich den letzten Abruf."""
+    """(uid, Ablauf) des gültigen Widget-Zugangs oder None; Ablauf None = unbegrenzt. Merkt sich den letzten Abruf."""
     if not token or not token.startswith("fdw_"):
         return None
     now = time.time()
@@ -137,7 +173,7 @@ def widget_lookup(token):
         if not r or r["expires"] < now:
             return None
         con.execute("UPDATE widget_tokens SET last_used=? WHERE id=?", (now, r["id"]))
-    return r["uid"]
+    return r["uid"], (None if r["expires"] >= WIDGET_FOREVER else r["expires"])
 
 
 def widget_revoke_token(token):

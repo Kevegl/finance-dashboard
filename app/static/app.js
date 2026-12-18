@@ -1568,8 +1568,9 @@ async function loadWidgets() {
     const fmt = (ts) => new Date(ts * 1000).toLocaleString(LANG === "en" ? "en-GB" : "de-CH", { dateStyle: "medium", timeStyle: "short" });
     const day = (ts) => new Date(ts * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "de-CH", { dateStyle: "medium" });
     const list = $("#widgetList");
+    showWidgetDays(r.days);
     list.innerHTML = r.tokens.map((w) => `<li data-id="${w.id}"><span class="ev">${esc(w.name || "Widget")}</span>
-      <span class="t">${esc(L(`gültig bis ${day(w.expires)}`, `valid until ${day(w.expires)}`))} · ${esc(w.last_used ? L(`zuletzt ${fmt(w.last_used)}`, `last used ${fmt(w.last_used)}`) : L("noch nicht abgerufen", "not used yet"))}</span>
+      <span class="t">${esc(w.expires == null ? L("unbegrenzt gültig", "valid indefinitely") : L(`gültig bis ${day(w.expires)}`, `valid until ${day(w.expires)}`))} · ${esc(w.last_used ? L(`zuletzt ${fmt(w.last_used)}`, `last used ${fmt(w.last_used)}`) : L("noch nicht abgerufen", "not used yet"))}</span>
       <button class="btn small ghost danger" type="button">${esc(L("Widerrufen", "Revoke"))}</button></li>`).join("")
       || `<li class="hint">${esc(L("Noch kein Widget angemeldet.", "No widget signed in yet."))}</li>`;
     $("#btnWidgetRevokeAll").hidden = r.tokens.length < 2;
@@ -1583,6 +1584,34 @@ async function revokeWidget(id) {
   catch (e) { toast(e.message); }
 }
 $("#btnWidgetRevokeAll").onclick = () => revokeWidget("all");
+// Gültigkeit neuer und bestehender Widget-Zugänge: Anzahl Tage oder unbegrenzt
+function showWidgetDays(days) {
+  if (typeof days !== "number") return;
+  $("#widgetMode").value = days === 0 ? "forever" : "days";
+  if (days > 0) $("#widgetDays").value = days;
+  else if (!$("#widgetDays").value) $("#widgetDays").value = 30;
+  syncWidgetDays();
+}
+function syncWidgetDays() {
+  const forever = $("#widgetMode").value === "forever";
+  $("#widgetDaysField").hidden = forever;
+  $("#widgetDays").required = !forever;
+}
+$("#widgetMode").onchange = syncWidgetDays;
+$("#formWidgetDays").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const forever = $("#widgetMode").value === "forever";
+  const days = forever ? 0 : Number($("#widgetDays").value);
+  if (!forever && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
+    return toast(L("Bitte eine ganze Zahl von 1 bis 3650 Tagen eingeben.", "Please enter a whole number from 1 to 3650 days."));
+  }
+  try {
+    await api("/api/widget/days", { method: "POST", body: { days } });
+    toast(forever ? L("Widget-Zugang gilt jetzt unbegrenzt", "Widget access is now unlimited")
+      : L(`Widget-Zugang gilt jetzt ${days} Tage`, `Widget access now lasts ${days} days`));
+    loadWidgets();
+  } catch (e) { toast(e.message); }
+};
 // Skript vorab laden: Safari erlaubt das Kopieren nur direkt im Klick, nicht erst nach einem Netzwerkabruf
 async function widgetScript() {
   if (state.widgetScript) return state.widgetScript;

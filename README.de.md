@@ -481,7 +481,8 @@ letzten Zahlen mit ihrem Zeitpunkt. Portfolios, die du im Reiter *Gesamt* ausgeb
 
 **Sicherheit:** Das Passwort wird nicht gespeichert. Das Dashboard gibt dem Widget ein eigenes Token, das nur diese
 Zahlen lesen darf (keine Buchungen, keine anderen Funktionen), im iOS-Schlüsselbund liegt und nach 30 Tagen abläuft;
-danach das Skript erneut starten und anmelden. Unter *Einstellungen → iPhone-Widget* stehen alle Widgets mit ihrem
+danach das Skript erneut starten und anmelden. Die Gültigkeit stellst du unter *Einstellungen → iPhone-Widget* selbst
+ein: eine beliebige Anzahl Tage (1–3650) oder unbegrenzt. Die Änderung gilt auch für bereits angemeldete Widgets. Unter *Einstellungen → iPhone-Widget* stehen alle Widgets mit ihrem
 letzten Abruf, dort lassen sie sich widerrufen; *Abmelden* bzw. *Neu anmelden* im Skript widerruft den eigenen Zugang
 sofort. Ein Passwortwechsel oder *Alle anderen Geräte abmelden* meldet auch
 alle Widgets ab. Bei einem selbst signierten Zertifikat das Zertifikat am besten auf dem iPhone installieren und ihm

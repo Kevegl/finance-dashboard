@@ -200,6 +200,26 @@ def main():
         widget("/api/widget/logout", token="fdw_unsinn", body={})          # unbekannt: keine Auskunft
         widget("/api/widget/logout", token=t4, body={})
         assert admin("/api/widget/tokens")["tokens"] == []
+        # Gültigkeit selbst wählen: Standard 30 Tage, beliebige Tage oder unbegrenzt (auch für bestehende Zugänge)
+        assert admin("/api/widget/tokens")["days"] == 30
+        t5 = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})["token"]
+        r = admin("/api/widget/days", {"days": 0})
+        assert r["days"] == 0 and r["tokens"][0]["expires"] is None, r
+        assert widget("/api/widget/summary", token=t5)["valid_until"] is None
+        r = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})
+        assert r["expires"] is None, r
+        t6 = r["token"]
+        r = admin("/api/widget/days", {"days": 7})
+        assert r["days"] == 7 and all(time.time() + 6 * 86400 < t["expires"] < time.time() + 8 * 86400
+                                      for t in r["tokens"]), r
+        assert widget("/api/widget/summary", token=t6)["valid_until"] < time.time() + 8 * 86400
+        assert anna("/api/widget/tokens")["days"] == 30                    # Einstellung pro Benutzer
+        for bad in (-1, 3651, "x", None, True, [3], 1.5e9):
+            admin("/api/widget/days", {"days": bad}, expect=400)
+        admin("/api/widget/days", {"days": 0})
+        admin("/api/widget/tokens/delete", {"id": "all"})
+        admin("/api/widget/days", {"days": 30})
+
         # Ungültiger JSON-Inhalt (Liste statt Objekt): 400 statt Serverfehler
         widget("/api/widget/login", body=["admin"], expect=400)
         admin("/api/settings", ["x"], expect=400)
@@ -207,6 +227,8 @@ def main():
         # Passwortwechsel meldet auch Widgets ab
         tok = widget("/api/widget/login", body={"username": "admin", "password": "adminadmin1"})["token"]
         widget("/api/widget/summary", token=tok)
+        admin("/api/widget/days", {"days": 0})                             # auch unbegrenzte Zugänge
+        assert admin("/api/widget/tokens")["tokens"][0]["expires"] is None
         admin("/api/account/password", {"current": "adminadmin1", "new": "adminadmin2"})
         widget("/api/widget/summary", token=tok, expect=401)
         events = {e["event"] for e in admin("/api/auth/log")["entries"]}

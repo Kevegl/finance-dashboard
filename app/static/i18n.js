@@ -155,6 +155,12 @@ const EN = {
   "Skript kopieren": "Copy script",
   "Skript herunterladen": "Download script",
   "Alle Widget-Zugänge widerrufen": "Revoke all widget access",
+  "Gültigkeit des Widget-Zugangs": "Widget access validity",
+  "Begrenzt": "Limited",
+  "Unbegrenzt": "Unlimited",
+  "Anzahl Tage": "Number of days",
+  "Gilt auch für bereits angemeldete Widgets, gerechnet ab ihrer Anmeldung. Ein unbegrenzter Zugang bleibt gültig, bis du ihn widerrufst, das Passwort änderst oder alle anderen Geräte abmeldest.":
+    "Also applies to widgets already signed in, counted from their sign-in. Unlimited access stays valid until you revoke it, change the password or sign out all other devices.",
   "Programm": "Application",
   "Dashboard beenden": "Quit dashboard",
   "Das Dashboard wurde beendet": "The dashboard has been closed",
@@ -249,7 +255,7 @@ const EN = {
 const EN_HTML = {
   "widget-hint": "Shows total value, money invested, gain, history and portfolios on the Home Screen. "
     + "Copy the script into the <b>Scriptable</b> app and run it there once to sign in. "
-    + "The widget access can only read these figures and expires after 30 days. The iPhone must reach the dashboard (Wi-Fi or VPN).",
+    + "The widget access can only read these figures and stays valid for as long as you set below. The iPhone must reach the dashboard (Wi-Fi or VPN).",
   authSetupHint: "<code>install.sh</code> shows the setup code at the end. It is also in the dashboard's log (<code>journalctl -u finance-dashboard</code> or <code>docker logs</code>) and in the file <code>setup-code.txt</code> in the data folder.",
   recNoCode: "No code any more? When running locally (program/Python) the only option is to start over: in the status window choose “Forgot password …” → “Start over” – this deletes all data. On a server or in Docker, run <code>python3 server.py --reset-password</code> (on the server).",
   updUnavailable: "Updates via the dashboard are only available if it was installed with <code>git clone</code>. See the README for instructions.",
@@ -264,6 +270,7 @@ const EN_HTML = {
 const EN_ERR = {
   "Ungültige Daten": "Invalid data",
   "Ungültige Auswahl": "Invalid selection",
+  "Ungültige Anzahl Tage für den Widget-Zugang.": "Invalid number of days for the widget access.",
   "Daten zu gross": "Data too large",
   "Keine Steuerfüsse gefunden": "No tax rates found",
   "Unerwartetes Format der Steuerfuss-Daten": "Unexpected format of the tax rate data",

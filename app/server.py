@@ -44,6 +44,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
     check_new_password, check_username, count_sessions, create_session, create_user, delete_user, find_user, hash_pw,
     list_users, log_auth, recovery_check, recovery_new, registration_open, rename_user, revoke_sessions,
     create_widget_token, list_widget_tokens, revoke_widget_tokens, widget_lookup, widget_revoke_token,
+    widget_days, set_widget_days, WIDGET_FOREVER,
     session_lookup, setup_code, setup_code_clear, setup_code_ok, setup_code_pending, setup_code_required, totp_active,
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
 from prices import refresh_prices
@@ -325,7 +326,8 @@ class Handler(BaseHTTPRequestHandler):
                 # Widget-Zugang: Token nur zum Lesen der Kennzahlen, kein Cookie, keine Sitzung
                 token, expires = create_widget_token(body.get("name"))
                 self._log("widget_login")
-                return self._send(200, {"ok": True, "token": token, "expires": int(expires),
+                return self._send(200, {"ok": True, "token": token,              # expires null = unbegrenzt
+                                        "expires": None if expires is None else int(expires),
                                         "user": get_setting("auth_user")})
             token = create_session(get_setting("auth_user"))
             self._log("login_ok")
@@ -435,6 +437,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/users/delete": "_post_users_delete",
         "/api/users/registration": "_post_users_registration",
         "/api/widget/tokens/delete": "_post_widget_tokens_delete",
+        "/api/widget/days": "_post_widget_days",
         "/api/overview/hidden": "_post_overview_hidden",
         "/api/pots": "_post_pots",
         "/api/pots/update": "_post_pots",
@@ -581,12 +584,14 @@ class Handler(BaseHTTPRequestHandler):
         """Kennzahlen für das Widget. Nur mit Widget-Token im Header «Authorization: Bearer …» (ohne Cookie):
         ein gestohlenes Widget-Token öffnet sonst nichts, und eine fremde Webseite kommt mangels Cookie nicht dran."""
         auth = self.headers.get("Authorization") or ""
-        uid = widget_lookup(auth[7:].strip()) if auth.startswith("Bearer ") and auth_configured() else None
-        if uid is None:
+        found = widget_lookup(auth[7:].strip()) if auth.startswith("Bearer ") and auth_configured() else None
+        if found is None:
             time.sleep(0.2)
             return self._send(401, {"error": "widget_login_required"})
-        use_user(uid)
-        return self._send(200, widget_summary())
+        use_user(found[0])
+        out = widget_summary()
+        out["valid_until"] = None if found[1] is None else int(found[1])   # Gültigkeit kann sich ändern
+        return self._send(200, out)
 
     def _get_overview(self, path):
         return self._send(200, overview())
@@ -601,14 +606,25 @@ class Handler(BaseHTTPRequestHandler):
             out["pots"] = set_hidden_pots(pots)
         return self._send(200, out)
 
+    def _widget_tokens(self):
+        tokens = list_widget_tokens()
+        for t in tokens:
+            if t["expires"] >= WIDGET_FOREVER:
+                t["expires"] = None                     # unbegrenzt gültig
+        return tokens
+
     def _get_widget_tokens(self, path):
-        return self._send(200, {"tokens": list_widget_tokens()})
+        return self._send(200, {"tokens": self._widget_tokens(), "days": widget_days()})
+
+    def _post_widget_days(self, path, body):
+        days = set_widget_days(body.get("days"))
+        return self._send(200, {"ok": True, "days": days, "tokens": self._widget_tokens()})
 
     def _post_widget_tokens_delete(self, path, body):
         tid = body.get("id")
         revoke_widget_tokens(None if tid in (None, "", "all") else int(tid))
         self._log("widget_revoked")
-        return self._send(200, {"ok": True, "tokens": list_widget_tokens()})
+        return self._send(200, {"ok": True, "tokens": self._widget_tokens()})
 
     def _get_users(self, path):
         if not self._admin_only():

@@ -336,11 +336,17 @@
       <h3>iPhone-Widget (Scriptable)</h3>
       <p class="hint" data-i18n-html="widget-hint">Zeigt Gesamtwert, investiertes Geld, Gewinn, Verlauf und Portfolios auf dem Home-Screen.
         Kopiere das Skript in die App <b>Scriptable</b> und starte es dort einmal, um dich anzumelden.
-        Der Widget-Zugang darf nur diese Zahlen lesen und läuft nach 30 Tagen ab. Das iPhone muss das Dashboard erreichen (WLAN oder VPN).</p>
+        Der Widget-Zugang darf nur diese Zahlen lesen und gilt so lange, wie du unten einstellst. Das iPhone muss das Dashboard erreichen (WLAN oder VPN).</p>
       <div class="form-actions left">
         <button class="btn primary" id="btnWidgetCopy" type="button">Skript kopieren</button>
         <a class="btn ghost" href="/scriptable-widget.js" download="Finanz-Dashboard.js">Skript herunterladen</a>
       </div>
+      <form class="settings-form" id="formWidgetDays">
+        <label class="field">Gültigkeit des Widget-Zugangs<select name="mode" id="widgetMode"><option value="days">Begrenzt</option><option value="forever">Unbegrenzt</option></select></label>
+        <label class="field" id="widgetDaysField">Anzahl Tage<input name="days" id="widgetDays" type="number" min="1" max="3650" step="1" inputmode="numeric" required></label>
+        <p class="hint full">Gilt auch für bereits angemeldete Widgets, gerechnet ab ihrer Anmeldung. Ein unbegrenzter Zugang bleibt gültig, bis du ihn widerrufst, das Passwort änderst oder alle anderen Geräte abmeldest.</p>
+        <div class="form-actions"><button class="btn primary" type="submit">Speichern</button></div>
+      </form>
       <ul class="widget-list" id="widgetList"></ul>
       <div class="form-actions left"><button class="btn ghost danger" id="btnWidgetRevokeAll" type="button" hidden>Alle Widget-Zugänge widerrufen</button></div>
     </article>
