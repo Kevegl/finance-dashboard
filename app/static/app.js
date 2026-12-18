@@ -568,9 +568,17 @@ function renderPerf(s) {
     const bn = benchName();
     if (pf.line) {
       const v = s.history[s.history.length - 1][1], bv = pf.line[pf.line.length - 1], diff = v - bv;
-      tiles.push(tile(`${L("Index", "Index")} ${esc(bn)}${pa ? " p.a." : ""}`, pa && pf.bPa != null ? pf.bPa : pf.bTot,
-        L(`Mit denselben Einzahlungen im Index heute ${amt(bv, null, { dec: 0 })} – du liegst ${diff >= 0 ? "vorne" : "zurück"} (${signed(diff)})`,
-          `Same payments into the index: ${amt(bv, null, { dec: 0 })} today – you are ${diff >= 0 ? "ahead" : "behind"} (${signed(diff)})`), "bench"));
+      const bpa = pf.bDays >= 365;
+      const cmp = pf.bMwr != null && pf.ownMwr != null && bpa
+        ? L(` Das sind ${pct(pf.bMwr * 100)} p.a. (XIRR) im Index gegenüber deinen ${pct(pf.ownMwr * 100)}.`,
+          ` That is ${pct(pf.bMwr * 100)} p.a. (XIRR) in the index versus your ${pct(pf.ownMwr * 100)}.`) : "";
+      const savings = s.kind === "savings" || (s.kind === "total" && state.overview.portfolios.some((p) => !p.hidden && p.kind === "savings"));
+      tiles.push(tile(`${L("Index", "Index")} ${esc(bn)}${bpa ? " p.a." : ""}`, bpa && pf.bPa != null ? pf.bPa : pf.bTot,
+        L(`Dieselben Ein- und Auszahlungen an denselben Tagen im Index ergäben heute ${amt(bv, null, { dec: 0 })} statt ${amt(v, null, { dec: 0 })} – du liegst ${diff >= 0 ? "vorne" : "zurück"} (${signed(diff)}).`,
+          `The same payments on the same days in the index would be worth ${amt(bv, null, { dec: 0 })} today instead of ${amt(v, null, { dec: 0 })} – you are ${diff >= 0 ? "ahead" : "behind"} (${signed(diff)}).`)
+        + cmp + (savings ? L(" Sparkonten zählen mit, als läge ihr Geld im Index – im Reiter «Gesamt» ausblenden, um nur Anlagen zu vergleichen.",
+          " Savings accounts are included as if their money were in the index – hide them in the “Total” tab to compare investments only.") : ""),
+        "bench"));
     } else if (bn) {
       const err = s.benchmark && s.benchmark.error;
       tiles.push(`<div class="perf-tile bench"><span class="label">${L("Index", "Index")} ${esc(bn)}</span><b>–</b><small>${err

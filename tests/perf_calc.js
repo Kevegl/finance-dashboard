@@ -53,6 +53,8 @@ function build(days, flowAt, d0 = [2024, 0, 1]) {
   const y = p.years[1];
   near(y.gain, y.end - y.start - y.flow, 1e-6, "Gewinn = Ende − Anfang − Einzahlungen");
   near(y.bench, 0.10, 0.002, "Index 2025");
+  near(p.bMwr, p.ownMwr, 0.002, "XIRR Index = XIRR Portfolio bei gleichem Wachstum");
+  near(p.ownMwr, p.mwr, 0.002, "eigene XIRR ab dem ersten Indexkurs");
   eq(p.years[0].partialStart, false, "2024 beginnt am 1.1.");
   eq(p.years[1].partialEnd, false, "2025 bis 31.12.");
 }
@@ -98,5 +100,13 @@ function build(days, flowAt, d0 = [2024, 0, 1]) {
   eq(X.incomeBuckets(inc, "Y", now), [["2025", 10, 0], ["2026", 4, 6]], "Jahre");
   eq(X.incomeBuckets([["2020-01", 1, 0]], "M", now).length, 24, "höchstens 24 Monate");
   eq(X.incomeBuckets([], "M", now), [], "keine Erträge");
+}
+// --- Index liegt vorne: flacher Portfoliowert, steigender Index -> Index-XIRR höher, Linie über dem Wert
+{
+  const h = [];
+  for (let k = 0; k <= 730; k++) h.push([iso([2024, 0, 1], k), 1000 * (1 + Math.floor(k / 365)), 0, k % 365 === 0 ? 1000 : 0]);
+  const values = h.map((_, k) => 100 * Math.pow(g, k));
+  const p = X.perfOf(h, { start: h[0][0], values });
+  n++; assert.ok(p.line[730] > h[730][1] && p.bMwr > 0.09 && Math.abs(p.ownMwr) < 0.002, `Index vorne: ${p.bMwr} / ${p.ownMwr}`);
 }
 console.log(`perf_calc: ${n} Prüfungen OK`);

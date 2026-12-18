@@ -69,8 +69,17 @@ function perfOf(h, bench) {
   }
   const bTot = bFrom != null ? bRet(h[bFrom][0], last) : null;
   const bDays = bFrom != null ? dayNum(last) - dayNum(h[bFrom][0]) : 0;
+  // Geldgewichtet (XIRR) mit denselben Geldflüssen: eigenes Portfolio und Index ab dem ersten Indexkurs – das ist
+  // derselbe Vergleich wie «heute hättest du …» (Wert gegen Indexlinie), nur als Jahresrendite
+  let bMwr = null, ownMwr = null;
+  if (line) {
+    const cf = [[dayNum(h[bFrom][0]), -h[bFrom][1]]];
+    for (let i = bFrom + 1; i < n; i++) if (h[i][3]) cf.push([dayNum(h[i][0]), -h[i][3]]);
+    bMwr = xirr([...cf, [dayNum(last), line[n - 1]]]);
+    ownMwr = xirr([...cf, [dayNum(last), h[n - 1][1]]]);
+  }
   return { daily, days, first, twr, twrPa: annualize(twr, days), mwr, mwrTot: mwr == null ? null : Math.pow(1 + mwr, days / 365) - 1,
-    line, bTot, bPa: annualize(bTot, bDays), years, P };
+    line, bTot, bPa: annualize(bTot, bDays), bDays, bMwr, ownMwr, years, P };
 }
 function incomeBuckets(inc, g, now = new Date()) {
   if (!inc.length) return [];

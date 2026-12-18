@@ -12,7 +12,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Zeitraums (1M … Max).
 - **Vergleichsindex:** Unter *Einstellungen → Allgemein* lässt sich ein Yahoo-Ticker (z.B. `VT`, `URTH`, `CHSPI.SW`)
   wählen. Der Verlauf zeigt dann, was dieselben Ein- und Auszahlungen in diesem Index ergeben hätten (in
-  Basiswährung), die Rendite-Karte die Index-Rendite pro Jahr und insgesamt.
+  Basiswährung), die Rendite-Karte die Index-Rendite pro Jahr und insgesamt sowie den Vergleich «heute X statt Y»
+  mit der geldgewichteten Rendite (XIRR) von Index und Portfolio; Sparkonten im Vergleich werden erwähnt.
 - **Erträge im Zeitverlauf:** Dividenden und Zinsen pro Monat (letzte 24 Monate) oder pro Jahr als Säulen, nach
   Quellen- bzw. Verrechnungssteuer, mit Summe der letzten 12 Monate.
 - **Nettovermögen:** Im Reiter *Gesamt* lassen sich Vermögen ausserhalb der Portfolios (Pensionskasse, Immobilie,
