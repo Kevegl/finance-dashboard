@@ -270,6 +270,12 @@ def main():
         assert call("/api/settings")["local"] is None
         assert call("/api/update/status") == {"available": False}
         call("/api/local/quit", {}, expect=404)       # im Server-Modus darf sich nichts beenden lassen
+        # NaN/Infinity ist kein gültiges JSON und darf nicht gespeichert werden (sonst scheitert GET /api/plan)
+        call("/api/plan", {"income": float("nan")}, expect=400)
+        assert call("/api/plan") == {}
+        # unbekanntes Portfolio löschen: Fehler statt eines zweiten leeren Hauptportfolios
+        call("/api/portfolios/delete", {"id": 99999}, expect=400)
+        assert len(call("/api/portfolios")) == 1
         # Benutzername mit Umlauten (Anmeldung, Gross-/Kleinschreibung egal), danach zurück auf «test»
         call("/api/account/password", {"current": "testtest123", "username": "Jürg Müller"})
         call("/api/logout", {})

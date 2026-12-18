@@ -15,6 +15,20 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Wer das Skript aus 1.10.0 nutzt, kopiert es am besten neu – das alte Skript meldet sich sonst nach den
   ursprünglichen 30 Tagen von sich aus ab.
 
+### Behoben (Code- und Logik-Review)
+- **CSV-Export wieder importierbar:** Zinsen, Gebühren, Einzahlungen, Auszahlungen und Transfers aus dem eigenen
+  CSV-Export wurden beim erneuten Import übersprungen. Sie werden jetzt erkannt (Transfers mit Vorzeichen);
+  Dividenden und Quellensteuer ohne Betrag werden mit «Betrag fehlt» übersprungen statt als 0 gespeichert.
+- **Zahlen mit mehreren Tausendertrennzeichen** ohne Dezimalstellen (z.B. «1,234,567» oder «1.234.567») wurden beim
+  Import nicht gelesen und die Zeile fiel weg.
+- **NaN/Infinity in Anfragen** wird abgelehnt: Ein so gespeichertes Profil liess die Ansicht «Spartipps & Vorsorge»
+  danach dauerhaft mit einem Fehler scheitern.
+- **Wiederherstellung:** Unbrauchbare Kurse in einer Sicherungsdatei (Text, unmögliches Datum, unendlich) werden
+  übersprungen, statt später jede Auswertung abbrechen zu lassen.
+- **Portfolio löschen** mit einer unbekannten ID legt kein zweites leeres «Hauptportfolio» mehr an, sondern meldet
+  «Portfolio nicht gefunden».
+- Ein Passwort, das nicht als Text ankommt, ergibt eine klare Fehlermeldung statt eines Serverfehlers.
+
 ### Technisch
 - Keine Datenbankänderung: «unbegrenzt» wird als Ablaufdatum 31.12.9999 gespeichert, ein Rollback auf 1.10.0 mit
   derselben Datenbank bleibt möglich.

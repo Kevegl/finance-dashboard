@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 import config
 from config import CTX, CURRENCIES, DATA_DIR, DB_PATH, LANGS, USERS_DIR
+from validate import is_iso_date, sane_price
 
 DB_LOCK = threading.RLock()
 
@@ -170,7 +171,9 @@ def restore_backup(data):
                     if isinstance(row, list) and len(row) == len(src_cols)]
             con.executemany(f"INSERT INTO {table} ({','.join(use)}) VALUES ({','.join('?' * len(use))})", rows)
             counts[table] = len(rows)
-        prices = [tuple(r[:3]) for r in data.get("prices") or [] if isinstance(r, list) and len(r) >= 3]
+        # nur brauchbare Kurse übernehmen: ein Text oder unendlicher Wert liesse später jede Auswertung scheitern
+        prices = [tuple(r[:3]) for r in data.get("prices") or [] if isinstance(r, list) and len(r) >= 3
+                  and isinstance(r[0], str) and is_iso_date(r[1]) and sane_price(r[2]) is not None]
         con.executemany("INSERT OR REPLACE INTO prices(ticker, date, close) VALUES (?,?,?)", prices)
         counts["prices"] = len(prices)
         if "kind" not in (data.get("portfolios_columns") or []):   # ältere Sicherung ohne Portfolio-Typ

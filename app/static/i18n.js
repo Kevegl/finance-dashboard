@@ -348,6 +348,7 @@ const EN_ERR = {
   "Rückgängig nicht möglich: Das Geld wurde bereits weiter verschoben.": "Cannot undo: the money has already been moved on.",
   "Rückgängig nicht möglich: Auf dem Konto liegt nicht mehr genug Guthaben.": "Cannot undo: the account no longer has enough balance.",
   "Kein Sparkonto-Portfolio": "Not a savings portfolio",
+  "Portfolio nicht gefunden": "Portfolio not found",
   "Kontoauszug nicht erkannt (Spalten 'Buchungsdatum', 'Buchungstext' und 'Betrag' fehlen).":
     "Bank statement not recognised (columns 'Buchungsdatum', 'Buchungstext' and 'Betrag' missing).",
   "Der Einrichtungscode ist falsch.": "The setup code is wrong.",
@@ -368,6 +369,7 @@ const EN_ERR_RX = [
   [/^Zeile (\d+): Devisentausch übersprungen$/, "Row $1: currency exchange skipped"],
   [/^Zeile (\d+): Typ '(.*)' übersprungen$/, "Row $1: type '$2' skipped"],
   [/^Zeile (\d+): Menge fehlt$/, "Row $1: quantity missing"],
+  [/^Zeile (\d+): Betrag fehlt$/, "Row $1: amount missing"],
   [/^Fehler (\d+)$/, "Error $1"],
   [/^GitHub antwortet mit Fehler (\d+)\.$/, "GitHub responded with error $1."],
   [/^GitHub nicht erreichbar: Das Zertifikat wurde auch von der Windows-Zertifikatsprüfung nicht anerkannt\. Bitte Datum\/Uhrzeit des Computers und die Internetverbindung prüfen \(z\.B\. Firmen-Proxy, Virenschutz\)\.(.*)$/, "GitHub not reachable: the certificate was not accepted by the Windows certificate check either. Please check the computer's date/time and the internet connection (e.g. company proxy, antivirus).$1"],

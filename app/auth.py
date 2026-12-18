@@ -349,7 +349,7 @@ def delete_user(uid):
 
 
 def check_new_password(pw):
-    if len(pw or "") < MIN_PW:
+    if not isinstance(pw, str) or len(pw) < MIN_PW:      # z.B. Zahl statt Text: sonst Absturz beim Hashen
         raise ValueError(f"Das Passwort muss mindestens {MIN_PW} Zeichen lang sein.")
 
 

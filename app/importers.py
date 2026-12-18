@@ -51,7 +51,9 @@ def parse_num(v):
         else re.sub(r"[^\d,.\-]", "", s)
     if not s or s in {"-", "."}:
         return None
-    if "," in s and "." in s:
+    if re.fullmatch(r"-?\d{1,3}(?:([.,])\d{3})(?:\1\d{3})+", s):
+        s = s.replace(",", "").replace(".", "")   # mehrere Tausendertrennzeichen ohne Dezimalstellen: 1.234.567
+    elif "," in s and "." in s:
         if s.rfind(",") > s.rfind("."):
             s = s.replace(".", "").replace(",", ".")
         else:
@@ -469,6 +471,11 @@ def parse_ibkr_flex(rows):
 # Generisch (mit Spalten-Zuordnung aus der UI)
 # --------------------------------------------------------------------------
 
+# Typen, die der CSV-Export des Dashboards schreibt (deutsch) bzw. die interne Bezeichnung: exakt erkennen, damit
+# ein Export wieder importiert werden kann – sonst fielen Zinsen, Gebühren sowie Ein- und Auszahlungen weg
+FLOW_NAMES = {"zins": "interest", "interest": "interest", "gebühr": "fee", "fee": "fee",
+              "einzahlung": "deposit", "deposit": "deposit", "auszahlung": "withdrawal", "withdrawal": "withdrawal",
+              "transfer": "transfer"}
 CRYPTO = {"BTC", "ETH", "SOL", "ADA", "XRP", "DOT", "LTC", "DOGE", "LINK", "XBT"}
 GENERIC_FIELDS = ["date", "type", "asset", "quantity", "price", "total", "fee", "currency"]
 
@@ -508,7 +515,9 @@ def parse_generic(rows, mapping, defaults):
         if not d:
             skipped.append(f"Zeile {n}: Datum unlesbar")
             continue
-        if any(k in t for k in ("quellensteuer", "steuer", "withholding", "tax")):
+        if t in FLOW_NAMES:          # Typen aus dem eigenen CSV-Export (Zins, Gebühr, Einzahlung …)
+            typ = FLOW_NAMES[t]
+        elif any(k in t for k in ("quellensteuer", "steuer", "withholding", "tax")):
             typ = "tax"
         elif "div" in t or "ausschüttung" in t:
             typ = "dividend"
@@ -526,15 +535,22 @@ def parse_generic(rows, mapping, defaults):
             price = abs(total) / qty
         if total is None and qty and price:
             total = qty * price + (fee if typ == "buy" else -fee)
-        if typ not in ("dividend", "tax") and not qty:
+        if typ in ("buy", "sell") and not qty:
             skipped.append(f"Zeile {n}: Menge fehlt")
             continue
-        out.append(dict(date=d, type=typ, asset=(cell(r, idx.get("asset")) or defaults.get("asset", "")).upper(),
-                        asset_class="crypto" if (cell(r, idx.get("asset")) or defaults.get("asset", "")).upper() in CRYPTO
+        if typ not in ("buy", "sell") and not total:
+            skipped.append(f"Zeile {n}: Betrag fehlt")
+            continue
+        if typ in ("tax", "fee", "withdrawal"):
+            total = -abs(total or 0.0)
+        elif typ != "transfer":          # Transfer behält das Vorzeichen (+ ein, − aus)
+            total = abs(total or 0.0)
+        asset = (cell(r, idx.get("asset")) or defaults.get("asset", "")).upper()
+        out.append(dict(date=d, type=typ, asset=asset,
+                        asset_class="crypto" if asset in CRYPTO else "cash" if asset == "CASH"
                         else (defaults.get("asset_class") or "etf"), quantity=qty or 0.0, price=price or 0.0,
                         currency=(cell(r, idx.get("currency")) or defaults.get("currency") or "CHF").upper()[:3],
-                        fee=fee, total=-abs(total or 0.0) if typ == "tax" else abs(total or 0.0),
-                        source=cell(r, idx.get("source")) or src, note=""))
+                        fee=fee, total=total, source=cell(r, idx.get("source")) or src, note=""))
     return out, skipped
 
 

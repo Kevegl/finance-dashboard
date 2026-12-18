@@ -62,6 +62,12 @@ def local_starter():
     if getattr(sys, "frozen", False):          # .exe/App: der Server läuft im selben Programm
         return "FinanzDashboard.exe" if win else "FinanzDashboard.app" if mac else "FinanzDashboard"
     return "start.bat" if win else "start.command" if mac else "start.sh"
+
+
+def _no_nan(name):
+    raise ValueError("Ungültige Anfrage")
+
+
 FAILED = {}            # IP -> [Zeitpunkte fehlgeschlagener Anmeldungen]
 FAILED_LOCK = threading.Lock()
 BLOCK_LOGGED = {}      # IP -> Zeitpunkt des letzten Protokolleintrags «login_blocked»
@@ -195,7 +201,8 @@ class Handler(BaseHTTPRequestHandler):
         if n > limit:
             raise ValueError("Datei zu gross (max. 100 MB)" if limit == MAX_BODY else "Anfrage zu gross")
         raw = self.rfile.read(n) if n else b"{}"
-        body = json.loads(raw.decode("utf-8") or "{}")
+        # NaN/Infinity sind kein gültiges JSON: gespeichert liessen sie spätere Antworten scheitern (allow_nan=False)
+        body = json.loads(raw.decode("utf-8") or "{}", parse_constant=_no_nan)
         if not isinstance(body, dict):          # z.B. JSON-Liste: sonst AttributeError bei body.get() -> 500
             raise ValueError("Ungültige Anfrage")
         return body
@@ -933,6 +940,8 @@ class Handler(BaseHTTPRequestHandler):
     def _post_portfolios_delete(self, path, body):
         pid = int(body["id"])
         with db_tx() as con:
+            if not con.execute("SELECT 1 FROM portfolios WHERE id=?", (pid,)).fetchone():
+                raise ValueError("Portfolio nicht gefunden")
             last = con.execute("SELECT COUNT(*) FROM portfolios").fetchone()[0] <= 1
             con.execute("DELETE FROM transactions WHERE portfolio_id=?", (pid,))
             con.execute("DELETE FROM pot_moves WHERE portfolio_id=?", (pid,))

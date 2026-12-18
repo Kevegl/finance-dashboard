@@ -65,6 +65,14 @@ class ParseNum(unittest.TestCase):
         self.assertIsNone(P(""))
         self.assertIsNone(P("N/A"))
 
+    def test_several_thousands_separators(self):
+        P = importers.parse_num
+        self.assertEqual(P("1,234,567"), 1234567.0)
+        self.assertEqual(P("1.234.567"), 1234567.0)
+        self.assertEqual(P("-2.000.000"), -2000000.0)
+        self.assertEqual(P("1.234.567,89"), 1234567.89)
+        self.assertIsNone(P("1.2.3"))
+
     def test_not_finite(self):
         self.assertIsNone(importers.parse_num("1e999"))
         self.assertIsNone(importers.parse_num("-1e999"))
@@ -82,6 +90,25 @@ class ParseNum(unittest.TestCase):
         P = importers.parse_num
         self.assertEqual(P("\u221212.50"), -12.5)
         self.assertEqual(P("CHF \u22121\u2019234.50"), -1234.5)
+
+
+class ExportRoundtrip(unittest.TestCase):
+    def test_own_csv_export_imports_all_types(self):
+        """Der CSV-Export des Dashboards lässt sich wieder importieren – inkl. Zinsen, Gebühren, Ein-/Auszahlungen."""
+        text = ("\ufeffDatum,Typ,Asset,Menge,Kurs,Gebühr,Betrag,Währung,Quelle,Notiz\n"
+                "2024-01-02,Kauf,VT,10,100,1,1001,USD,IBKR,\n"
+                "2024-01-03,Einzahlung,CASH,0,0,0,500,CHF,Finpension 3a,\n"
+                "2024-01-04,Zins,CASH,0,0,0,1.2,CHF,Finpension 3a,\n"
+                "2024-01-05,Gebühr,CASH,0,0,0,-3,CHF,Finpension 3a,\n"
+                "2024-01-06,Transfer,CASH,0,0,0,-200,CHF,VIAC 3a,\n"
+                "2024-01-07,Auszahlung,CASH,0,0,0,-50,CHF,VIAC 3a,\n"
+                "2024-01-08,Quellensteuer,VT,0,0,0,-2,USD,IBKR,\n"
+                "2024-01-09,Dividende,VT,0,0,0,8,USD,IBKR,\n")
+        r = importers.parse(text)
+        self.assertEqual(r["skipped"], [])
+        got = [(t["type"], t["total"]) for t in r["transactions"]]
+        self.assertEqual(got, [("buy", 1001.0), ("deposit", 500.0), ("interest", 1.2), ("fee", -3.0),
+                               ("transfer", -200.0), ("withdrawal", -50.0), ("tax", -2.0), ("dividend", 8.0)])
 
 
 class Uploads(unittest.TestCase):
@@ -351,8 +378,13 @@ class Restore(unittest.TestCase):
             bk = store.make_backup()
             bk["settings"]["base_ccy"] = "EUR"
             bk["transactions"].append(["kaputt"])            # falsche Zeilenlänge wird übersprungen
+            bk["prices"] = [["X.SW", "2024-01-02", 10.5], ["X.SW", "2024-01-03", "kaputt"],
+                            ["X.SW", "2024-13-45", 11.0], ["X.SW", "2024-01-04", 1e308 * 10]]
             store.restore_backup(bk)
             self.assertEqual(config.BASE, "EUR")
+            with store.db_tx() as con:
+                self.assertEqual([tuple(r) for r in con.execute("SELECT ticker, date, close FROM prices")],
+                                 [("X.SW", "2024-01-02", 10.5)])
             with self.assertRaises(ValueError):
                 store.restore_backup(dict(bk, portfolios_columns="id,name"))
         finally:
