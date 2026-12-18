@@ -194,7 +194,8 @@ function render() {
   const total = s.kind === "total";
   const hasData = total || s.kpis.count > 0;
   $("#empty").hidden = hasData;
-  for (const el of document.querySelectorAll("#dashView > .kpis, #dashView > .grid, #dashView > .card")) el.hidden = !hasData || (total && el.matches(".card"));
+  for (const el of document.querySelectorAll("#dashView > .kpis, #dashView > .grid, #dashView > .card"))
+    el.hidden = !hasData || (total ? el.matches(".card:not(.in-total)") : el.matches(".total-only"));
   $("#btnAdd").hidden = $("#btnImport").hidden = total;
   $("#allocTitle").textContent = total ? L("Portfolios", "Portfolios") : L("Aufteilung", "Allocation");
   $("#allocHint").hidden = !total;
@@ -207,9 +208,13 @@ function render() {
   // Einblend-Animation nur beim Öffnen des Dashboards bzw. Portfolio-Wechsel, nicht bei jedem Neuzeichnen
   const intro = state.intro && !$("#dashView").hidden;
   if (intro) state.intro = false;
+  state.perf = perfOf(s.history, s.benchmark);
+  const bl = state.perf && state.perf.line;              // Indexlinie als 5. Spalte für das Diagramm
+  s.history.forEach((p, i) => { p[4] = bl ? bl[i] : null; });
   renderKpis(s, intro);
   renderChart(intro);
-  if (total) return renderTotalList();
+  renderPerf(s);
+  if (total) { renderNet(); return renderTotalList(); }
   renderAlloc(s);
   renderPots(s);
   if (typeof render3aAccounts === "function") render3aAccounts(s);
@@ -357,13 +362,19 @@ function niceTicks(min, max, n = 4) {
 function renderChart(intro = false) {
   const el = $("#chart");
   const data = rangeData();
+  const hasB = data.some((p) => p[4] != null);
+  $("#legBench").hidden = !hasB;
+  $("#legBenchName").textContent = L("Index ", "Index ") + benchName();
+  const rr = data.length > 1 ? rangeReturn(data[0][0], data[data.length - 1][0]) : null;
+  $("#rangeRet").innerHTML = rr ? `${L("Rendite im Zeitraum", "Return in period")} <b class="${rr.twr >= 0 ? "up" : "down"}">${pct(rr.twr * 100)}</b>`
+    + (hasB && rr.bench != null ? ` · ${esc(benchName())} <b class="${rr.bench >= 0 ? "up" : "down"}">${pct(rr.bench * 100)}</b>` : "") : "";
   const W = el.clientWidth || 700, H = el.clientHeight || 300;
   const m = { t: 10, r: 12, b: 26, l: 56 };
   if (data.length < 2) {
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text class="empty-msg" x="${W / 2}" y="${H / 2}" text-anchor="middle">${L("Zu wenig Daten für einen Verlauf", "Not enough data for a chart")}</text></svg>`;
     return;
   }
-  const vals = data.flatMap((p) => [p[1], p[2]]);
+  const vals = data.flatMap((p) => (p[4] != null ? [p[1], p[2], p[4]] : [p[1], p[2]]));
   let min = Math.min(...vals), max = Math.max(...vals);
   const pad = (max - min) * 0.08 || max * 0.1 || 1;
   min = Math.max(0, min - pad); max += pad;
@@ -373,6 +384,8 @@ function renderChart(intro = false) {
   const X = (d) => m.l + ((+new Date(d) - t0) / (t1 - t0 || 1)) * (W - m.l - m.r);
   const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
   const path = (i) => data.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[i]).toFixed(1)}`).join("");
+  const bPath = hasB ? data.map((p) => (p[4] == null ? "" : `${X(p[0]).toFixed(1)},${Y(p[4]).toFixed(1)}`))
+    .reduce((a, pt, k, arr) => (pt ? a + (k && arr[k - 1] ? "L" : "M") + pt : a), "") : "";
   const area = path(1) + `L${X(data[data.length - 1][0]).toFixed(1)},${Y(y0)}L${X(data[0][0]).toFixed(1)},${Y(y0)}Z`;
 
   // X-Achse: ~5 Datumslabels
@@ -396,6 +409,7 @@ function renderChart(intro = false) {
     <g class="plot${intro ? " intro" : ""}">
       <path class="area" d="${area}"/>
       <path class="l-cost" d="${path(2)}"/>
+      ${bPath ? `<path class="l-bench" d="${bPath}"/>` : ""}
       <path class="l-value" d="${path(1)}"/>
     </g>
     <g id="hover" style="display:none">
@@ -423,7 +437,8 @@ function renderChart(intro = false) {
     tip.innerHTML = `<div class="d">${dateCH(p[0])}</div>
       <div class="r"><span><i class="sw"></i>${L("Wert", "Value")}</span><b>${amt(p[1])}</b></div>
       <div class="r"><span><i class="sw sw-cost"></i>${state.summary.kpis.flows ? L("Einbezahlt", "Paid in") : L("Investiert", "Invested")}</span><b>${amt(p[2])}</b></div>
-      <div class="r"><span>${L("G/V", "P/L")}</span><b class="${gain >= 0 ? "up" : "down"}">${signed(gain)}</b></div>`;
+      <div class="r"><span>${L("G/V", "P/L")}</span><b class="${gain >= 0 ? "up" : "down"}">${signed(gain)}</b></div>`
+      + (p[4] != null ? `<div class="r"><span><i class="sw sw-bench"></i>${L("Index", "Index")} ${esc(benchName())}</span><b>${amt(p[4])}</b></div>` : "");
     tip.hidden = false;
     const sx = rect.left + (xs[i] / W) * rect.width;
     const tw = tip.offsetWidth;
@@ -452,17 +467,21 @@ function totalSummary() {
   const n = o.portfolios[0]?.hist_value.length || 0;
   const t0 = Date.parse(o.start + "T00:00:00Z");
   for (let i = 0; i < n; i++) {
-    let v = 0, c = 0;
+    let v = 0, c = 0, f = 0;
     for (const p of vis) {
       const off = potsOff(p).reduce((a, t) => a + (t.hist[i] || 0), 0);
+      const offPrev = i ? potsOff(p).reduce((a, t) => a + (t.hist[i - 1] || 0), 0) : 0;
       v += (p.hist_value[i] || 0) - off; c += (p.hist_cost[i] || 0) - off;
+      // Geld, das in einen ausgeblendeten Topf wandert, verlässt die Gesamtzahl wie eine Auszahlung
+      f += ((p.hist_flow || [])[i] || 0) - (off - offPrev);
     }
     if (!history.length && !v && !c) continue;          // vor dem ersten eingeblendeten Portfolio
-    history.push([new Date(t0 + i * 864e5).toISOString().slice(0, 10), Math.round(v * 100) / 100, Math.round(c * 100) / 100]);
+    history.push([new Date(t0 + i * 864e5).toISOString().slice(0, 10), Math.round(v * 100) / 100, Math.round(c * 100) / 100,
+      Math.round(f * 100) / 100]);
   }
   if (history.length) history[history.length - 1][1] = Math.round(value * 100) / 100;
   return {
-    kind: "total", title: o.title, base: o.base, last_refresh: o.prices_at, history,
+    kind: "total", title: o.title, base: o.base, last_refresh: o.prices_at, history, benchmark: o.benchmark,
     holdings: [], fx_missing: [], basis_missing: [], invalid_tx: 0, sources: [], pots: null, accounts3a: null,
     kpis: {
       value, cost, gain, gain_pct: cost > 0 ? (gain / cost) * 100 : null, flows: null,
@@ -517,6 +536,239 @@ function togglePot(id, on) {
   const t = state.overview.portfolios.flatMap((x) => x.pots || []).find((x) => x.id === id);
   if (t) { t.hidden = !on; saveTotal(); }
 }
+
+/* ---------- Rendite (zeitgewichtet und geldgewichtet/XIRR), Vergleichsindex, Erträge ---------- */
+/* Berechnungen in perf.js (perfOf, incomeBuckets) */
+/* Rendite eines Zeitraums des Verlaufs (für die Auswahl 1M … Max über dem Diagramm) */
+function rangeReturn(from, to) {
+  const s = state.summary, pf = state.perf;
+  if (!pf) return null;
+  let g = 1;
+  s.history.forEach((p, i) => { if (p[0] > from && p[0] <= to) g *= 1 + pf.daily[i]; });
+  const b = pf.P ? pf.P(from) : null, e = pf.P ? pf.P(to) : null;
+  return { twr: g - 1, bench: b && e ? e / b - 1 : null };
+}
+function benchName() {
+  const b = state.summary.benchmark;
+  return b && b.ticker ? b.ticker : "";
+}
+function renderPerf(s) {
+  const pf = state.perf;
+  const card = $("#perfCard");
+  const tiles = [];
+  const pa = pf && pf.days >= 365;
+  const since = pf ? L(`seit ${dateCH(pf.first)}`, `since ${dateCH(pf.first)}`) : "";
+  const tile = (label, v, hint, cls = "") => `<div class="perf-tile ${cls}"><span class="label">${label}</span>
+    <b class="${v == null ? "" : v >= 0 ? "up" : "down"}">${v == null ? "–" : pct(v * 100)}</b><small>${hint}</small></div>`;
+  if (pf) {
+    tiles.push(tile(pa ? L("Rendite p.a. (zeitgewichtet)", "Return p.a. (time-weighted)") : L("Rendite (zeitgewichtet)", "Return (time-weighted)"),
+      pa ? pf.twrPa : pf.twr, pa ? `${since} · ${L("gesamt", "total")} ${pct(pf.twr * 100)}` : since));
+    tiles.push(tile(pa ? L("Deine Rendite p.a. (XIRR)", "Your return p.a. (XIRR)") : L("Deine Rendite (geldgewichtet)", "Your return (money-weighted)"),
+      pa ? pf.mwr : pf.mwrTot, L("berücksichtigt, wann du wie viel investiert hast", "accounts for when and how much you invested")));
+    const bn = benchName();
+    if (pf.line) {
+      const v = s.history[s.history.length - 1][1], bv = pf.line[pf.line.length - 1], diff = v - bv;
+      tiles.push(tile(`${L("Index", "Index")} ${esc(bn)}${pa ? " p.a." : ""}`, pa && pf.bPa != null ? pf.bPa : pf.bTot,
+        L(`Mit denselben Einzahlungen im Index heute ${amt(bv, null, { dec: 0 })} – du liegst ${diff >= 0 ? "vorne" : "zurück"} (${signed(diff)})`,
+          `Same payments into the index: ${amt(bv, null, { dec: 0 })} today – you are ${diff >= 0 ? "ahead" : "behind"} (${signed(diff)})`), "bench"));
+    } else if (bn) {
+      const err = s.benchmark && s.benchmark.error;
+      tiles.push(`<div class="perf-tile bench"><span class="label">${L("Index", "Index")} ${esc(bn)}</span><b>–</b><small>${err
+        ? esc(L("Kurse nicht gefunden – Ticker in den Einstellungen prüfen.", "Prices not found – check the ticker in the settings."))
+        : esc(L("Kurse werden geladen …", "Loading prices …"))}</small></div>`);
+    } else {
+      tiles.push(`<div class="perf-tile bench muted"><span class="label">${L("Vergleichsindex", "Benchmark")}</span><b>–</b><small><a href="#/einstellungen/allgemein">${L("In den Einstellungen wählen", "Choose in the settings")}</a>, ${L("z.B. einen Welt-ETF", "e.g. a world ETF")}</small></div>`);
+    }
+  }
+  $("#perfStats").innerHTML = tiles.join("") || `<p class="hint">${L("Zu wenig Daten für eine Rendite.", "Not enough data for a return.")}</p>`;
+  const yrs = pf ? [...pf.years].reverse() : [];
+  $("#thBench").hidden = !(pf && pf.line);
+  $("#thBench").textContent = benchName() || L("Index", "Index");
+  $("#perfYears tbody").innerHTML = yrs.map((y) => {
+    const note = y.partialStart ? L(`ab ${dateCH(y.from)}`, `from ${dateCH(y.from)}`) : y.partialEnd ? L(`bis ${dateCH(y.to)}`, `to ${dateCH(y.to)}`) : "";
+    return `<tr><td>${y.y}${note ? `<small class="sub">${note}</small>` : ""}</td>
+      <td class="num ${y.gain >= 0 ? "up" : "down"}">${signed(y.gain)}</td>
+      <td class="num ${y.twr >= 0 ? "up" : "down"}">${pct(y.twr * 100)}</td>
+      ${pf.line ? `<td class="num muted">${y.bench == null ? "–" : pct(y.bench * 100)}</td>` : ""}</tr>`;
+  }).join("") || `<tr><td colspan="4" class="hint">–</td></tr>`;
+  renderIncome();
+  card.hidden = false;
+}
+
+/* Erträge (Dividenden, Zinsen) pro Monat bzw. Jahr als Säulen */
+function incomeData() {
+  const s = state.summary;
+  if (s.kind !== "total") return s.income || [];
+  const m = new Map();
+  for (const p of state.overview.portfolios) if (!p.hidden) for (const [k, d, i] of p.income || []) {
+    const e = m.get(k) || [0, 0]; e[0] += d; e[1] += i; m.set(k, e);
+  }
+  return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => [k, v[0], v[1]]);
+}
+function renderIncome() {
+  const el = $("#incChart");
+  const inc = incomeData();
+  let g = state.incGran || "M";
+  let data = incomeBuckets(inc, g);
+  // Monate zeigen die letzten 24 Monate – liegen alle Erträge weiter zurück, gleich die Jahre zeigen
+  if (!state.incGran && !data.some((r) => r[1] || r[2])) { g = "Y"; data = incomeBuckets(inc, g); }
+  for (const b of document.querySelectorAll("#incSeg button")) b.classList.toggle("on", b.dataset.g === g);
+  const sum = (rows) => rows.reduce((a, r) => a + r[1] + r[2], 0);
+  if (!data.length || !data.some((r) => r[1] || r[2])) {
+    el.innerHTML = `<p class="hint inc-empty">${L("Noch keine Dividenden oder Zinsen.", "No dividends or interest yet.")}</p>`;
+    $("#incHint").textContent = "";
+    return;
+  }
+  const W = el.clientWidth || 400, H = el.clientHeight || 200;
+  const m = { t: 8, r: 6, b: 24, l: 48 };
+  const pos = data.map((r) => Math.max(0, r[1]) + Math.max(0, r[2])), neg = data.map((r) => Math.min(0, r[1]) + Math.min(0, r[2]));
+  const ticks = niceTicks(Math.min(0, ...neg), Math.max(1, ...pos), 3);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const Y = (v) => m.t + (1 - (v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+  const bw = (W - m.l - m.r) / data.length, w = Math.max(2, Math.min(28, bw * 0.68));
+  const X = (k) => m.l + bw * k + (bw - w) / 2;
+  const cD = slotColor(2), cI = slotColor(3);
+  const bars = data.map((r, k) => {
+    let up = 0, dn = 0, out = "";
+    for (const [v, c] of [[r[1], cD], [r[2], cI]]) {
+      if (v > 0) { out += `<rect x="${X(k).toFixed(1)}" y="${Y(up + v).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(up) - Y(up + v)).toFixed(1)}" rx="2" fill="${c}"/>`; up += v; }
+      else if (v < 0) { out += `<rect x="${X(k).toFixed(1)}" y="${Y(dn).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(dn + v) - Y(dn)).toFixed(1)}" rx="2" fill="${c}" opacity=".55"/>`; dn += v; }
+    }
+    return out;
+  }).join("");
+  const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor((W - m.l) / 54))));
+  const lab = (key) => (g === "Y" ? key : new Date(key + "-01T00:00:00").toLocaleDateString(LOCALE, { month: "short", year: "2-digit" }));
+  const xl = data.map((r, k) => (data.length - 1 - k) % every === 0
+    ? `<text class="axis-label" x="${(X(k) + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${lab(r[0])}</text>` : "").join("");
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("Erträge pro Zeitraum", "Income per period")}">
+    ${ticks.map((t) => `<line class="gridline${t === 0 ? " zero" : ""}" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/>
+      <text class="axis-label" x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${state.hide ? "" : compact(t)}</text>`).join("")}
+    ${bars}${xl}
+    <rect class="inc-hover" id="incHover" y="${m.t}" height="${H - m.t - m.b}" width="${bw.toFixed(1)}" style="display:none"/>
+    <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" id="incHit"/>
+  </svg>`;
+  const hit = $("#incHit", el), tip = $("#tip"), hov = $("#incHover", el);
+  const move = (ev) => {
+    const rect = el.getBoundingClientRect();
+    const px = ((ev.clientX - rect.left) / rect.width) * W;
+    const k = Math.max(0, Math.min(data.length - 1, Math.floor((px - m.l) / bw)));
+    const r = data[k];
+    hov.style.display = ""; hov.setAttribute("x", (m.l + bw * k).toFixed(1));
+    tip.innerHTML = `<div class="d">${g === "Y" ? r[0] : new Date(r[0] + "-01T00:00:00").toLocaleDateString(LOCALE, { month: "long", year: "numeric" })}</div>
+      <div class="r"><span><i class="sq sq-div"></i>${L("Dividenden", "Dividends")}</span><b>${amt(r[1])}</b></div>
+      <div class="r"><span><i class="sq sq-int"></i>${L("Zinsen", "Interest")}</span><b>${amt(r[2])}</b></div>`;
+    tip.hidden = false;
+    const tw = tip.offsetWidth;
+    tip.style.left = (ev.clientX + 16 + tw > window.innerWidth ? ev.clientX - tw - 16 : ev.clientX + 16) + "px";
+    tip.style.top = Math.max(8, ev.clientY - 40) + "px";
+  };
+  hit.addEventListener("pointermove", move);
+  hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { hov.style.display = "none"; tip.hidden = true; });
+  // Zusammenfassung: letzte 12 Monate und gesamt
+  const now = new Date(), from = `${now.getFullYear() - 1}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const last12 = sum(inc.filter((r) => r[0] > from)), total = sum(inc);
+  $("#incHint").textContent = L(`Letzte 12 Monate ${amt(last12)} (Ø ${amt(last12 / 12)} pro Monat) · seit Beginn ${amt(total)} · nach Quellen- bzw. Verrechnungssteuer`,
+    `Last 12 months ${amt(last12)} (avg. ${amt(last12 / 12)} per month) · since start ${amt(total)} · after withholding tax`);
+}
+$("#incSeg").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  state.incGran = b.dataset.g;
+  renderIncome();
+};
+
+/* ---------- Nettovermögen (nur im Reiter «Gesamt») ---------- */
+const NET_CATS = () => ({ pension: L("Pensionskasse", "Pension fund"), property: L("Immobilie", "Property"), cash: L("Bargeld / Konto", "Cash / account"),
+  vehicle: L("Fahrzeug", "Vehicle"), other: L("Sonstiges", "Other"), mortgage: L("Hypothek", "Mortgage"), loan: L("Kredit", "Loan"), debt: L("Schulden", "Debt") });
+function renderNet() {
+  const nw = state.overview.networth || { items: [], assets: 0, debts: 0 };
+  const pfv = state.summary.kpis.value || 0;
+  const total = pfv + nw.assets - nw.debts;
+  const cats = NET_CATS();
+  const row = (it) => {
+    const ch = it.prev != null ? it.value - it.prev : null;
+    const chg = ch ? `<small class="${(it.debt ? -ch : ch) >= 0 ? "up" : "down"}">${(it.debt ? -ch : ch) >= 0 ? "+" : "−"}${amt(Math.abs(ch), null, { dec: 0 })} ${L("seit", "since")} ${dateCH(it.prev_date)}</small>` : "";
+    return `<button class="net-row${it.debt ? " debt" : ""}" data-net="${it.id}" title="${L("Bearbeiten oder neuen Stand erfassen", "Edit or record a new balance")}">
+      <span class="nm">${esc(it.name)}<small>${esc(cats[it.category] || it.category)} · ${L("Stand", "as of")} ${it.date ? dateCH(it.date) : "–"}</small></span>
+      <span class="pc">${it.debt ? "−" : ""}${amt(it.value, null, { dec: 0 })}${chg}</span></button>`;
+  };
+  const assets = nw.items.filter((i) => !i.debt), debts = nw.items.filter((i) => i.debt);
+  $("#netBody").innerHTML = `<div class="net-sum">
+      <div><span class="label">${L("Nettovermögen", "Net worth")}</span><b class="${total >= 0 ? "" : "down"}">${amt(total, null, { dec: 0 })}</b></div>
+      <div class="net-parts">
+        <span>${L("Portfolios", "Portfolios")} <b>${amt(pfv, null, { dec: 0 })}</b></span>
+        <span>+ ${L("Vermögen", "Assets")} <b>${amt(nw.assets, null, { dec: 0 })}</b></span>
+        <span>− ${L("Schulden", "Debts")} <b>${amt(nw.debts, null, { dec: 0 })}</b></span>
+      </div></div>`
+    + (nw.items.length ? `<div class="net-list">${assets.map(row).join("")}${debts.map(row).join("")}</div>`
+      : `<p class="hint">${L("Noch keine Posten. Erfasse z.B. dein Pensionskassen-Guthaben (steht auf dem Vorsorgeausweis), eine Immobilie oder deine Hypothek.",
+        "No items yet. Add e.g. your pension fund balance (see your pension statement), a property or your mortgage.")}</p>`);
+  for (const b of $("#netBody").querySelectorAll("[data-net]")) b.onclick = () => openNet(Number(b.dataset.net));
+}
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+let netEdit = null;
+function netHint() {
+  const debt = ["mortgage", "loan", "debt"].includes($("#netCat").value);
+  $("#netValueHint").textContent = debt ? L("Schuld als positiven Betrag eintragen – sie wird abgezogen.", "Enter the debt as a positive amount – it is subtracted.")
+    : L("Aktueller Wert, z.B. Guthaben laut Vorsorgeausweis oder Schätzwert.", "Current value, e.g. balance on your pension statement or an estimate.");
+}
+function openNet(id = null) {
+  const it = id ? (state.overview?.networth?.items || state.netItems || []).find((x) => x.id === id) : null;
+  netEdit = it;
+  $("#netTitle").textContent = it ? it.name : L("Neuer Posten", "New item");
+  $("#netName").value = it ? it.name : "";
+  $("#netCat").value = it ? it.category : "pension";
+  $("#netValue").value = it ? it.value : "";
+  $("#netDate").value = todayIso();
+  $("#netDate").dataset.init = todayIso();
+  $("#netDelete").hidden = !it;
+  $("#netErr").hidden = true;
+  const hist = $("#netHist");
+  hist.hidden = !it;
+  if (it) {
+    hist.innerHTML = `<span class="label">${L("Bisherige Stände", "Previous balances")}</span>` + [...it.values].reverse().map((v) => `<div class="net-hrow">
+      <span>${dateCH(v.date)}</span><b>${amt(v.value)}</b>${it.values.length > 1 ? `<button class="btn icon small" data-vdel="${v.id}" title="${L("Stand löschen", "Delete balance")}" aria-label="${L("Stand löschen", "Delete balance")}">✕</button>` : "<span></span>"}</div>`).join("")
+      + `<p class="hint">${L("Ein neuer Betrag wird als Stand am gewählten Datum gespeichert, die bisherigen bleiben erhalten.", "A new amount is saved as a balance on the chosen date; previous ones are kept.")}</p>`;
+    for (const b of hist.querySelectorAll("[data-vdel]")) b.onclick = () => netCall("/api/networth/value/delete", { value_id: Number(b.dataset.vdel) }, "reopen");
+  }
+  netHint();
+  $("#dlgNet").showModal();
+}
+async function netCall(path, body, keepOpen = false) {
+  try {
+    const r = await api(path, { method: "POST", body });
+    if (state.overview) state.overview.networth = r.networth;
+    state.netItems = r.networth.items;
+    if (!keepOpen) $("#dlgNet").close();
+    else if (keepOpen === "reopen" && netEdit) { const it = r.networth.items.find((x) => x.id === netEdit.id); if (it) { $("#dlgNet").close(); openNet(it.id); } }
+    if (!state.total && r.networth.items.length) { state.total = true; try { localStorage.setItem("fd-total", "1"); } catch {} location.hash = ""; await load(); }
+    else if (state.total && state.summary) { if (!r.networth.items.length && state.portfolios.length < 2) { state.total = false; await load(); } else render(); }
+    return r;
+  } catch (e) { $("#netErr").textContent = e.message; $("#netErr").hidden = false; }
+}
+$("#netCat").onchange = netHint;
+$("#btnNetNew").onclick = () => openNet();
+$("#netSave").onclick = async () => {
+  const name = $("#netName").value.trim(), category = $("#netCat").value, value = Number($("#netValue").value), date = $("#netDate").value;
+  const fail = (m) => { $("#netErr").textContent = m; $("#netErr").hidden = false; };
+  if (!name) return fail(L("Bitte einen Namen eingeben.", "Please enter a name."));
+  if ($("#netValue").value === "" || !(value >= 0)) return fail(L("Bitte einen Betrag (0 oder mehr) eingeben.", "Please enter an amount (0 or more)."));
+  if (!date) return fail(L("Bitte ein Datum wählen.", "Please choose a date."));
+  if (!netEdit) return netCall("/api/networth", { name, category, value, date });
+  const it = netEdit;
+  if (name !== it.name || category !== it.category) {
+    const r = await netCall("/api/networth/update", { id: it.id, name, category }, true);
+    if (!r) return;
+  }
+  if (value !== it.value || date !== $("#netDate").dataset.init) await netCall("/api/networth/value", { id: it.id, value, date });
+  else $("#dlgNet").close();
+};
+$("#netDelete").onclick = async () => {
+  if (!netEdit) return;
+  if (!(await confirmDialog(L(`«${netEdit.name}» löschen?`, `Delete “${netEdit.name}”?`), L("Der Posten und alle seine Stände werden gelöscht.", "The item and all its balances will be deleted.")))) return;
+  netCall("/api/networth/delete", { id: netEdit.id });
+};
 
 /* ---------- Aufteilung ---------- */
 function renderAlloc(s) {
@@ -1472,6 +1724,7 @@ async function loadSettings() {
     $("#setTtl").textContent = L(`automatisch alle ${num(s.price_ttl_h, 1)} Stunden`, `automatically every ${num(s.price_ttl_h, 1)} hours`);
     $("#setLang").value = LANG;
     $("#setNews").checked = s.news !== false;
+    $("#setBench").value = s.benchmark || "";
     a.elements.username.value = s.user || ""; state.user = s.user || "";
     $("#setSessions").textContent = L(`${s.sessions} aktive ${s.sessions === 1 ? "Sitzung" : "Sitzungen"} (angemeldete Browser/Geräte). Sitzungen laufen nach 30 Tagen ab.`,
       `${s.sessions} active ${s.sessions === 1 ? "session" : "sessions"} (signed-in browsers/devices). Sessions expire after 30 days.`);
@@ -1490,6 +1743,7 @@ async function loadSettings() {
     $("#localCard").hidden = !s.local;
     $("#widgetCard").hidden = !!s.local;          // lokal nur über 127.0.0.1 erreichbar: kein Widget möglich
     if (!s.local) { loadWidgets(); widgetScript().catch(() => {}); }
+    loadBackups();
     syncSetTabs();
     state.localStarter = s.local ? s.local.starter : null;
     if (s.local) $("#setLocal").textContent = L(
@@ -1680,7 +1934,9 @@ $("#formGeneral").onsubmit = async (e) => {
   e.preventDefault();
   try {
     const el = e.target.elements;
-    const r = await api("/api/settings", { method: "POST", body: { title: el.title.value, base: el.base.value, lang: el.lang.value, news: el.news.checked } });
+    const bench = el.benchmark.value.trim();
+    const r = await api("/api/settings", { method: "POST", body: { title: el.title.value, base: el.base.value, lang: el.lang.value, news: el.news.checked, benchmark: bench } });
+    const benchNew = bench && bench !== (state.summary?.benchmark?.ticker || "");
     $("#title").textContent = r.title; document.title = r.title;
     if (state.summary) state.summary.title = r.title;
     state.newsOn = r.news;
@@ -1688,7 +1944,8 @@ $("#formGeneral").onsubmit = async (e) => {
     else if (!r.news) $("#news").hidden = true;
     else loadNews(true);
     toast(r.base_changed ? L(`Basiswährung ${r.base} – Wechselkurse werden geladen …`, `Base currency ${r.base} – loading exchange rates …`) : L("Gespeichert", "Saved"), 4000);
-    if (r.base_changed) { await load(); setTimeout(() => load().catch(() => {}), 8000); }
+    if (r.base_changed || benchNew) { await load(); setTimeout(() => load().catch(() => {}), 8000); }
+    else if (!bench && state.summary?.benchmark) await load();
   } catch (ex) { toast(ex.message); }
 };
 $("#formAccount").onsubmit = async (e) => {
@@ -1743,7 +2000,10 @@ async function loadPortfolios() {
   if (!state.portfolios.some((p) => p.id === pid)) pid = state.portfolios[0]?.id;
   state.pid = pid;
   if (state.total == null) { try { state.total = localStorage.getItem("fd-total") === "1"; } catch {} }
-  if (state.portfolios.length < 2) state.total = false;
+  if (state.portfolios.length < 2) {           // «Gesamt» gibt es ab zwei Portfolios oder mit Posten des Nettovermögens
+    try { state.netItems = (await api("/api/networth")).items; } catch { state.netItems = []; }
+    if (!state.netItems.length) state.total = false;
+  }
   renderTabs();
 }
 /* Unterstrich des aktiven Tabs gleitet zum neuen Tab. Das Element wird bei jedem renderTabs() neu eingefügt,
@@ -1765,7 +2025,7 @@ function placeTabInd() {
 function renderTabs() {
   const nav = $("#pfTabs");
   const on = (p) => p.id === state.pid && !state.total;
-  const html = (state.portfolios.length > 1 ? `<span class="pf-tab-wrap ${state.total ? "on" : ""}"><button class="pf-tab pf-total ${state.total ? "on" : ""}" role="tab"
+  const html = (state.portfolios.length > 1 || state.netItems?.length ? `<span class="pf-tab-wrap ${state.total ? "on" : ""}"><button class="pf-tab pf-total ${state.total ? "on" : ""}" role="tab"
       aria-selected="${!!state.total}" id="pfTotal" title="${L("Alle Portfolios zusammen", "All portfolios combined")}">${L("Gesamt", "Total")}</button></span>` : "")
     + state.portfolios.map((p) => `<span class="pf-tab-wrap ${on(p) ? "on" : ""}"><button class="pf-tab ${on(p) ? "on" : ""}" role="tab"
       aria-selected="${on(p)}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : ""}</button><button class="pf-del" data-del="${p.id}" title="${L("Portfolio löschen", "Delete portfolio")}" aria-label="${L("Portfolio löschen", "Delete portfolio")}: ${esc(p.name)}">✕</button></span>`).join("")
@@ -1952,6 +2212,54 @@ $("#restoreFile").onchange = async (e) => {
     await load(); loadSettings();
   } catch (ex) { toast(ex.message, 6000); }
 };
+
+/* ---------- Automatische Sicherungen ---------- */
+const abReason = (r) => ({ auto: L("automatisch", "automatic"), manuell: L("manuell", "manual"), "vor-wiederherstellung": L("vor Wiederherstellung", "before restore") }[r] || r);
+const fileSize = (b) => (b >= 1048576 ? `${num(b / 1048576, 1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+function renderBackups(r) {
+  const f = $("#formAutoBackup");
+  f.elements.mode.value = r.mode; f.elements.keep.value = r.keep;
+  const when = (b) => { const t = b.name.match(/_(\d{6})_/)?.[1] || ""; return `${dateCH(b.date)} ${t.slice(0, 2)}:${t.slice(2, 4)}`; };
+  $("#abList").innerHTML = r.backups.length ? `<div class="table-wrap ab-wrap"><table class="table"><tbody>${r.backups.map((b) => `<tr>
+      <td>${when(b)}<small class="sub">${abReason(b.reason)} · ${fileSize(b.size)}</small></td>
+      <td class="num"><div class="ab-act"><button class="btn small ghost" data-abdl="${esc(b.name)}">${L("Herunterladen", "Download")}</button>
+        <button class="btn small ghost" data-abrs="${esc(b.name)}">${L("Wiederherstellen", "Restore")}</button>
+        <button class="btn icon small" data-abdel="${esc(b.name)}" title="${L("Sicherung löschen", "Delete backup")}" aria-label="${L("Sicherung löschen", "Delete backup")}">✕</button></div></td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="hint">${r.mode === "off" ? L("Automatische Sicherungen sind ausgeschaltet.", "Automatic backups are turned off.")
+      : L("Noch keine Sicherung – die erste entsteht automatisch innerhalb der nächsten Stunden, sobald Daten vorhanden sind.", "No backup yet – the first one is created automatically within the next few hours once there is data.")}</p>`;
+  $("#abFolder").textContent = L(`Ordner: ${r.folder}`, `Folder: ${r.folder}`);
+  for (const b of $("#abList").querySelectorAll("[data-abdl]"))
+    b.onclick = () => download("/api/backups/download?name=" + encodeURIComponent(b.dataset.abdl), b.dataset.abdl.replace(/\.gz$/, "")).catch((e) => toast(e.message));
+  for (const b of $("#abList").querySelectorAll("[data-abrs]")) b.onclick = () => restoreAutoBackup(r.backups.find((x) => x.name === b.dataset.abrs));
+  for (const b of $("#abList").querySelectorAll("[data-abdel]")) b.onclick = async () => {
+    if (!(await confirmDialog(L("Sicherung löschen?", "Delete backup?"), L("Die Datei wird endgültig gelöscht.", "The file will be deleted permanently.")))) return;
+    abCall("/api/backups/delete", { name: b.dataset.abdel });
+  };
+}
+async function loadBackups() {
+  try { renderBackups(await api("/api/backups")); } catch (e) { $("#abList").textContent = e.message; }
+}
+async function abCall(path, body) {
+  try { const r = await api(path, { method: "POST", body }); renderBackups(r); return r; } catch (e) { toast(e.message, 5000); }
+}
+async function restoreAutoBackup(b) {
+  if (!b) return;
+  if (!(await confirmDialog(L(`Sicherung vom ${dateCH(b.date)} wiederherstellen?`, `Restore backup from ${dateCH(b.date)}?`),
+    L("Alle aktuellen Daten werden ersetzt. Der bisherige Stand wird vorher als Sicherung abgelegt.", "All current data will be replaced. The current state is saved as a backup first."),
+    L("Wiederherstellen", "Restore")))) return;
+  const r = await abCall("/api/backups/restore", { name: b.name });
+  if (!r) return;
+  state.pid = null; state.sel.clear();
+  toast(L(`Wiederhergestellt: ${r.counts.portfolios} Portfolios, ${r.counts.transactions} Transaktionen`, `Restored: ${r.counts.portfolios} portfolios, ${r.counts.transactions} transactions`), 5000);
+  await load(); loadSettings();
+}
+$("#formAutoBackup").onsubmit = async (e) => {
+  e.preventDefault();
+  const el = e.target.elements;
+  if (await abCall("/api/backups/settings", { mode: el.mode.value, keep: Number(el.keep.value) })) toast(L("Gespeichert", "Saved"));
+};
+$("#btnAbRun").onclick = async () => { if (await abCall("/api/backups/run", {})) toast(L("Sicherung angelegt", "Backup created")); };
+$("#btnNetSettings").onclick = () => openNet();
 
 /* ---------- Updates ---------- */
 const upd = { st: null, rid: null, action: null, timer: null, fails: 0, since: 0 };

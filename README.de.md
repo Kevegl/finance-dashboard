@@ -15,6 +15,8 @@ Spalten-Zuordnung.
 - Hell/Dunkel-Modus, funktioniert auch auf dem Handy
 - Sparkonten mit Töpfen: Kontoauszüge Schweizer Banken (z.B. ZKB, UBS, PostFinance, Raiffeisen, Will Be) importieren, Zinsen verfolgen und das Guthaben auf Töpfe verteilen
 - Spartipps & Vorsorge: Steuer-Schätzung, 3a-Stand, FIRE-/Pensionsrechner und Fristen (Kanton Zürich)
+- Rendite p.a. (zeitgewichtet und XIRR), Vergleich mit einem Index, Erträge pro Monat/Jahr und Nettovermögen inkl. Pensionskasse und Hypothek
+- Automatische tägliche Sicherungen im Datenordner
 
 Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. Probleme oder Wünsche bitte als
 [Issue](https://github.com/Kevegl/finance-dashboard/issues) melden, siehe [Probleme & Wünsche](#probleme--wünsche).
@@ -67,6 +69,12 @@ importieren, die Zinsen als Wertentwicklung verfolgen und das Guthaben auf Töpf
 verteilen – mit Sparziel und Fortschritt, auch über mehrere Konten hinweg. [Mehr dazu](#sparkonten-und-töpfe)
 
 <img src="docs/screenshots/sparkonten.png" alt="Sparkonten-Portfolio mit Töpfen, Sparzielen und zwei Konten">
+
+**Rendite & Nettovermögen** – zeitgewichtete Rendite und deine persönliche Rendite (XIRR) pro Jahr, Vergleich mit
+einem Index wie dem Welt-ETF `VT`, Dividenden und Zinsen pro Monat sowie dein Nettovermögen inklusive Pensionskasse
+und Hypothek. [Mehr dazu](#rendite-erträge-und-vergleichsindex)
+
+<img src="docs/screenshots/rendite.png" alt="Rendite pro Jahr mit Vergleichsindex, Erträge pro Monat und Nettovermögen">
 
 **Spartipps & Vorsorge** (Glühbirne oben rechts) – Fristen der nächsten Monate, wie viel 3a-Einzahlungen und
 PK-Einkäufe an Steuern sparen, Gemeindevergleich sowie ein FIRE- und Pensionsrechner. Die Angaben im Profil
@@ -332,6 +340,46 @@ Säule 3a haben oft nur einen, verzögert veröffentlichten Kurs pro Handelstag.
 
 Der Container braucht dafür Internetzugang zu `query1.finance.yahoo.com`.
 
+## Rendite, Erträge und Vergleichsindex
+
+Unter dem Verlauf zeigt die Karte **Rendite & Erträge** (in jedem Portfolio und im Reiter *Gesamt*):
+
+- **Rendite p.a. (zeitgewichtet)** – wie sich das angelegte Geld entwickelt hat, ohne Einfluss von Ein- und
+  Auszahlungen. So rechnen auch Fonds und Indizes; die Zahl ist darum direkt vergleichbar.
+- **Deine Rendite p.a. (XIRR, geldgewichtet)** – deine persönliche Jahresrendite: Sie berücksichtigt, wann du wie viel
+  investiert hast. Wer vor einem Anstieg viel einzahlt, liegt hier höher als bei der zeitgewichteten Rendite.
+- **Pro Jahr** – Gewinn in Franken (Wertveränderung ohne Ein- und Auszahlungen) und Rendite jedes Kalenderjahres.
+- **Erträge** – Dividenden und Zinsen pro Monat (letzte 24 Monate) oder pro Jahr als Säulen, nach Quellen- bzw.
+  Verrechnungssteuer, dazu die Summe der letzten 12 Monate.
+
+Unter einem Jahr Laufzeit wird nicht auf ein Jahr hochgerechnet, sondern die Rendite seit Beginn gezeigt. Über dem
+Verlauf steht zudem die zeitgewichtete Rendite des gewählten Zeitraums (1M … Max).
+
+**Vergleichsindex:** Unter *Einstellungen → Allgemein* einen Yahoo-Ticker eintragen, z.B. `VT` (Vanguard Total World),
+`URTH` (MSCI World) oder `CHSPI.SW` (SPI). Der Verlauf zeigt dann eine dritte Linie: was du hättest, wenn du dieselben
+Beträge an denselben Tagen in diesen Index investiert (und wieder entnommen) hättest – umgerechnet in deine
+Basiswährung. Die Rendite-Karte zeigt die Rendite des Index pro Jahr und insgesamt. Am besten einen thesaurierenden
+bzw. breiten ETF wählen; reine Indizes wie `^SSMI` enthalten keine Dividenden.
+
+## Nettovermögen
+
+Im Reiter *Gesamt* rechnet die Karte **Nettovermögen** zu den Portfolios Vermögen ausserhalb dazu und zieht Schulden
+ab: z.B. Pensionskasse (Betrag vom Vorsorgeausweis), Immobilie, ein weiteres Konto oder Fahrzeug, und als Schulden
+Hypothek, Kredit oder Leasing. Die Beträge trägst du selbst ein (*+ Posten*); mit einem neuen Stand und Datum
+bleibt der Verlauf erhalten, und die Liste zeigt die Veränderung seit dem letzten Stand. Ausgeblendete Portfolios und
+Töpfe zählen auch hier nicht mit. Wer nur ein Portfolio hat, erfasst den ersten Posten unter
+*Einstellungen → Allgemein → Portfolios*; danach erscheint der Reiter *Gesamt*.
+
+## Automatische Sicherungen
+
+Das Dashboard legt **täglich** eine Sicherung im Datenordner ab (Unterordner `backups`, bei weiteren Benutzern
+`users/u<Nummer>-backups`) und behält die neuesten 14. Rhythmus (täglich, wöchentlich, aus) und Anzahl stellst du unter
+*Einstellungen → Daten → Automatische Sicherungen* ein; dort lassen sich die Sicherungen auch herunterladen, direkt
+wiederherstellen oder löschen, und *Jetzt sichern* legt sofort eine an. Vor jeder Wiederherstellung (auch aus einer
+hochgeladenen Datei) sichert das Dashboard den bisherigen Stand. Die Dateien sind komprimiertes JSON
+(`.json.gz`) im selben Format wie *Sicherung herunterladen*. Da sie auf demselben Gerät liegen, ersetzen sie keine
+Sicherung an einem anderen Ort (z.B. Proxmox-Backup des Containers oder ab und zu eine heruntergeladene Datei).
+
 ## Wunschanzahl (Ziel pro Position)
 Position anklicken → *Wunschanzahl* eintragen, z.B. 1 BTC oder 100 Anteile VWRA. Schon beim Tippen zeigt der Dialog,
 wie viel noch fehlt und was das zum aktuellen Kurs kostet. In der Tabelle *Positionen* erscheint dann die Spalte
@@ -492,9 +540,9 @@ selben Computer aus erreichbar ist.
 
 ## Einstellungen
 
-Die Einstellungen sind in Reiter gegliedert: *Allgemein* (Titel, Basiswährung, Sprache, News-Ticker, Portfolios),
+Die Einstellungen sind in Reiter gegliedert: *Allgemein* (Titel, Basiswährung, Sprache, Vergleichsindex, News-Ticker, Portfolios, Nettovermögen),
 *Sicherheit* (Konto & Passwort, Zwei-Faktor-Anmeldung, Wiederherstellungscode, Sitzungen), *Benutzer* (nur
-Administrator), *iPhone-Widget*, *Daten* (Sicherung & Wiederherstellung, CSV-Export) und *Updates*. Ein Punkt am Reiter
+Administrator), *iPhone-Widget*, *Daten* (Sicherung & Wiederherstellung, automatische Sicherungen, CSV-Export) und *Updates*. Ein Punkt am Reiter
 *Updates* zeigt eine neue Version an, ein roter Punkt an *Sicherheit* einen fehlenden Wiederherstellungscode. Jeder
 Reiter hat eine eigene Adresse (z.B. `#/einstellungen/updates`).
 

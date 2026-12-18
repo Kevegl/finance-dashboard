@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 import config
 from config import FLOW_TYPES
-from validate import import_problem, sane_price
+from validate import BENCH_RX, import_problem, sane_price
 from store import db_tx, get_setting
 from prices import Series
 import pots as pots_mod
@@ -50,6 +50,47 @@ def day_prices(s, today=None):
     if not ref or cur is None:
         return None
     return ref, cur
+
+
+def ext_flow(t, has_flows):
+    """Geld, das mit einer Transaktion von aussen ins Portfolio fliesst (positiv) bzw. hinausgeht (negativ).
+
+    Mit Ein-/Auszahlungen (Säule 3a, Sparkonten) sind das Einzahlungen, Bezüge und Transfers; Käufe, Zinsen und
+    Dividenden bleiben im Portfolio. Ohne Kontoguthaben (normales Portfolio) ist jeder Kauf eine Einlage und jeder
+    Verkauf, jede Dividende und jeder Zins eine Entnahme; Gebühren zahlt man von aussen."""
+    amt = t["total_base"]
+    if has_flows:
+        if t["type"] == "deposit":
+            return abs(amt)
+        if t["type"] == "withdrawal":
+            return -abs(amt)
+        return amt if t["type"] == "transfer" else 0.0
+    if t["type"] == "buy":
+        return abs(amt)
+    if t["type"] in ("sell",):
+        return -abs(amt)
+    if t["type"] in ("dividend", "interest", "tax"):
+        return -amt
+    if t["type"] == "fee":
+        return abs(amt)
+    return 0.0
+
+
+def monthly_income(txs, kind):
+    """Erträge pro Monat: [[«JJJJ-MM», Dividenden, Zinsen], …] in Basiswährung, jeweils nach Quellen- bzw.
+    Verrechnungssteuer (bei Sparkonten gehört die Steuer zu den Zinsen, sonst zu den Dividenden)."""
+    by = {}
+    for t in txs:
+        if t["type"] not in ("dividend", "interest", "tax"):
+            continue
+        m = by.setdefault(t["date"][:7], [0.0, 0.0])
+        if t["type"] == "interest" or (t["type"] == "tax" and kind == "savings"):
+            m[1] += t["total_base"] if t["type"] == "interest" else -abs(t["total_base"])
+        elif t["type"] == "tax":
+            m[0] -= abs(t["total_base"])
+        else:
+            m[0] += t["total_base"]
+    return [[k, round(v[0], 2), round(v[1], 2)] for k, v in sorted(by.items()) if abs(v[0]) >= 0.005 or abs(v[1]) >= 0.005]
 
 
 def account_key(t):
@@ -338,8 +379,10 @@ def compute_summary(pid):
         while d <= today:
             ds = d.isoformat()
             fx_today = {c: s.at(ds) for c, s in fx_seq.items()}
+            flow = 0.0
             for t in events_by_day.get(ds, []):
                 s = t["asset"]
+                flow += ext_flow(t, has_flows)
                 if has_flows:
                     cash_h += cash_effect(t, t["total_base"])
                     if t["type"] in FLOW_TYPES:
@@ -369,10 +412,13 @@ def compute_summary(pid):
                     px, c = last_px.get(s, (0, config.BASE))
                 r = 1.0 if c == config.BASE else (fx_today.get(c) or 1.0)
                 value += q * (px or 0) * r
+            # [Datum, Wert, investiert bzw. eingezahlt, Geldfluss des Tages] – der Geldfluss (von aussen hinein positiv)
+            # ist die Grundlage für Rendite (zeitgewichtet, XIRR) und den Indexvergleich im Browser
             if has_flows:   # Wert inkl. Konto, Linie "Investiert" = eingezahltes Geld (netto)
-                history.append([ds, round(value + (0.0 if -1.0 < cash_h < 0 else cash_h), 2), round(net_h, 2)])
+                history.append([ds, round(value + (0.0 if -1.0 < cash_h < 0 else cash_h), 2), round(net_h, 2),
+                                round(flow, 2)])
             else:
-                history.append([ds, round(value, 2), round(sum(cost.values()), 2)])
+                history.append([ds, round(value, 2), round(sum(cost.values()), 2), round(flow, 2)])
             d += timedelta(days=1)
         if history and holdings:  # letzter Punkt = aktuelle Bewertung
             history[-1][1] = round(total_value, 2)
@@ -383,7 +429,8 @@ def compute_summary(pid):
             pot_info = pots_mod.pot_state(con, pid, {s: round(a["balance"], 2) for s, a in accounts.items()},
                                           {h["symbol"]: h["name"] for h in holdings})
     pos_value = total_value - (flows["cash"] if flows else 0.0)
-    stale = [m["ticker"] for m in meta.values() if m.get("error")]
+    bench_t = benchmark_ticker()
+    stale = [m["ticker"] for m in meta.values() if m.get("error") and m["ticker"] != bench_t]
     last_ok = max([m["fetched_at"] for m in meta.values() if m.get("fetched_at") and not m.get("error")] or [0])
     # Performance je Kauf seit dem Kaufdatum (in % und als Betrag): heutiger Wert der gekauften Menge gegen den
     # bezahlten Betrag inkl. Gebühren, beides in Basiswährung (wie «Gewinn» bei den Positionen). Ohne aktuellen Kurs
@@ -421,10 +468,47 @@ def compute_summary(pid):
                   trade_fees=sum(t["fee_base"] for t in txs if t["type"] in ("buy", "sell")),
                   fees=sum(t["fee_base"] for t in txs if t["type"] in ("buy", "sell"))
                   + sum(h["acct_fees"] for h in holdings)),
-        holdings=holdings, history=history, tx_perf=tx_perf,
+        holdings=holdings, history=history, tx_perf=tx_perf, income=monthly_income(txs, kind),
         sources=sorted({t["source"] for t in txs}),
         price_errors=stale, fx_missing=fx_missing, invalid_tx=len(invalid_tx),
         basis_missing=sorted(h["symbol"] for h in holdings if h.get("basis_missing")),
         last_refresh=last_ok or None,
         pots=pot_info,
     )
+
+
+# --- Vergleichsindex (z.B. ein Welt-ETF): Tageskurse in Basiswährung für den Vergleich im Verlauf
+def benchmark_ticker():
+    t = (get_setting("benchmark", "") or "").strip()
+    return t if BENCH_RX.match(t) else ""
+
+
+def benchmark_series(start):
+    """Vergleichsindex ab «start» (ISO-Datum) Tag für Tag in Basiswährung: dict(ticker, currency, error, start,
+    values=[…]) – ein Wert pro Kalendertag bis heute (Lücken mit dem letzten Kurs). None ohne gewählten Index."""
+    t = benchmark_ticker()
+    if not t:
+        return None
+    with db_tx() as con:
+        m = con.execute("SELECT currency, error FROM price_meta WHERE ticker=?", (t,)).fetchone()
+        rows = [(r[0], r[1]) for r in con.execute("SELECT date, close FROM prices WHERE ticker=? ORDER BY date", (t,))]
+        ccy = m[0] if m else None
+        fx = None
+        if ccy and ccy != config.BASE:
+            fx = Series([(r[0], r[1]) for r in con.execute("SELECT date, close FROM prices WHERE ticker=? ORDER BY date",
+                                                             (f"{ccy}{config.BASE}=X",))])
+    out = dict(ticker=t, currency=ccy, error=(m[1] if m else None), start=start, values=[])
+    rows = [(d, c) for d, c in rows if isinstance(c, (int, float)) and math.isfinite(c) and c > 0]
+    if not rows or not start or (fx is not None and not fx.v):
+        return out
+    px = Series(rows)
+    d, today = date.fromisoformat(start), date.today()
+    vals = []
+    while d <= today:
+        ds = d.isoformat()
+        p = px.at(ds) if ds >= rows[0][0] else None
+        r = 1.0 if fx is None else fx.lookup(ds)
+        vals.append(round(p * r, 6) if p and r else None)
+        d += timedelta(days=1)
+    out["values"] = vals
+    return out

@@ -686,3 +686,73 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 .auth-log li.bad .ev { color: var(--down); font-weight: 600; }
 .hint.warn, .hint .warn { color: var(--down); }
 @media (max-width: 480px) { .auth-log li .ip { margin-left: 0; } }
+
+/* ---------- Rendite & Erträge, Vergleichsindex ---------- */
+.sw-bench { border-top: 2px dotted var(--s7); }
+.chart .l-bench { fill: none; stroke: var(--s7); stroke-width: 1.6; stroke-dasharray: 1.5 3; stroke-linecap: round; opacity: .95; }
+.range-ret { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
+.range-ret b { font-weight: 600; }
+.perf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.perf-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.perf-tile .label { color: var(--ink-2); font-size: 12.5px; }
+.perf-tile b { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.perf-tile small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.perf-tile.muted b { color: var(--muted); }
+.perf-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: start; }
+.perf-grid h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.perf-years .table-wrap { max-height: 300px; overflow: auto; }
+.perf-years td small.sub { display: block; font-size: 11.5px; }
+.perf-years td.muted { color: var(--muted); }
+.sub-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sub-head h3 { margin: 0; }
+.inc-legend { margin: 0 0 6px; }
+.sq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.sq-div { background: var(--s3); }
+.sq-int { background: var(--s4); }
+.inc-chart { position: relative; height: 200px; }
+.inc-chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.inc-chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.inc-chart .gridline.zero { stroke: var(--border); stroke-width: 1.5; }
+.inc-chart .axis-label { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.inc-chart .inc-hover { fill: var(--ink); opacity: .05; }
+.inc-chart .inc-empty { padding-top: 70px; text-align: center; }
+@media (max-width: 1000px) { .perf-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .perf-stats { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Nettovermögen ---------- */
+.net-sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px 24px;
+  padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
+.net-sum .label { display: block; color: var(--ink-2); font-size: 13px; }
+.net-sum > div > b { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+.net-parts { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--ink-2); font-size: 13px; }
+.net-parts b { color: var(--ink); font-weight: 500; }
+.net-list { display: flex; flex-direction: column; }
+.net-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
+  padding: 10px 6px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer; border-radius: 0; }
+.net-row:last-child { border-bottom: 0; }
+.net-row:hover { background: var(--surface-2); }
+.net-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.net-row .nm small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.net-row .pc { text-align: right; font-weight: 500; white-space: nowrap; }
+.net-row .pc small { display: block; font-weight: 400; font-size: 12px; }
+.net-row.debt .pc { color: var(--down); }
+.net-hist { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.net-hist .label { color: var(--ink-2); font-size: 12.5px; margin-bottom: 2px; }
+.net-hrow { display: grid; grid-template-columns: 1fr auto 32px; gap: 10px; align-items: center; padding: 4px 0;
+  border-bottom: 1px solid var(--border); }
+.net-hrow b { font-weight: 500; }
+
+/* ---------- Automatische Sicherungen ---------- */
+#formAutoBackup { margin-bottom: 10px; }
+.ab-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.ab-wrap .table td { padding: 8px 10px; }
+.ab-wrap td small.sub { display: block; font-size: 12px; }
+.ab-act { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+@media (max-width: 560px) { .ab-act .btn.ghost { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 560px) {
+  .perf-years .table { font-size: 13px; }
+  .perf-years .table th, .perf-years .table td { padding-left: 4px; padding-right: 4px; }
+  .net-row .pc { max-width: 58%; white-space: normal; }
+}
+@media (max-width: 560px) { .net-row .nm { white-space: normal; } }

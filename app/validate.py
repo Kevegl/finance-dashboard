@@ -7,6 +7,8 @@ from config import TX_TYPES
 
 
 DATE_GLOB = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
+# Yahoo-Ticker eines Vergleichsindex, z.B. VT, CHSPI.SW, ^SSMI, BTC-USD
+BENCH_RX = re.compile(r"^[A-Za-z0-9^][A-Za-z0-9.^=\-]{0,23}$")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 

@@ -11,7 +11,7 @@ import config
 import importers
 import local_update
 from config import PRICE_TTL
-from validate import DATE_GLOB, is_iso_date
+from validate import BENCH_RX, DATE_GLOB, is_iso_date
 from store import current_db, db_tx, get_setting, set_setting
 REFRESH_LOCKS = {}                 # Datenbank -> Lock (jeder Benutzer hat eigene Kurse; pro Datenbank eine Aktualisierung)
 REFRESH_LOCKS_GUARD = threading.Lock()
@@ -276,6 +276,9 @@ def needed_tickers(con):
     for c in curs:
         if c and c != config.BASE:
             tickers[f"{c}{config.BASE}=X"] = start
+    bench = (get_setting("benchmark", "") or "").strip()
+    if bench and BENCH_RX.match(bench):            # Vergleichsindex (Einstellungen → Allgemein)
+        tickers.setdefault(bench, start)
     return tickers
 
 

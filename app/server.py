@@ -36,7 +36,7 @@ import importers
 import local_update
 from config import (APP_VERSION, COOKIE, CURRENCIES, DATA_DIR, DOCKER, LANGS, LOCAL, MAX_BODY, PF_KINDS, PRICE_TTL,
     SESSION_DAYS, STATIC, TLS_CERT, TLS_KEY)
-from validate import fnum, import_problem, normalize_tx
+from validate import BENCH_RX, fnum, import_problem, normalize_tx
 from store import (current_uid, db_tx, ensure_asset, get_lang, get_setting, init_db, list_portfolios, make_backup,
     restore_backup, set_setting, spawn, tx_hash, use_user, user_context, with_hashes)
 from muni import MUNI_SOURCES, muni_state, refresh_muni_rates, save_muni_rates
@@ -49,8 +49,10 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
 from prices import refresh_prices
 from news import portfolio_news
-from portfolio import compute_summary
+from portfolio import benchmark_series, compute_summary
 from widget import overview, set_hidden_portfolios, set_hidden_pots, widget_summary
+import backups
+import networth
 import pots
 from uploads import parse_uploaded_files
 from updates import HTTPD, local_update_checker, request_exit, request_update, update_status
@@ -90,6 +92,10 @@ def background_refresher():
                     refresh_prices()
                 except Exception as e:  # noqa: BLE001
                     print("Kurs-Aktualisierung fehlgeschlagen:", e)
+                try:
+                    backups.auto_backup()      # automatische Sicherung, wenn eine fällig ist
+                except Exception as e:  # noqa: BLE001
+                    print("Automatische Sicherung fehlgeschlagen:", e)
                 for canton in MUNI_SOURCES:   # Steuerfüsse höchstens einmal täglich prüfen
                     try:
                         refresh_muni_rates(canton)
@@ -412,6 +418,9 @@ class Handler(BaseHTTPRequestHandler):
         "/api/widget/summary": "_get_widget_summary",
         "/api/widget/tokens": "_get_widget_tokens",
         "/api/overview": "_get_overview",
+        "/api/networth": "_get_networth",
+        "/api/backups": "_get_backups",
+        "/api/backups/download": "_get_backups_download",
     }
 
     POST_ROUTES = {
@@ -452,6 +461,15 @@ class Handler(BaseHTTPRequestHandler):
         "/api/pots/order": "_post_pots",
         "/api/pots/move": "_post_pots",
         "/api/pots/move/delete": "_post_pots",
+        "/api/networth": "_post_networth",
+        "/api/networth/update": "_post_networth",
+        "/api/networth/delete": "_post_networth",
+        "/api/networth/value": "_post_networth",
+        "/api/networth/value/delete": "_post_networth",
+        "/api/backups/settings": "_post_backups",
+        "/api/backups/run": "_post_backups",
+        "/api/backups/restore": "_post_backups",
+        "/api/backups/delete": "_post_backups",
     }
 
     def do_GET(self):
@@ -548,7 +566,61 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- GET-/POST-Endpunkte (über GET_ROUTES/POST_ROUTES aufgerufen)
     def _get_summary(self, path):
-        return self._send(200, compute_summary(self._pid()))
+        s = compute_summary(self._pid())
+        s["benchmark"] = benchmark_series(s["history"][0][0]) if s["history"] else None
+        return self._send(200, s)
+
+    def _get_networth(self, path):
+        with db_tx() as con:
+            return self._send(200, networth.state(con))
+
+    def _post_networth(self, path, body):
+        """Nettovermögen: Posten ausserhalb der Portfolios anlegen, ändern, löschen und neue Stände erfassen."""
+        res = {"ok": True}
+        with db_tx() as con:
+            if path == "/api/networth":
+                res["id"] = networth.create(con, body)
+            elif path == "/api/networth/update":
+                networth.update(con, body)
+            elif path == "/api/networth/delete":
+                networth.delete(con, body)
+            elif path == "/api/networth/value":
+                networth.add_value(con, body)
+            else:
+                networth.delete_value(con, body)
+            res["networth"] = networth.state(con)
+        return self._send(200, res)
+
+    def _get_backups(self, path):
+        return self._send(200, dict(backups.get_config(), backups=backups.list_backups(),
+                                    folder=str(backups.backup_dir())))
+
+    def _get_backups_download(self, path):
+        name = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name") or [""])[0]
+        try:
+            data = json.dumps(backups.read_backup(name), ensure_ascii=False, separators=(",", ":"))
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+        fname = name[:-3]                                          # ohne .gz: direkt wiederherstellbar
+        return self._send(200, data, "application/json; charset=utf-8",
+                          extra={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+    def _post_backups(self, path, body):
+        """Automatische Sicherungen: Rhythmus und Anzahl, jetzt sichern, wiederherstellen, löschen."""
+        res = {}
+        if path == "/api/backups/settings":
+            backups.set_config(body.get("mode"), body.get("keep"))
+        elif path == "/api/backups/run":
+            res["name"] = backups.write_backup("manuell")
+        elif path == "/api/backups/restore":
+            data = backups.read_backup(body.get("name"))
+            backups.write_backup("vor-wiederherstellung")
+            res["counts"] = restore_backup(data)
+            spawn(refresh_prices)
+        else:
+            backups.delete_backup(body.get("name"))
+        return self._send(200, dict(res, **backups.get_config(), backups=backups.list_backups(),
+                                    folder=str(backups.backup_dir())))
 
     def _get_transactions(self, path):
         with db_tx() as con:
@@ -581,6 +653,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "recovery": bool(get_setting("auth_recovery_hash")), "https": bool(TLS_CERT and TLS_KEY),
                                 "price_ttl_h": round(PRICE_TTL / 3600, 1),
                                 "lang": get_lang(), "news": get_setting("news", "1") == "1",
+                                "benchmark": get_setting("benchmark", "") or "",
                                 "local": {"data_dir": str(DATA_DIR), "version": APP_VERSION,
                                           "starter": local_starter()} if LOCAL and admin else None})
 
@@ -883,16 +956,22 @@ class Handler(BaseHTTPRequestHandler):
         changed = base != config.BASE
         lang = body.get("lang") if body.get("lang") in LANGS else get_lang()
         news = "1" if body.get("news", get_setting("news", "1") == "1") else "0"
+        old_bench = bench = get_setting("benchmark", "") or ""
+        if "benchmark" in body:                  # Vergleichsindex (Yahoo-Ticker), leer = keiner
+            bench = str(body.get("benchmark") or "").strip()
+            if bench and not BENCH_RX.match(bench):
+                raise ValueError("Ungültiger Ticker für den Vergleichsindex")
         with db_tx() as con:
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('title',?)", (title,))
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('base_ccy',?)", (base,))
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('lang',?)", (lang,))
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('news',?)", (news,))
+            con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('benchmark',?)", (bench,))
         config.BASE = base
-        if changed:   # Wechselkurse für die neue Basiswährung laden
+        if changed or (bench and bench != old_bench):   # Wechselkurse bzw. Kurse des Vergleichsindex laden
             spawn(refresh_prices)
         return self._send(200, {"title": title, "base": base, "base_changed": changed,
-                                "lang": lang, "news": news == "1"})
+                                "lang": lang, "news": news == "1", "benchmark": bench})
 
     def _post_portfolios(self, path, body):
         name = (body.get("name") or "").strip()[:40] or "Neues Portfolio"
@@ -953,7 +1032,10 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True, "reset": last})
 
     def _post_restore(self, path, body):
-        counts = restore_backup(body.get("backup"))
+        data = body.get("backup")
+        if isinstance(data, dict) and data.get("app") == "finance-dashboard" and data.get("portfolios"):
+            backups.write_backup("vor-wiederherstellung")    # bisherigen Stand aufbewahren
+        counts = restore_backup(data)
         spawn(refresh_prices)
         return self._send(200, counts)
 

@@ -14,6 +14,8 @@ statements from **Swiss banks** (savings accounts with pots).
 - Savings accounts with pots: import Swiss bank statements (e.g. ZKB, UBS, PostFinance, Raiffeisen, Will Be), track interest and split the balance into pots
 - Light/dark mode, works on phones too
 - Savings tips & retirement: tax estimate, pillar 3a status, FIRE and pension calculators, deadlines (canton of Zurich)
+- Return p.a. (time-weighted and XIRR), comparison with a benchmark index, income per month/year and net worth incl. pension fund and mortgage
+- Automatic daily backups in the data folder
 - UI in German and English
 
 More features are planned, e.g. imports from further brokers and 3a providers. Please report problems or wishes as an
@@ -69,6 +71,12 @@ banks, track the interest as performance and split the balance into pots such as
 with a savings goal and progress, even across several accounts. [More](#savings-accounts-and-pots)
 
 <img src="docs/screenshots/sparkonten.png" alt="Savings portfolio with pots, savings goals and two accounts">
+
+**Returns & net worth** – time-weighted return and your personal return (XIRR) per year, comparison with an index
+such as the world ETF `VT`, dividends and interest per month, and your net worth including pension fund and mortgage.
+[More](#returns-income-and-benchmark)
+
+<img src="docs/screenshots/rendite.png" alt="Return per year with benchmark, income per month and net worth">
 
 **Savings tips & retirement** (light bulb at the top right) – deadlines for the coming months, how much 3a payments
 and pension-fund buy-ins save in taxes, municipality comparison, and a FIRE and pension calculator. The data in your
@@ -345,6 +353,44 @@ publish only one price per trading day, and with a delay.
 
 The server needs internet access to `query1.finance.yahoo.com` for this.
 
+## Returns, income and benchmark
+
+Below the chart, the **Returns & income** card (in every portfolio and in the *Total* tab) shows:
+
+- **Return p.a. (time-weighted)** – how the invested money performed, without the effect of deposits and withdrawals.
+  Funds and indices are measured the same way, so the figure is directly comparable.
+- **Your return p.a. (XIRR, money-weighted)** – your personal annual return: it accounts for when and how much you
+  invested. Paying in a lot before a rise puts it above the time-weighted return.
+- **Per year** – gain in your currency (change in value excluding deposits and withdrawals) and the return of each
+  calendar year.
+- **Income** – dividends and interest per month (last 24 months) or per year as bars, after withholding tax, plus the
+  total of the last 12 months.
+
+With less than a year of history the return since the start is shown instead of an annual figure. Above the chart the
+time-weighted return of the selected period (1M … Max) is shown as well.
+
+**Benchmark:** enter a Yahoo ticker under *Settings → General*, e.g. `VT` (Vanguard Total World), `URTH` (MSCI World)
+or `CHSPI.SW` (SPI). The chart then shows a third line: what you would have if you had invested (and withdrawn) the
+same amounts on the same days in this index – converted into your base currency. The returns card shows the index
+return per year and overall. Prefer an accumulating or broad ETF; plain indices such as `^SSMI` exclude dividends.
+
+## Net worth
+
+In the *Total* tab the **Net worth** card adds assets outside your portfolios and subtracts debts: e.g. pension fund
+(amount from your pension statement), property, another account or a vehicle, and as debts a mortgage, loan or
+leasing. You enter the amounts yourself (*+ Item*); recording a new balance with a date keeps the history, and the list
+shows the change since the previous balance. Hidden portfolios and pots are excluded here too. With only one
+portfolio, add the first item under *Settings → General → Portfolios*; the *Total* tab then appears.
+
+## Automatic backups
+
+The dashboard stores a backup in the data folder **every day** (subfolder `backups`, for other users
+`users/u<number>-backups`) and keeps the newest 14. Set the frequency (daily, weekly, off) and the number under
+*Settings → Data → Automatic backups*; there you can also download, restore directly or delete backups, and *Back up
+now* creates one immediately. Before every restore (also from an uploaded file) the dashboard saves the current state.
+The files are compressed JSON (`.json.gz`) in the same format as *Download backup*. As they live on the same device,
+they do not replace a backup elsewhere (e.g. a Proxmox backup of the container or a downloaded file now and then).
+
 ## Target quantity (goal per holding)
 Click a holding → enter a *Target quantity*, e.g. 1 BTC or 100 units of VWRA. While you type, the dialog shows how
 much is missing and what it costs at the current price. The *Holdings* table then gets a *To target* column with the
@@ -493,9 +539,9 @@ available, because the dashboard is reachable only from the same computer.
 
 ## Settings
 
-The settings are split into tabs: *General* (title, base currency, language, news ticker, portfolios), *Security*
+The settings are split into tabs: *General* (title, base currency, language, benchmark, news ticker, portfolios, net worth), *Security*
 (account & password, two-factor sign-in, recovery code, sessions), *Users* (administrator only), *iPhone widget*,
-*Data* (backup & restore, CSV export) and *Updates*. A dot on the *Updates* tab marks a new version, a red dot on
+*Data* (backup & restore, automatic backups, CSV export) and *Updates*. A dot on the *Updates* tab marks a new version, a red dot on
 *Security* a missing recovery code. Each tab has its own address (e.g. `#/einstellungen/updates`).
 
 ## Language & news ticker

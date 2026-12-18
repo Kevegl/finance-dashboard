@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 import config
 from config import CTX, CURRENCIES, DATA_DIR, DB_PATH, LANGS, USERS_DIR
-from validate import is_iso_date, sane_price
+from validate import DATE_GLOB, is_iso_date, sane_price
 
 DB_LOCK = threading.RLock()
 
@@ -134,6 +134,8 @@ BACKUP_TABLES = {
     "targets": ["portfolio_id", "symbol", "quantity"],
     "pots": ["id", "portfolio_id", "name", "target", "sort"],
     "pot_moves": ["id", "portfolio_id", "date", "account", "from_pot", "to_pot", "amount", "note"],
+    "networth_items": ["id", "name", "category", "sort"],
+    "networth_values": ["id", "item_id", "date", "value"],
 }
 
 
@@ -159,7 +161,8 @@ def restore_backup(data):
         raise ValueError("Die Sicherung enthält keine Portfolios.")
     counts = {}
     with db_tx() as con:
-        for table in ("transactions", "assets", "portfolios", "prices", "price_meta", "targets", "pots", "pot_moves"):
+        for table in ("transactions", "assets", "portfolios", "prices", "price_meta", "targets", "pots", "pot_moves",
+                      "networth_items", "networth_values"):
             con.execute(f"DELETE FROM {table}")
         for table, cols in BACKUP_TABLES.items():
             src_cols = data.get(table + "_columns") or cols
@@ -176,6 +179,9 @@ def restore_backup(data):
                   and isinstance(r[0], str) and is_iso_date(r[1]) and sane_price(r[2]) is not None]
         con.executemany("INSERT OR REPLACE INTO prices(ticker, date, close) VALUES (?,?,?)", prices)
         counts["prices"] = len(prices)
+        # Nettovermögen: nur Stände mit Datum und endlichem Betrag behalten
+        con.execute("""DELETE FROM networth_values WHERE typeof(value) NOT IN ('real','integer') OR value != value
+                       OR abs(value) > 1e12 OR date NOT GLOB ?""", (DATE_GLOB,))
         if "kind" not in (data.get("portfolios_columns") or []):   # ältere Sicherung ohne Portfolio-Typ
             con.execute("""UPDATE portfolios SET kind='3a' WHERE id IN (SELECT DISTINCT portfolio_id FROM transactions
                            WHERE type IN ('deposit','withdrawal','transfer'))""")
@@ -240,6 +246,14 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT, portfolio_id INTEGER NOT NULL, date TEXT NOT NULL,
             account TEXT NOT NULL, from_pot INTEGER, to_pot INTEGER, amount REAL NOT NULL, note TEXT DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS networth_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'other',
+            sort INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS networth_values (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL, date TEXT NOT NULL, value REAL NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_nw_item ON networth_values(item_id, date);
         """)
         # Migration: Mehrere Portfolios (portfolio_id + Eindeutigkeit des Import-Hashes pro Portfolio)
         cols = [r[1] for r in con.execute("PRAGMA table_info(transactions)")]

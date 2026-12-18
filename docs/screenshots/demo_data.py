@@ -56,7 +56,7 @@ def main():
                 time.sleep(0.3)
         code = (data / "setup-code.txt").read_text(encoding="ascii").strip()   # Einrichtungscode des Servers
         call("/api/setup", {"username": USER, "password": PASSWORD, "lang": "de", "setup_code": code})
-        call("/api/settings", {"title": "Mein Portfolio", "base": "CHF", "lang": "de", "news": False})
+        call("/api/settings", {"title": "Mein Portfolio", "base": "CHF", "lang": "de", "news": False, "benchmark": "VT"})
         pf = call("/api/portfolios")[0]
         call("/api/portfolios/rename", {"id": pf["id"], "name": "Depot"})
         for f in ("ibkr_activity_statement.csv", "relai_beispiel.csv", "relai_deutsch.csv", "generisch_beispiel.csv"):
@@ -91,6 +91,11 @@ def main():
             for acc, amount in moves:
                 call("/api/pots/move", {"portfolio": ps, "account": acc, "from": "free", "to": pot,
                                         "amount": amount})
+        # Nettovermögen (erfunden): Pensionskasse mit zwei Ständen, Konto, Darlehen
+        pk = call("/api/networth", {"name": "Pensionskasse", "category": "pension", "value": 48200, "date": "2025-01-15"})["id"]
+        call("/api/networth/value", {"id": pk, "value": 53900, "date": "2026-01-20"})
+        call("/api/networth", {"name": "Privatkonto", "category": "cash", "value": 6400, "date": date.today().isoformat()})
+        call("/api/networth", {"name": "Autoleasing", "category": "loan", "value": 9800, "date": "2026-06-30"})
         time.sleep(1)
     finally:
         proc.terminate()
@@ -126,8 +131,12 @@ def fake_prices(db_path):
         pts = [(first, pts[0][1] * 0.97)] + pts + [(today, pts[-1][1] * g)]
         series[t] = pts
     series.update(fx)
+    series["VT"] = [(first, 98.0), (date(2024, 12, 31), 118.0), (today, 131.0)]   # Vergleichsindex (erfunden)
+    cur["VT"] = "USD"
     for t, pts in series.items():
         vol = 0.025 if t.startswith("BTC") else 0.006 if "=X" not in t else 0.002
+        if t == "VT":
+            vol = 0.004
         noise, rows, d = 0.0, [], first
         while d <= today:
             if d.weekday() < 5 or t.startswith("BTC"):

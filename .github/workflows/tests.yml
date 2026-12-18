@@ -28,6 +28,8 @@ jobs:
         run: python tests/calc_unit.py
       - name: 3a-Ziel (gestaffelter Bezug, verschiedene Alter)
         run: node tests/plan_3a.js
+      - name: Rendite (zeitgewichtet, XIRR), Index, Erträge
+        run: node tests/perf_calc.js
       - name: Signaturprüfung des Update-Dienstes
         run: python tests/update_verify.py
       - name: Server-Modus mit Beispiel-CSV
@@ -36,6 +38,8 @@ jobs:
         run: python tests/multi_user.py
       - name: iPhone-Widget (Lese-Token, Kennzahlen)
         run: python tests/widget_api.py
+      - name: Nettovermögen, Vergleichsindex und automatische Sicherungen
+        run: python tests/networth_backup.py
       - name: Windows-Zertifikate neu einlesen (Regressionstest)
         run: python tests/cert_refresh.py
       - name: QR-Code-Generator (Rundlauf mit OpenCV, nur zum Testen installiert)

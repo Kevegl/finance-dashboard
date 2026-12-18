@@ -220,11 +220,13 @@ class Launcher:
                     time.sleep(0.25)
             if f.exists():
                 left.append(name)
-        users = self.data / "users"                      # Datenbanken weiterer Benutzer
-        if users.is_dir():
-            shutil.rmtree(users, ignore_errors=True)
-            if users.exists():
-                left.append("users")
+        # Datenbanken weiterer Benutzer (inkl. deren automatischer Sicherungen) und Sicherungen des Administrators
+        for folder in ("users", "backups"):
+            d = self.data / folder
+            if d.is_dir():
+                shutil.rmtree(d, ignore_errors=True)
+                if d.exists():
+                    left.append(folder)
         for name in ("server.log", "server.log.1"):       # Protokoll des Servers (vom beendeten Kindprozess)
             try:
                 (lu.local_dir(self.data) / name).unlink(missing_ok=True)

@@ -63,6 +63,8 @@ def main():
                                    "currency": "CHF"})
         assert len(call("/api/transactions")) == 1
         assert (Path(data) / "finance.db").is_file()
+        backup = call("/api/backups/run", {})["name"]          # automatische Sicherungen enthalten dieselben Daten
+        assert (Path(data) / "backups" / backup).is_file(), backup
 
         lau.open_recovery()
         assert opened == [base + "/#/passwort-vergessen"], opened
@@ -92,6 +94,7 @@ def main():
         assert opened[-1] == base + "/", opened
         call("/api/setup", {"username": "neu", "password": "neuesPasswort1"})
         assert call("/api/transactions") == [], "alte Daten sind noch vorhanden"
+        assert not (Path(data) / "backups").exists(), "alte Sicherungen sind noch vorhanden"
         print("✓ «Neu beginnen» löscht alle Daten und startet ein leeres Dashboard", flush=True)
     finally:
         lau.request_stop()

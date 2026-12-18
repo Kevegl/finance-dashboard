@@ -136,11 +136,18 @@ def main():
         gast("/api/register", {"username": "bert", "password": "bertbert1"})
         assert gast("/api/settings")["admin"] is False
 
+        # Sicherungen liegen pro Benutzer getrennt und verschwinden mit dem Benutzer
+        anna_bk = anna("/api/backups/run", {})["name"]
+        assert Path(data, "users", "u1-backups", anna_bk).is_file(), anna_bk
+        assert anna_bk not in [b["name"] for b in admin("/api/backups")["backups"]]
+        anna("/api/backups/download?name=" + anna_bk)
+        admin("/api/backups/download?name=" + anna_bk, expect=400)
         # Löschen: Daten und Sitzungen weg
         admin("/api/users/delete", {"id": 0}, expect=400)
         admin("/api/users/delete", {"id": 1})
         anna("/api/settings", expect=401)
         assert not Path(data, "users", "u1.db").exists()
+        assert not Path(data, "users", "u1-backups").exists(), "Sicherungen des gelöschten Benutzers"
         anna("/api/login", {"username": "anna b.", "password": "neuneuneu1"}, expect=401)
         assert [u["username"] for u in admin("/api/users")["users"]] == ["Admin", "bert"]
         assert admin("/api/settings")["transactions"] == n_admin

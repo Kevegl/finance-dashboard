@@ -51,6 +51,13 @@ const { chromium } = require("playwright");
       await p.setViewportSize({ width: 1280, height: 1150 });
       await p.goto(B + "/#/vorsorge"); await settle(p, 2500);
       await p.screenshot({ path: `${out}/spartipps.png` });
+      // Reiter «Gesamt»: Rendite & Erträge und Nettovermögen
+      await p.goto(B + "/"); await settle(p, 800);
+      await p.click("#pfTotal"); await settle(p);
+      const pr = await p.locator("#perfCard").boundingBox(), nc = await p.locator("#netCard").boundingBox();
+      await p.screenshot({ path: `${out}/rendite.png`, fullPage: true,
+        clip: { x: pr.x - 16, y: pr.y - 16, width: pr.width + 32, height: nc.y + nc.height - pr.y + 32 } });
+      await p.click("text=Depot"); await settle(p, 800);
     }
   }
   const m = await page({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,

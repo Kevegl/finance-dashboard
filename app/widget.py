@@ -6,8 +6,9 @@ import time
 from datetime import date, timedelta
 
 import config
+import networth
 import pots as pots_mod
-from portfolio import compute_summary
+from portfolio import benchmark_series, compute_summary
 from store import db_tx, get_setting, json_setting, list_portfolios, set_setting
 
 HISTORY_DAYS = 365          # Verlauf: letzte 12 Monate …
@@ -105,17 +106,20 @@ def _step_daily(steps, first, today):
 
 
 def _daily(rows, first, today):
-    """Verlauf eines Portfolios Tag für Tag ab «first»: vor dem ersten Eintrag 0, Lücken mit dem letzten Stand."""
-    vals, costs = [], []
+    """Verlauf eines Portfolios Tag für Tag ab «first»: vor dem ersten Eintrag 0, Lücken mit dem letzten Stand.
+    Geldflüsse (4. Spalte) zählen nur an ihrem Tag."""
+    vals, costs, flows = [], [], []
     by_day = {r[0]: r for r in rows}
     last = None
     d = first
     while d <= today:
-        last = by_day.get(d.isoformat(), last)
+        row = by_day.get(d.isoformat())
+        last = row or last
         vals.append(_num(last[1] or 0.0) if last else 0.0)
         costs.append(_num(last[2] or 0.0) if last else 0.0)
+        flows.append(_num(row[3] or 0.0) if row and len(row) > 3 else 0.0)
         d += timedelta(days=1)
-    return vals, costs
+    return vals, costs, flows
 
 
 def overview():
@@ -136,15 +140,18 @@ def overview():
                           dividends=_num(k.get("dividends")), interest=_num(k.get("interest")),
                           taxes=_num(k.get("taxes")), realized=_num(k.get("realized")), count=k.get("count") or 0,
                           pots=[dict(t, hidden=t["id"] in hidden_p) for t in _pot_steps(s, p["id"])],
-                          rows=s.get("history") or []))
+                          income=s.get("income") or [], rows=s.get("history") or []))
     starts = [date.fromisoformat(i["rows"][0][0]) for i in items if i["rows"]]
     first, today = (min(starts) if starts else date.today()), date.today()
     for i in items:
-        i["hist_value"], i["hist_cost"] = _daily(i.pop("rows"), first, today)
+        i["hist_value"], i["hist_cost"], i["hist_flow"] = _daily(i.pop("rows"), first, today)
         for t in i["pots"]:
             t["hist"] = _step_daily(t.pop("steps"), first, today)
+    with db_tx() as con:
+        nw = networth.state(con)
     return dict(base=config.BASE, title=get_setting("title", "Portfolio"), prices_at=int(last_refresh) or None,
-                start=first.isoformat(), portfolios=items)
+                start=first.isoformat(), portfolios=items, networth=nw,
+                benchmark=benchmark_series(first.isoformat()) if items else None)
 
 
 def widget_summary():

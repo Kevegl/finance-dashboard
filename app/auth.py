@@ -5,6 +5,7 @@ import hmac
 import os
 import re
 import secrets
+import shutil
 import sqlite3
 import struct
 import threading
@@ -331,6 +332,8 @@ def _remove_db_files(uid):
             base.with_name(base.name + suffix).unlink()
         except FileNotFoundError:
             pass
+    # automatische Sicherungen des Benutzers (siehe backups.py) gehören ebenfalls ihm
+    shutil.rmtree(base.with_name(f"u{int(uid)}-backups"), ignore_errors=True)
 
 
 def delete_user(uid):

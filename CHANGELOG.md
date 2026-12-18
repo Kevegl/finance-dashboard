@@ -6,6 +6,23 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 ## 1.11.0
 
 ### Neu
+- **Rendite p.a.:** Neue Karte *Rendite & Erträge* in jedem Portfolio und im Reiter *Gesamt* mit der zeitgewichteten
+  Rendite (ohne Einfluss von Ein- und Auszahlungen, vergleichbar mit Fonds) und deiner persönlichen, geldgewichteten
+  Rendite (XIRR), dazu Gewinn und Rendite pro Kalenderjahr. Über dem Verlauf steht die Rendite des gewählten
+  Zeitraums (1M … Max).
+- **Vergleichsindex:** Unter *Einstellungen → Allgemein* lässt sich ein Yahoo-Ticker (z.B. `VT`, `URTH`, `CHSPI.SW`)
+  wählen. Der Verlauf zeigt dann, was dieselben Ein- und Auszahlungen in diesem Index ergeben hätten (in
+  Basiswährung), die Rendite-Karte die Index-Rendite pro Jahr und insgesamt.
+- **Erträge im Zeitverlauf:** Dividenden und Zinsen pro Monat (letzte 24 Monate) oder pro Jahr als Säulen, nach
+  Quellen- bzw. Verrechnungssteuer, mit Summe der letzten 12 Monate.
+- **Nettovermögen:** Im Reiter *Gesamt* lassen sich Vermögen ausserhalb der Portfolios (Pensionskasse, Immobilie,
+  Konto, Fahrzeug) und Schulden (Hypothek, Kredit) mit Stand und Datum erfassen; neue Stände ergänzen den Verlauf.
+  Mit nur einem Portfolio erscheint der Reiter *Gesamt*, sobald ein Posten erfasst ist (*Einstellungen → Allgemein*).
+- **Automatische Sicherungen:** Das Dashboard sichert täglich (einstellbar: wöchentlich oder aus) in den Datenordner
+  und behält die neuesten 14 (einstellbar 1–365). Unter *Einstellungen → Daten* lassen sie sich herunterladen,
+  direkt wiederherstellen oder löschen; *Jetzt sichern* legt sofort eine an. Vor jeder Wiederherstellung wird der
+  bisherige Stand gesichert. Sicherungen weiterer Benutzer liegen getrennt und werden mit dem Benutzer bzw. beim
+  lokalen «Neu beginnen» gelöscht.
 - **Gültigkeit des Widget-Zugangs selbst wählen:** Unter *Einstellungen → iPhone-Widget* lässt sich einstellen, wie
   lange ein Widget-Zugang gilt – eine beliebige Anzahl Tage (1–3650, Standard weiterhin 30) oder unbegrenzt. Die
   Einstellung gilt pro Benutzer und auch für bereits angemeldete Widgets (gerechnet ab ihrer Anmeldung). Ein
@@ -30,7 +47,12 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - Ein Passwort, das nicht als Text ankommt, ergibt eine klare Fehlermeldung statt eines Serverfehlers.
 
 ### Technisch
-- Keine Datenbankänderung: «unbegrenzt» wird als Ablaufdatum 31.12.9999 gespeichert, ein Rollback auf 1.10.0 mit
+- Neue Tabellen `networth_items` und `networth_values` (nur additiv, auch in der Sicherung); der Verlauf in
+  `/api/summary` hat eine 4. Spalte (Geldfluss des Tages), dazu `income` und `benchmark`. Neue Endpunkte
+  `/api/networth…` und `/api/backups…`; Rendite-Berechnung im Browser in `app/static/perf.js`.
+- Tests: `tests/networth_backup.py` (Index, Erträge, Nettovermögen, Sicherungen) und `tests/perf_calc.js`
+  (zeitgewichtete Rendite, XIRR, Index, Erträge), beide auch in GitHub Actions.
+- «unbegrenzt» beim Widget wird als Ablaufdatum 31.12.9999 gespeichert. Ein Rollback auf 1.10.0 mit
   derselben Datenbank bleibt möglich.
 
 ## 1.10.0

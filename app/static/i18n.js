@@ -250,6 +250,61 @@ const EN = {
   "Nach Updates suchen": "Check for updates",
   "Vorherige Version wiederherstellen": "Restore previous version",
   "Protokoll des letzten Laufs": "Log of the last run",
+  // Rendite & Erträge, Vergleichsindex
+  "Rendite & Erträge": "Returns & income",
+  "Rendite ohne Einfluss von Ein- und Auszahlungen – vergleichbar mit Fonds und Index.": "Returns without the effect of deposits and withdrawals – comparable with funds and indices.",
+  "Pro Jahr": "Per year",
+  "Jahr": "Year",
+  "Gewinn": "Gain",
+  "Rendite": "Return",
+  "Wertveränderung ohne Ein- und Auszahlungen": "Change in value excluding deposits and withdrawals",
+  "Zeitgewichtete Rendite im Jahr": "Time-weighted return in the year",
+  "Erträge": "Income",
+  "Monate": "Months",
+  "Jahre": "Years",
+  "Dividenden": "Dividends",
+  "Zinsen": "Interest",
+  "Vergleichsindex (Yahoo-Ticker)": "Benchmark (Yahoo ticker)",
+  "z.B. VT": "e.g. VT",
+  "Im Verlauf und bei der Rendite pro Jahr erscheint dieser Index zum Vergleich – als hättest du dieselben Beträge an denselben Tagen in ihn investiert. Leer = kein Vergleich.":
+    "This index appears in the chart and the yearly returns for comparison – as if you had invested the same amounts on the same days in it. Empty = no comparison.",
+  "SMI (CHF, ohne Dividenden)": "SMI (CHF, without dividends)",
+  "S&P 500 (USD, ohne Dividenden)": "S&P 500 (USD, without dividends)",
+  // Nettovermögen
+  "Nettovermögen": "Net worth",
+  "Portfolios plus Vermögen ausserhalb (z.B. Pensionskasse, Immobilie) minus Schulden (z.B. Hypothek). Die Beträge trägst du selbst ein.":
+    "Portfolios plus assets outside them (e.g. pension fund, property) minus debts (e.g. mortgage). You enter the amounts yourself.",
+  "+ Posten": "+ Item",
+  "Neuer Posten": "New item",
+  "Kategorie": "Category",
+  "z.B. Pensionskasse, Wohnung, Hypothek": "e.g. pension fund, flat, mortgage",
+  "Vermögen": "Assets",
+  "Schulden": "Debts",
+  "Pensionskasse / Freizügigkeit": "Pension fund / vested benefits",
+  "Immobilie": "Property",
+  "Bargeld / weiteres Konto": "Cash / other account",
+  "Fahrzeug": "Vehicle",
+  "Sonstiges Vermögen": "Other assets",
+  "Hypothek": "Mortgage",
+  "Kredit / Darlehen": "Loan",
+  "Sonstige Schulden": "Other debts",
+  "Schulden als positiven Betrag eintragen.": "Enter debts as a positive amount.",
+  "Stand per": "As of",
+  "Posten löschen": "Delete item",
+  "Vermögen ausserhalb der Portfolios (Pensionskasse, Immobilie) und Schulden (Hypothek) erscheinen im Reiter «Gesamt» als Nettovermögen.":
+    "Assets outside the portfolios (pension fund, property) and debts (mortgage) appear as net worth in the “Total” tab.",
+  "Nettovermögen: Posten erfassen …": "Net worth: add item …",
+  // Automatische Sicherungen
+  "Automatische Sicherungen": "Automatic backups",
+  "Das Dashboard legt regelmässig eine Sicherung im Datenordner ab und behält die neuesten. Vor jeder Wiederherstellung sichert es zusätzlich den bisherigen Stand.":
+    "The dashboard regularly stores a backup in the data folder and keeps the newest ones. Before every restore it also saves the current state.",
+  "Rhythmus": "Frequency",
+  "Täglich": "Daily",
+  "Wöchentlich": "Weekly",
+  "Aus": "Off",
+  "Behalten": "Keep",
+  "Anzahl automatischer Sicherungen": "Number of automatic backups",
+  "Jetzt sichern": "Back up now",
 };
 
 const EN_HTML = {
@@ -349,6 +404,14 @@ const EN_ERR = {
   "Rückgängig nicht möglich: Auf dem Konto liegt nicht mehr genug Guthaben.": "Cannot undo: the account no longer has enough balance.",
   "Kein Sparkonto-Portfolio": "Not a savings portfolio",
   "Portfolio nicht gefunden": "Portfolio not found",
+  "Ungültiger Ticker für den Vergleichsindex": "Invalid ticker for the benchmark",
+  "Ungültige Kategorie": "Invalid category",
+  "Posten nicht gefunden": "Item not found",
+  "Stand nicht gefunden": "Balance not found",
+  "Der letzte Stand kann nicht gelöscht werden – lösche stattdessen den Posten.": "The last balance cannot be deleted – delete the item instead.",
+  "Ungültiger Rhythmus für Sicherungen": "Invalid backup frequency",
+  "Anzahl Sicherungen: 1 bis 365": "Number of backups: 1 to 365",
+  "Sicherung nicht gefunden": "Backup not found",
   "Kontoauszug nicht erkannt (Spalten 'Buchungsdatum', 'Buchungstext' und 'Betrag' fehlen).":
     "Bank statement not recognised (columns 'Buchungsdatum', 'Buchungstext' and 'Betrag' missing).",
   "Der Einrichtungscode ist falsch.": "The setup code is wrong.",
@@ -403,7 +466,7 @@ function trErr(msg) {
 
 /* Statische Texte im DOM übersetzen (und beim Zurückwechseln wiederherstellen) */
 const ORIG_TEXT = new WeakMap();
-const I18N_ATTRS = ["placeholder", "title", "aria-label"];
+const I18N_ATTRS = ["placeholder", "title", "aria-label", "label"];
 function translateDom(root = document.body) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -416,7 +479,7 @@ function translateDom(root = document.body) {
     const orig = ORIG_TEXT.get(n), key = orig.trim();
     n.nodeValue = LANG === "en" ? orig.replace(key, EN[key]) : orig;
   }
-  for (const el of root.querySelectorAll("[placeholder], [title], [aria-label]")) {
+  for (const el of root.querySelectorAll("[placeholder], [title], [aria-label], optgroup[label]")) {
     for (const a of I18N_ATTRS) {
       const store = "i18n" + a.replace(/-./g, (m) => m[1].toUpperCase());
       if (!(store in el.dataset)) {
