@@ -10,7 +10,8 @@ Umgebungsvariablen:
   ist Administrator; weitere Benutzer registrieren sich auf der Anmeldeseite und haben je eine eigene Datenbank.
   Passwort vergessen:  python3 server.py --reset-password   (setzt die Anmeldung des Administrators zurück)
   FD_CERT/FD_KEY                        – Pfad zu TLS-Zertifikat/Schlüssel -> HTTPS
-  FD_PRICE_TTL   (Standard 14400 s)     – wie oft Kurse automatisch aktualisiert werden
+  FD_PRICE_TTL   (Standard 14400 s)     – wie oft Kurse automatisch aktualisiert werden (Standard, solange unter
+                                         Einstellungen → Allgemein kein Intervall gewählt ist)
   FD_REPO_DIR                           – Git-Repository der Installation (setzt install.sh) -> Updates im Dashboard
   FD_DOCKER=1                           – Docker-Image: meldet neue Releases, aktualisiert wird per docker pull
   FD_LOCAL=1                            – lokaler Betrieb über app/launcher.py (nur 127.0.0.1, ohne TLS,
@@ -47,7 +48,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
     widget_days, set_widget_days, WIDGET_FOREVER,
     session_lookup, setup_code, setup_code_clear, setup_code_ok, setup_code_pending, setup_code_required, totp_active,
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
-from prices import refresh_prices
+from prices import PRICE_INTERVALS, price_ttl, refresh_prices
 from news import portfolio_news
 from portfolio import benchmark_series, compute_summary
 from widget import overview, set_hidden_portfolios, set_hidden_pots, widget_summary
@@ -79,6 +80,9 @@ REGISTERED = {}        # IP -> [Zeitpunkte von Registrierungen]
 MAX_REG, REG_WINDOW = 3, 3600     # höchstens 3 neue Konten pro Stunde und IP
 
 
+LOOP_SLEEP = 120                  # Hintergrund-Thread: alle 2 Min. prüfen, was fällig ist (Sicherung, Kurse, Steuerfüsse)
+
+
 def background_refresher():
     while True:
         try:
@@ -101,7 +105,7 @@ def background_refresher():
                         refresh_muni_rates(canton)
                     except Exception as e:  # noqa: BLE001
                         print("Steuerfüsse laden fehlgeschlagen:", e)
-        time.sleep(max(300, PRICE_TTL // 2))
+        time.sleep(LOOP_SLEEP)          # fällig ist ein Kurs erst nach seinem Intervall (prices.is_due)
 
 
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -651,7 +655,9 @@ class Handler(BaseHTTPRequestHandler):
                                 "totp": totp_active(),
                                 "totp_pending": bool(get_setting("auth_totp_pending")),
                                 "recovery": bool(get_setting("auth_recovery_hash")), "https": bool(TLS_CERT and TLS_KEY),
-                                "price_ttl_h": round(PRICE_TTL / 3600, 1),
+                                "price_ttl_h": round(price_ttl() / 3600, 1),
+                                "price_interval": round(price_ttl() / 60), "price_intervals": PRICE_INTERVALS,
+                                "price_default": round(PRICE_TTL / 60),
                                 "lang": get_lang(), "news": get_setting("news", "1") == "1",
                                 "benchmark": get_setting("benchmark", "") or "",
                                 "local": {"data_dir": str(DATA_DIR), "version": APP_VERSION,
@@ -961,7 +967,17 @@ class Handler(BaseHTTPRequestHandler):
             bench = str(body.get("benchmark") or "").strip()
             if bench and not BENCH_RX.match(bench):
                 raise ValueError("Ungültiger Ticker für den Vergleichsindex")
+        interval = get_setting("price_interval", "") or ""
+        if "price_interval" in body:             # Kursaktualisierung in Minuten (15/30/60/240)
+            try:
+                minutes = int(body.get("price_interval") or 0)
+            except (TypeError, ValueError):
+                minutes = -1
+            if minutes not in PRICE_INTERVALS and minutes != round(PRICE_TTL / 60):
+                raise ValueError("Ungültiges Intervall für die Kursaktualisierung")
+            interval = str(minutes) if minutes in PRICE_INTERVALS else ""
         with db_tx() as con:
+            con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('price_interval',?)", (interval,))
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('title',?)", (title,))
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('base_ccy',?)", (base,))
             con.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('lang',?)", (lang,))
@@ -971,7 +987,8 @@ class Handler(BaseHTTPRequestHandler):
         if changed or (bench and bench != old_bench):   # Wechselkurse bzw. Kurse des Vergleichsindex laden
             spawn(refresh_prices)
         return self._send(200, {"title": title, "base": base, "base_changed": changed,
-                                "lang": lang, "news": news == "1", "benchmark": bench})
+                                "lang": lang, "news": news == "1", "benchmark": bench,
+                                "price_interval": round(price_ttl() / 60)})
 
     def _post_portfolios(self, path, body):
         name = (body.get("name") or "").strip()[:40] or "Neues Portfolio"

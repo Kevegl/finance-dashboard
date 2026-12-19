@@ -24,6 +24,14 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   direkt wiederherstellen oder löschen; *Jetzt sichern* legt sofort eine an. Vor jeder Wiederherstellung wird der
   bisherige Stand gesichert. Sicherungen weiterer Benutzer liegen getrennt und werden mit dem Benutzer bzw. beim
   lokalen «Neu beginnen» gelöscht.
+- **Kursaktualisierung wählbar und sparsamer:** Unter *Einstellungen → Allgemein* lässt sich das Intervall wählen
+  (alle 15 oder 30 Minuten, jede Stunde, alle 4 Stunden; Standard weiterhin 4 Stunden bzw. `FD_PRICE_TTL`). Bisher
+  vergingen effektiv 4 bis 6 Stunden, weil der Hintergrunddienst nur alle 2 Stunden prüfte; jetzt prüft er alle
+  2 Minuten. Aktien, ETFs und Indizes werden nur während der Börsenzeiten und einmal nach Börsenschluss abgefragt,
+  Fonds mit Tageskurs höchstens zweimal täglich, Krypto und Devisen immer im Intervall. Zwischen den Abfragen liegt
+  eine kurze Pause; antwortet Yahoo mit «429 Too Many Requests», pausiert die automatische Aktualisierung 10 Minuten
+  (bei Wiederholung doppelt so lang, höchstens 3 Stunden). Ein offenes Dashboard lädt die Anzeige alle 5 Minuten nach,
+  solange nichts bearbeitet wird.
 - **Gültigkeit des Widget-Zugangs selbst wählen:** Unter *Einstellungen → iPhone-Widget* lässt sich einstellen, wie
   lange ein Widget-Zugang gilt – eine beliebige Anzahl Tage (1–3650, Standard weiterhin 30) oder unbegrenzt. Die
   Einstellung gilt pro Benutzer und auch für bereits angemeldete Widgets (gerechnet ab ihrer Anmeldung). Ein
@@ -46,6 +54,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Portfolio löschen** mit einer unbekannten ID legt kein zweites leeres «Hauptportfolio» mehr an, sondern meldet
   «Portfolio nicht gefunden».
 - Ein Passwort, das nicht als Text ankommt, ergibt eine klare Fehlermeldung statt eines Serverfehlers.
+- Wird ein Benutzer gelöscht, während seine Kurse aktualisiert werden, legt die Aktualisierung keine leere
+  Datenbank mehr an.
 
 ### Technisch
 - Neue Tabellen `networth_items` und `networth_values` (nur additiv, auch in der Sicherung); der Verlauf in
@@ -53,6 +63,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   `/api/networth…` und `/api/backups…`; Rendite-Berechnung im Browser in `app/static/perf.js`.
 - Tests: `tests/networth_backup.py` (Index, Erträge, Nettovermögen, Sicherungen) und `tests/perf_calc.js`
   (zeitgewichtete Rendite, XIRR, Index, Erträge), beide auch in GitHub Actions.
+- Neue Einstellung `price_interval` (Minuten, leer = `FD_PRICE_TTL`); Handelszeiten merkt sich der Server aus den
+  Yahoo-Metadaten im Speicher (keine Datenbank-Änderung). Tests für Börsenzeiten und 429-Pause in `tests/calc_unit.py`.
 - «unbegrenzt» beim Widget wird als Ablaufdatum 31.12.9999 gespeichert. Ein Rollback auf 1.10.0 mit
   derselben Datenbank bleibt möglich.
 

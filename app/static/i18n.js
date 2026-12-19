@@ -134,6 +134,8 @@ const EN = {
   "News-Ticker": "News ticker",
   "News-Ticker über dem Portfolio anzeigen": "Show news ticker above the portfolio",
   "Kursaktualisierung": "Price updates",
+  "Während der Börsenzeiten. Abends und am Wochenende nur Krypto und Devisen, Fonds höchstens zweimal täglich.":
+    "During trading hours. In the evening and at weekends only crypto and currencies, funds at most twice a day.",
   "Speichern": "Save",
   "Portfolios": "Portfolios",
   "Jedes Portfolio ist ein eigenständiges Dashboard mit eigenen Transaktionen. Zwischen den Portfolios wechselst du über die Tabs oben im Dashboard (Doppelklick auf einen Tab = umbenennen).":
@@ -405,6 +407,7 @@ const EN_ERR = {
   "Kein Sparkonto-Portfolio": "Not a savings portfolio",
   "Portfolio nicht gefunden": "Portfolio not found",
   "Ungültiger Ticker für den Vergleichsindex": "Invalid ticker for the benchmark",
+  "Ungültiges Intervall für die Kursaktualisierung": "Invalid price refresh interval",
   "Ungültige Kategorie": "Invalid category",
   "Posten nicht gefunden": "Item not found",
   "Stand nicht gefunden": "Balance not found",

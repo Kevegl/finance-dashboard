@@ -94,6 +94,11 @@ def main():
         assert admin("/api/settings")["transactions"] == n_admin
         assert anna("/api/settings")["transactions"] == n_anna
         assert admin("/api/settings")["base"] == "CHF" and anna("/api/settings")["base"] == "EUR"
+        # Kursaktualisierung pro Benutzer wählbar; ungültige Werte abgelehnt
+        anna("/api/settings", {"title": "Annas Depot", "base": "EUR", "lang": "en", "price_interval": 15})
+        assert anna("/api/settings")["price_interval"] == 15
+        assert admin("/api/settings")["price_interval"] != 15
+        anna("/api/settings", {"title": "Annas Depot", "base": "EUR", "lang": "en", "price_interval": 7}, expect=400)
         assert admin("/api/summary")["title"] != "Annas Depot"
         assert anna("/api/summary")["base"] == "EUR" and admin("/api/summary")["base"] == "CHF"
         bk = anna("/api/backup")

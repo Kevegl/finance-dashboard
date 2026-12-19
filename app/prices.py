@@ -6,6 +6,7 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 import config
 import importers
@@ -15,6 +16,13 @@ from validate import BENCH_RX, DATE_GLOB, is_iso_date
 from store import current_db, db_tx, get_setting, set_setting
 REFRESH_LOCKS = {}                 # Datenbank -> Lock (jeder Benutzer hat eigene Kurse; pro Datenbank eine Aktualisierung)
 REFRESH_LOCKS_GUARD = threading.Lock()
+PRICE_INTERVALS = (15, 30, 60, 240)   # wählbare Intervalle der automatischen Aktualisierung (Minuten)
+FUND_TTL = 12 * 3600               # Fonds mit einem Kurs pro Tag (z.B. 3a): höchstens zweimal täglich
+CLOSE_GRACE = 30 * 60              # nach Börsenschluss noch einmal abfragen (Schlusskurs, Verzögerung ~15 Min.)
+REQUEST_PAUSE = 0.5                # Pause zwischen zwei automatischen Abfragen (Sekunden)
+MARKET = {}                        # Ticker -> Art und Handelszeiten (aus den Yahoo-Metadaten, für alle Benutzer gleich)
+YAHOO_BACKOFF = {"until": 0.0, "delay": 0}   # nach «429 Too Many Requests» eine Weile pausieren
+BACKOFF_FIRST, BACKOFF_MAX = 600, 3 * 3600
 
 
 # --------------------------------------------------------------------------
@@ -44,6 +52,76 @@ def market_day(meta):
     return date.today().isoformat()
 
 
+def price_ttl():
+    """Intervall der automatischen Aktualisierung in Sekunden: Einstellung des Benutzers, sonst FD_PRICE_TTL."""
+    try:
+        minutes = int(get_setting("price_interval", "") or 0)
+    except (TypeError, ValueError):
+        minutes = 0
+    return minutes * 60 if minutes in PRICE_INTERVALS else PRICE_TTL
+
+
+def remember_market(ticker, meta):
+    """Art des Wertpapiers und reguläre Handelszeit (Ortszeit der Börse) für die Planung der nächsten Abfrage merken."""
+    info = {"kind": str(meta.get("instrumentType") or "").upper()}
+    try:
+        reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+        off = int(reg.get("gmtoffset", meta.get("gmtoffset")) or 0)
+        start, end = int(reg["start"]), int(reg["end"])
+        if 0 < end - start < 20 * 3600:          # rund um die Uhr gehandelte Werte haben keine Schliesszeit
+            info.update(off=off, open=(start + off) % 86400, close=(end + off) % 86400)
+    except (KeyError, TypeError, ValueError):
+        pass
+    MARKET[ticker] = info
+
+
+def market_open(m, now):
+    """Ist die Börse (Mo–Fr, reguläre Zeit plus Nachlauf für den Schlusskurs) gerade offen?"""
+    local = now + m["off"]
+    tod = local % 86400
+    weekday = datetime.fromtimestamp(local, timezone.utc).weekday()
+    return weekday < 5 and m["open"] <= tod < m["close"] + CLOSE_GRACE
+
+
+def last_close(m, now):
+    """Zeitpunkt (UTC-Sekunden) des letzten Börsenschlusses inkl. Nachlauf vor «now»."""
+    local = now + m["off"]
+    day0 = local - local % 86400
+    for back in range(8):
+        day = day0 - back * 86400
+        t = day + m["close"] + CLOSE_GRACE
+        if t <= local and datetime.fromtimestamp(day, timezone.utc).weekday() < 5:
+            return t - m["off"]
+    return 0
+
+
+def is_due(ticker, fetched_at, now, ttl, error=None):
+    """Muss der Ticker bei der automatischen Aktualisierung neu abgefragt werden?
+    Börsenwerte nur während der Handelszeit (und einmal nach Schluss), Fonds höchstens zweimal täglich,
+    Krypto, Devisen und Unbekanntes immer im gewählten Intervall."""
+    if not fetched_at:
+        return True
+    age = now - fetched_at
+    if error:                                   # letzter Versuch fehlgeschlagen: im Intervall erneut versuchen
+        return age >= ttl
+    m = MARKET.get(ticker) or {}
+    if m.get("kind") == "MUTUALFUND":
+        return age >= max(ttl, FUND_TTL)
+    if age < ttl:
+        return False
+    if "open" not in m or m.get("kind") in ("CRYPTOCURRENCY", "CURRENCY"):
+        return True
+    return market_open(m, now) or fetched_at < last_close(m, now)
+
+
+def yahoo_paused():
+    return time.time() < YAHOO_BACKOFF["until"]
+
+
+def _yahoo_limited(err):
+    return getattr(err, "code", None) == 429 or "Error 429" in str(err)
+
+
 def fetch_yahoo(ticker, since=None):
     period1 = int(datetime.combine(since, datetime.min.time()).timestamp()) if since else 0
     path = ("/v8/finance/chart/" + urllib.parse.quote(ticker) +
@@ -56,12 +134,18 @@ def fetch_yahoo(ticker, since=None):
         except Exception as e:  # noqa: BLE001
             last_err = e
     else:
+        if _yahoo_limited(last_err):          # Yahoo bremst: Pause verdoppeln (10 Min. … 3 Std.)
+            delay = min(BACKOFF_MAX, max(BACKOFF_FIRST, YAHOO_BACKOFF["delay"] * 2))
+            YAHOO_BACKOFF.update(until=time.time() + delay, delay=delay)
+            print(f"Yahoo begrenzt die Abfragen (429) – automatische Aktualisierung pausiert {delay // 60} Min.")
         raise RuntimeError(f"Yahoo: {last_err}")
+    YAHOO_BACKOFF["delay"] = 0
     res = (data.get("chart") or {}).get("result")
     if not res:
         err = ((data.get("chart") or {}).get("error") or {}).get("description", "keine Daten")
         raise RuntimeError(f"Yahoo: {err}")
     res = res[0]
+    remember_market(ticker, res["meta"])
     cur = res["meta"].get("currency") or ""
     factor = 1.0
     if cur in ("GBp", "GBX"):
@@ -288,19 +372,31 @@ def refresh_prices(force=False):
     if not lock.acquire(blocking=False):
         return {"status": "läuft bereits"}
     errors = {}
+    ttl, fetched = price_ttl(), 0
     try:
+        if not force and yahoo_paused():
+            return {"status": "pausiert", "errors": errors}
         try:
             resolve_isin_tickers()
         except Exception as e:  # noqa: BLE001
             print("ISIN-Suche fehlgeschlagen:", e)
         for _ in range(2):  # 2. Durchlauf: neu entdeckte Kurswährungen -> FX nachladen
+            if not Path(current_db()).is_file():
+                break                           # Benutzer wurde gelöscht
             with db_tx() as con:
                 tickers = needed_tickers(con)
                 meta = {r["ticker"]: r for r in con.execute("SELECT * FROM price_meta")}
             for t, start in tickers.items():
                 m = meta.get(t)
-                if m and not force and m["fetched_at"] and time.time() - m["fetched_at"] < PRICE_TTL:
+                if m and not force and not is_due(t, m["fetched_at"], time.time(), ttl, m["error"]):
                     continue
+                if not force and yahoo_paused():
+                    break                       # Yahoo bremst: Rest beim nächsten Lauf
+                if not Path(current_db()).is_file():
+                    break                       # Benutzer wurde während der Aktualisierung gelöscht
+                if fetched:
+                    time.sleep(REQUEST_PAUSE if not force else 0.2)   # Abfragen nicht im Sekundentakt
+                fetched += 1
                 with db_tx() as con:
                     last = con.execute("SELECT MAX(date) FROM prices WHERE ticker=?", (t,)).fetchone()[0]
                     first = con.execute("SELECT MIN(date) FROM prices WHERE ticker=?", (t,)).fetchone()[0]
@@ -311,6 +407,8 @@ def refresh_prices(force=False):
                     since = max(start, datetime.strptime(last, "%Y-%m-%d").date() - timedelta(days=5))
                 try:
                     cur, rows = fetch_prices(t, since)
+                    if not Path(current_db()).is_file():
+                        break                   # Benutzer inzwischen gelöscht: keine leere Datenbank anlegen
                     with db_tx() as con:
                         if rows:
                             # Kurse, die früher mit einem zu späten Datum gespeichert wurden (Live-Kurs vor
@@ -322,6 +420,8 @@ def refresh_prices(force=False):
                                     (t, cur, time.time()))
                 except Exception as e:  # noqa: BLE001
                     errors[t] = str(e)[:300]
+                    if not Path(current_db()).is_file():
+                        break
                     with db_tx() as con:
                         con.execute("""INSERT INTO price_meta(ticker,currency,fetched_at,error) VALUES (?,NULL,?,?)
                                        ON CONFLICT(ticker) DO UPDATE SET fetched_at=excluded.fetched_at, error=excluded.error""",

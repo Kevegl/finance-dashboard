@@ -236,7 +236,7 @@ In `/etc/finance-dashboard.env`, danach `systemctl restart finance-dashboard`:
 |---|---|---|
 | `FD_PORT` | Port | `8080` |
 | `FD_BASE_CCY` | Start-Basiswährung (danach in den Einstellungen änderbar) | `CHF` |
-| `FD_PRICE_TTL` | Kurs-Aktualisierung in Sekunden | `14400` |
+| `FD_PRICE_TTL` | Standard-Intervall der Kurs-Aktualisierung in Sekunden (pro Benutzer in den Einstellungen 15 Min. – 4 Std. wählbar) | `14400` |
 
 **Sicherheit:** `install.sh` aktiviert automatisch **HTTPS** (selbstsigniertes Zertifikat). Beim **ersten Aufruf** legst du im Browser Benutzername und Passwort fest; dafür braucht es den **Einrichtungscode**, den `install.sh` am Ende anzeigt (auch in `/var/lib/finance-dashboard/setup-code.txt` und `journalctl -u finance-dashboard`) (gespeichert als PBKDF2-Hash, Anmeldung per sicherem Sitzungs-Cookie, 30 Tage gültig). Passwort ändern, andere Geräte abmelden und CSV-Export findest du unter **Einstellungen** (Zahnrad oben rechts). Nach 5 falschen Passwörtern wird die IP 15 Minuten gesperrt.
 Passwort vergessen: auf der Anmeldeseite mit dem Wiederherstellungscode. Ohne Code im Container
@@ -337,6 +337,16 @@ Die Spalte *24h* zeigt die Veränderung gegenüber dem vorherigen Schlusskurs (i
 am Wochenende ist das die Veränderung des letzten Handelstags. Die Zahl unter *Gesamtwert* vergleicht ebenso den
 letzten Kurs mit dem des vorherigen Handelstags («zum Vortag»); Ein- und Auszahlungen zählen nicht mit. Fonds der
 Säule 3a haben oft nur einen, verzögert veröffentlichten Kurs pro Handelstag.
+
+**Automatische Aktualisierung:** Unter *Einstellungen → Allgemein* lässt sich wählen, wie oft der Server die Kurse
+holt: alle 15 oder 30 Minuten, jede Stunde oder alle 4 Stunden (Standard, bzw. `FD_PRICE_TTL`). Aktien, ETFs und
+Indizes werden nur während der Börsenzeiten abgefragt und einmal kurz nach Börsenschluss (Schlusskurs); abends und am
+Wochenende ruhen sie. Krypto und Devisen folgen immer dem Intervall, Fonds mit einem Kurs pro Tag werden höchstens
+zweimal täglich abgefragt. Bremst Yahoo mit «429 Too Many Requests», pausiert die automatische Aktualisierung
+(10 Minuten, bei Wiederholung länger, höchstens 3 Stunden). Ein offenes Dashboard lädt die Anzeige alle 5 Minuten
+nach. Der Knopf *Kurse aktualisieren* oben holt jederzeit sofort alle Kurse. Yahoo nennt kein offizielles Limit; mit einigen
+Dutzend Tickern alle 15 Minuten bleibt man weit unter den bekannten Erfahrungswerten. Kürzer lohnt sich kaum, weil
+Yahoo Kurse der SIX etwa 15 Minuten verzögert liefert.
 
 Der Container braucht dafür Internetzugang zu `query1.finance.yahoo.com`.
 
@@ -540,7 +550,7 @@ selben Computer aus erreichbar ist.
 
 ## Einstellungen
 
-Die Einstellungen sind in Reiter gegliedert: *Allgemein* (Titel, Basiswährung, Sprache, Vergleichsindex, News-Ticker, Portfolios, Nettovermögen),
+Die Einstellungen sind in Reiter gegliedert: *Allgemein* (Titel, Basiswährung, Sprache, Kursaktualisierung, Vergleichsindex, News-Ticker, Portfolios, Nettovermögen),
 *Sicherheit* (Konto & Passwort, Zwei-Faktor-Anmeldung, Wiederherstellungscode, Sitzungen), *Benutzer* (nur
 Administrator), *iPhone-Widget*, *Daten* (Sicherung & Wiederherstellung, automatische Sicherungen, CSV-Export) und *Updates*. Ein Punkt am Reiter
 *Updates* zeigt eine neue Version an, ein roter Punkt an *Sicherheit* einen fehlenden Wiederherstellungscode. Jeder

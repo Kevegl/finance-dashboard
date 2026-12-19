@@ -232,7 +232,7 @@ In `/etc/finance-dashboard.env`, then `systemctl restart finance-dashboard`:
 |---|---|---|
 | `FD_PORT` | Port | `8080` |
 | `FD_BASE_CCY` | Initial base currency (can be changed later in the settings) | `CHF` |
-| `FD_PRICE_TTL` | Price refresh interval in seconds | `14400` |
+| `FD_PRICE_TTL` | Default price refresh interval in seconds (each user can choose 15 min – 4 h in the settings) | `14400` |
 
 **Security:** `install.sh` automatically enables **HTTPS** (self-signed certificate). On the **first visit** you
 choose a username and password in the browser; this requires the **setup code** that `install.sh` prints at the end
@@ -350,6 +350,15 @@ The *24h* column shows the change vs. the previous close (in the quote currency)
 weekends this is the change on the last trading day. The figure below *Total value* likewise compares the latest price
 with the previous trading day's (“vs. previous day”); deposits and withdrawals are not counted. Pillar 3a funds often
 publish only one price per trading day, and with a delay.
+
+**Automatic refresh:** under *Settings → General* you choose how often the server fetches prices: every 15 or
+30 minutes, every hour or every 4 hours (default, or `FD_PRICE_TTL`). Stocks, ETFs and indices are only fetched during
+trading hours and once shortly after the close (closing price); in the evening and at weekends they rest. Crypto and
+currencies always follow the interval, funds with one price per day are fetched at most twice a day. If Yahoo throttles
+with “429 Too Many Requests”, the automatic refresh pauses (10 minutes, longer if it repeats, at most 3 hours). An
+open dashboard reloads its figures every 5 minutes. The *Refresh prices* button at the top fetches all prices immediately at any time.
+Yahoo publishes no official limit; a few dozen tickers every 15 minutes stay far below the known rules of thumb.
+Shorter intervals hardly help, as Yahoo delays SIX prices by about 15 minutes.
 
 The server needs internet access to `query1.finance.yahoo.com` for this.
 
@@ -539,7 +548,7 @@ available, because the dashboard is reachable only from the same computer.
 
 ## Settings
 
-The settings are split into tabs: *General* (title, base currency, language, benchmark, news ticker, portfolios, net worth), *Security*
+The settings are split into tabs: *General* (title, base currency, language, price refresh, benchmark, news ticker, portfolios, net worth), *Security*
 (account & password, two-factor sign-in, recovery code, sessions), *Users* (administrator only), *iPhone widget*,
 *Data* (backup & restore, automatic backups, CSV export) and *Updates*. A dot on the *Updates* tab marks a new version, a red dot on
 *Security* a missing recovery code. Each tab has its own address (e.g. `#/einstellungen/updates`).

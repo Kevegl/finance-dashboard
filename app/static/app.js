@@ -120,7 +120,9 @@ function toast(msg, ms = 2800) {
 }
 
 /* ---------- Laden ---------- */
+let lastLoad = 0;
 async function load() {
+  lastLoad = Date.now();
   await loadPortfolios();
   if (state.total) {
     state.overview = await api("/api/overview");
@@ -135,6 +137,18 @@ async function load() {
   render();
   loadNews();
 }
+
+/* Neue Kurse holt der Server im Hintergrund – die Anzeige alle 5 Min. nachladen, solange die Seite sichtbar ist
+   und gerade nichts bearbeitet wird (offener Dialog, Einstellungen, Eingabefeld mit Fokus). */
+const AUTO_RELOAD_MS = 5 * 60 * 1000;
+function autoReload() {
+  if (!state.summary || document.hidden || Date.now() - lastLoad < AUTO_RELOAD_MS) return;
+  if (location.hash || document.querySelector("dialog[open]")) return;
+  if (document.activeElement && document.activeElement.matches("input, select, textarea")) return;
+  load().catch(() => {});
+}
+setInterval(autoReload, 60 * 1000);
+document.addEventListener("visibilitychange", autoReload);
 
 /* ---------- News-Ticker ---------- */
 const news = { key: "", at: 0, items: [] };
@@ -1729,7 +1743,9 @@ async function loadSettings() {
     const g = $("#formGeneral"), a = $("#formAccount");
     g.elements.title.value = s.title;
     $("#setBase").innerHTML = s.currencies.map((c) => `<option ${c === s.base ? "selected" : ""}>${c}</option>`).join("");
-    $("#setTtl").textContent = L(`automatisch alle ${num(s.price_ttl_h, 1)} Stunden`, `automatically every ${num(s.price_ttl_h, 1)} hours`);
+    const mins = [...(s.price_intervals || [])];
+    if (s.price_default && !mins.includes(s.price_default)) mins.push(s.price_default);   // FD_PRICE_TTL ausserhalb der Liste
+    $("#setTtl").innerHTML = mins.sort((x, y) => x - y).map((m) => `<option value="${m}" ${m === s.price_interval ? "selected" : ""}>${esc(intervalText(m))}</option>`).join("");
     $("#setLang").value = LANG;
     $("#setNews").checked = s.news !== false;
     $("#setBench").value = s.benchmark || "";
@@ -1932,6 +1948,13 @@ async function loadAuthLog() {
     }).join("") || `<li>${esc(L("Noch keine Einträge.", "No entries yet."))}</li>`;
   } catch (e) { /* Protokoll ist optional */ }
 }
+function intervalText(m) {
+  if (m >= 7 * 24 * 60) return L("nur von Hand (FD_PRICE_TTL)", "manual only (FD_PRICE_TTL)");   // Test-/Demo-Betrieb
+  if (m < 60) return L(`alle ${m} Minuten`, `every ${m} minutes`);
+  const h = m / 60;
+  if (h === 1) return L("jede Stunde", "every hour");
+  return L(`alle ${num(h, h % 1 ? 1 : 0)} Stunden`, `every ${num(h, h % 1 ? 1 : 0)} hours`);
+}
 $("#btnSettings").onclick = () => {
   if (isSettingsRoute()) { location.hash = ""; return; }
   location.hash = $("#updDot").hidden ? SET_ROUTE : SET_ROUTE + "/updates";   // Punkt = Update verfügbar
@@ -1943,7 +1966,7 @@ $("#formGeneral").onsubmit = async (e) => {
   try {
     const el = e.target.elements;
     const bench = el.benchmark.value.trim();
-    const r = await api("/api/settings", { method: "POST", body: { title: el.title.value, base: el.base.value, lang: el.lang.value, news: el.news.checked, benchmark: bench } });
+    const r = await api("/api/settings", { method: "POST", body: { title: el.title.value, base: el.base.value, lang: el.lang.value, news: el.news.checked, benchmark: bench, price_interval: +el.interval.value || undefined } });
     const benchNew = bench && bench !== (state.summary?.benchmark?.ticker || "");
     $("#title").textContent = r.title; document.title = r.title;
     if (state.summary) state.summary.title = r.title;

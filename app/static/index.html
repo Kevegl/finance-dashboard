@@ -287,7 +287,8 @@
         <label class="field">Basiswährung<select name="base" id="setBase"></select>
           <span class="hint">Alle Werte, Gewinne und Summen werden in diese Währung umgerechnet.</span></label>
         <label class="field">Sprache<select name="lang" id="setLang"><option value="de">Deutsch</option><option value="en">English</option></select></label>
-        <div class="field"><span>Kursaktualisierung</span><div class="readonly" id="setTtl">–</div></div>
+        <label class="field">Kursaktualisierung<select name="interval" id="setTtl"></select>
+          <span class="hint">Während der Börsenzeiten. Abends und am Wochenende nur Krypto und Devisen, Fonds höchstens zweimal täglich.</span></label>
         <label class="field full">Vergleichsindex (Yahoo-Ticker)<input name="benchmark" id="setBench" list="benchList" maxlength="24" placeholder="z.B. VT" autocomplete="off" spellcheck="false">
           <span class="hint">Im Verlauf und bei der Rendite pro Jahr erscheint dieser Index zum Vergleich – als hättest du dieselben Beträge an denselben Tagen in ihn investiert. Leer = kein Vergleich.</span></label>
         <datalist id="benchList">

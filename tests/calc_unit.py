@@ -306,6 +306,78 @@ class Change24h(unittest.TestCase):
         self.assertEqual(prices.market_day({}), date.today().isoformat())
 
 
+class PriceSchedule(unittest.TestCase):
+    """Automatische Kursaktualisierung: Intervall, Börsenzeiten, Fonds seltener, Pause nach Yahoo-429."""
+
+    @staticmethod
+    def ts(day, hh, mm=0):     # Ortszeit Zürich (Winter, UTC+1) -> UTC-Sekunden
+        from datetime import datetime, timedelta, timezone
+        return int(datetime(2026, 12, day, hh, mm, tzinfo=timezone(timedelta(hours=1))).timestamp())
+
+    def setUp(self):
+        prices.MARKET.clear()
+        # SIX: Montag 14.12.2026, 09:00–17:30 Ortszeit
+        prices.remember_market("NESN.SW", {"instrumentType": "EQUITY", "gmtoffset": 3600, "currentTradingPeriod":
+                               {"regular": {"start": self.ts(14, 9), "end": self.ts(14, 17, 30), "gmtoffset": 3600}}})
+        prices.remember_market("0P0001.SW", {"instrumentType": "MUTUALFUND", "currentTradingPeriod":
+                               {"regular": {"start": self.ts(14, 9), "end": self.ts(14, 17, 30), "gmtoffset": 3600}}})
+        prices.remember_market("BTC-CHF", {"instrumentType": "CRYPTOCURRENCY", "currentTradingPeriod":
+                               {"regular": {"start": self.ts(14, 0), "end": self.ts(15, 0) - 60, "gmtoffset": 0}}})
+
+    def tearDown(self):
+        prices.MARKET.clear()
+        prices.YAHOO_BACKOFF.update(until=0.0, delay=0)
+        store.set_setting("price_interval", "")
+
+    def test_interval_setting(self):
+        store.set_setting("price_interval", "")
+        self.assertEqual(prices.price_ttl(), config.PRICE_TTL)
+        store.set_setting("price_interval", "15")
+        self.assertEqual(prices.price_ttl(), 900)
+        store.set_setting("price_interval", "7")        # nicht wählbar -> Standard
+        self.assertEqual(prices.price_ttl(), config.PRICE_TTL)
+
+    def test_market_hours(self):
+        due, ttl = prices.is_due, 900
+        # während der Handelszeit: im Intervall
+        self.assertTrue(due("NESN.SW", self.ts(16, 10), self.ts(16, 10, 20), ttl))
+        self.assertFalse(due("NESN.SW", self.ts(16, 10), self.ts(16, 10, 10), ttl))
+        # nach Schluss: genau eine Abfrage nach 18:00 (Schlusskurs), dann Ruhe bis zur Eröffnung
+        self.assertTrue(due("NESN.SW", self.ts(16, 17, 50), self.ts(16, 20), ttl))
+        self.assertFalse(due("NESN.SW", self.ts(16, 18, 5), self.ts(16, 23), ttl))
+        self.assertFalse(due("NESN.SW", self.ts(16, 18, 5), self.ts(17, 8, 55), ttl))
+        self.assertTrue(due("NESN.SW", self.ts(16, 18, 5), self.ts(17, 9, 15), ttl))
+        # Wochenende (Sa 19./So 20.12.): nichts, ausser der Freitagsschluss fehlt noch
+        self.assertFalse(due("NESN.SW", self.ts(18, 18, 10), self.ts(20, 12), ttl))
+        self.assertTrue(due("NESN.SW", self.ts(18, 16), self.ts(19, 12), ttl))
+        # Krypto, Devisen und Unbekanntes: immer im Intervall
+        self.assertTrue(due("BTC-CHF", self.ts(19, 12), self.ts(19, 12, 20), ttl))
+        self.assertTrue(due("USDCHF=X", self.ts(19, 12), self.ts(19, 12, 20), ttl))
+        # Fonds: höchstens zweimal täglich
+        self.assertFalse(due("0P0001.SW", self.ts(16, 9), self.ts(16, 16), ttl))
+        self.assertTrue(due("0P0001.SW", self.ts(16, 9), self.ts(16, 21, 5), ttl))
+        # fehlgeschlagene Abfrage: auch ausserhalb der Börsenzeit im Intervall erneut versuchen
+        self.assertTrue(due("NESN.SW", self.ts(16, 22), self.ts(16, 22, 20), ttl, "Yahoo: timeout"))
+        self.assertTrue(due("NESN.SW", None, self.ts(19, 12), ttl))
+
+    def test_backoff_on_429(self):
+        def limited(url, timeout=15):
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+        orig = prices.http_json
+        prices.http_json = limited
+        try:
+            with self.assertRaises(RuntimeError):
+                prices.fetch_yahoo("NESN.SW")
+            self.assertTrue(prices.yahoo_paused())
+            self.assertEqual(prices.YAHOO_BACKOFF["delay"], prices.BACKOFF_FIRST)
+            with self.assertRaises(RuntimeError):
+                prices.fetch_yahoo("NESN.SW")
+            self.assertEqual(prices.YAHOO_BACKOFF["delay"], 2 * prices.BACKOFF_FIRST)
+            self.assertEqual(prices.refresh_prices()["status"], "pausiert")   # automatisch: nichts abfragen
+        finally:
+            prices.http_json = orig
+
+
 class SetupCode(unittest.TestCase):
     """Ersteinrichtung nur mit Einrichtungscode, und nur einmal – auch bei gleichzeitigen Anfragen."""
 
