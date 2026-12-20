@@ -1078,7 +1078,7 @@ function renderPreview(r) {
   const tx = r.transactions;
   showAccountField(r.provider);
   if (r.provider === "bank" && r.bank && curKind() !== "3a") $("#impAccount").placeholder = r.bank === "Bankkonto" ? L("Sparkonto", "Savings account") : r.bank;
-  const pname = { bank: L(`Kontoauszug ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(Bank)"}`, `Bank statement ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(bank)"}`), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
+  const pname = { bank: L(`Kontoauszug ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(Bank)"}`, `Bank statement ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(bank)"}`), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", finpension_invest: "Finpension Invest", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
     pdf: L("PDF-Belege", "PDF statements"), mixed: L("Mehrere Formate", "Several formats"), generic: L("Eigenes Format", "Custom format"), standard: L("Standard-Format", "Standard format") }[r.provider] || r.provider;
   const rows = tx.slice(0, 200).map((t) => `<tr class="${t.duplicate ? "dup" : ""}">
       <td>${dateCH(t.date)}</td><td>${esc(typeName(t.type))}</td><td title="${esc(t.name || "")}">${esc(t.asset)}${t.name && t.name !== t.asset ? `<div class="hint">${esc(t.name)}</div>` : ""}</td>

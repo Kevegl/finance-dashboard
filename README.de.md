@@ -4,7 +4,8 @@
 
 Schlankes, selbst gehostetes Portfolio-Dashboard – lokal auf deinem Computer (Windows, macOS, Linux)
 oder auf einem eigenen Server bzw. im Proxmox-Homelab.
-Importiert CSV-Exporte von **Relai** (Bitcoin) und **Interactive Brokers** (ETFs/Aktien), PDF-Belege von Finpension
+Importiert CSV-Exporte von **Relai** (Bitcoin), **Interactive Brokers** (ETFs/Aktien) und **Finpension Invest**,
+PDF-Belege von Finpension
 und VIAC (Säule 3a), Kontoauszüge von **Schweizer Banken** (Sparkonten mit Töpfen) sowie beliebige andere CSVs per
 Spalten-Zuordnung.
 
@@ -433,6 +434,17 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
   - Bei Konten in Fremdwährung rechnen die Töpfe in der Basiswährung, gleich wie die Anzeige.
   - Eine eigene Transaktionsliste (Spalten wie Typ, Asset, Menge) gilt nicht als Kontoauszug und geht zur
     Spalten-Zuordnung.
+
+## Finpension Invest (freies Vermögen)
+
+- In der Finpension-App den Transaktionsreport (`transaktions_report.csv`) exportieren und in ein normales Portfolio
+  importieren – er wird automatisch erkannt (Beispiel: `beispiel-csv/finpension_invest.csv`).
+- Käufe und Verkäufe bleiben in Fondswährung inkl. Stempel- und Börsengebühren; Dividenden sowie Depot- und
+  Vermögensverwaltungsgebühren werden ebenfalls übernommen. Fonds aus dem Finpension-Angebot erhalten ihre ISIN,
+  damit der Kurs-Ticker automatisch gefunden wird; ein unbekannter Fonds behält seinen Namen, und ein Kurs aus der
+  Namenssuche wird nur übernommen, wenn er zum eigenen Kaufkurs passt.
+- Devisentausch und Einzahlungen werden übersprungen: der Wechselkurs steckt bereits im Kaufkurs, und ein normales
+  Portfolio rechnet mit dem, was gekauft wurde. Für ein 3a-Portfolio den Finpension-3a-Report verwenden (siehe unten).
 
 ## Säule 3a: Finpension und VIAC
 

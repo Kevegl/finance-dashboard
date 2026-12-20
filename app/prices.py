@@ -290,8 +290,18 @@ def _rank(q):
             0 if q.get("quoteType") in ("MUTUALFUND", "ETF") else 1)
 
 
-def resolve_isin(isin, ref_date, ref_price, ref_ccy):
-    """Yahoo-Symbol zur ISIN suchen und prüfen, ob dessen Kurs am Referenzdatum zum eigenen Kaufkurs passt."""
+FUND_NAME_RX = re.compile(r"\b(ETF|UCITS|FUND|FONDS|INDEX)\b", re.I)
+
+
+def is_fund_name(sym):
+    """Symbol ist ein Fondsname (z.B. Finpension Invest ohne ISIN im Export), kein Ticker."""
+    return " " in sym and bool(FUND_NAME_RX.search(sym))
+
+
+def resolve_isin(isin, ref_date, ref_price, ref_ccy, strict=False):
+    """Yahoo-Symbol zur ISIN suchen und prüfen, ob dessen Kurs am Referenzdatum zum eigenen Kaufkurs passt.
+
+    strict: nur einen Treffer in derselben Währung mit passendem Kurs nehmen (Suche nach einem Fondsnamen)."""
     quotes = [q for q in yahoo_search(isin) if q.get("symbol") and
               q.get("quoteType") in ("MUTUALFUND", "ETF", "EQUITY", None)]
     for q in sorted(quotes, key=_rank)[:4]:
@@ -304,6 +314,8 @@ def resolve_isin(isin, ref_date, ref_price, ref_ccy):
         if not rows:
             continue
         if not ref_price or cur != ref_ccy:
+            if strict:
+                continue
             return sym                      # ohne Vergleichskurs bzw. andere Währung: Treffer der ISIN-Suche nehmen
         near = [c for d, c in rows if d <= ref_date] or [rows[0][1]]
         px = near[-1]
@@ -313,7 +325,7 @@ def resolve_isin(isin, ref_date, ref_price, ref_ccy):
 
 
 def resolve_isin_tickers():
-    """Für Positionen mit ISIN als Symbol und ohne Ticker automatisch den Yahoo-Ticker suchen."""
+    """Für Positionen mit ISIN (oder Fondsname) als Symbol und ohne Ticker automatisch den Yahoo-Ticker suchen."""
     try:
         done = json.loads(get_setting("isin_lookup", "{}") or "{}")
     except ValueError:
@@ -322,7 +334,7 @@ def resolve_isin_tickers():
         todo = []
         for a in con.execute("SELECT symbol FROM assets WHERE COALESCE(ticker,'')='' AND manual_price IS NULL"):
             isin = a[0]
-            if not ISIN_RX.match(isin):
+            if not ISIN_RX.match(isin) and not is_fund_name(isin):
                 continue
             prev = done.get(isin)
             if prev and (prev.get("symbol") or time.time() - prev.get("at", 0) < ISIN_RETRY):
@@ -333,7 +345,10 @@ def resolve_isin_tickers():
     changed = False
     for isin, ref in todo:
         try:
-            sym = resolve_isin(isin, *(ref if ref else (date.today().isoformat(), None, None)))
+            if ISIN_RX.match(isin):
+                sym = resolve_isin(isin, *(ref if ref else (date.today().isoformat(), None, None)))
+            else:               # Name: nur mit passendem Kurs übernehmen, sonst lieber kein (falscher) Ticker
+                sym = resolve_isin(isin, *ref, strict=True) if ref else ""
         except Exception as e:  # noqa: BLE001
             print(f"ISIN-Suche {isin}: {e}")
             continue            # Netzwerkfehler: beim nächsten Lauf erneut versuchen

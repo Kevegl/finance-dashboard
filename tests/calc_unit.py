@@ -111,6 +111,31 @@ class ExportRoundtrip(unittest.TestCase):
                                ("transfer", -200.0), ("withdrawal", -50.0), ("tax", -2.0), ("dividend", 8.0)])
 
 
+class FinpensionInvest(unittest.TestCase):
+    def test_example_file(self):
+        """Finpension Invest: ISIN aus dem Fondsnamen, Devisentausch und Einzahlungen nicht als Buchung."""
+        text = (ROOT / "beispiel-csv" / "finpension_invest.csv").read_text(encoding="utf-8-sig")
+        r = importers.parse(text)
+        self.assertEqual(r["provider"], "finpension_invest")
+        got = [(t["date"], t["type"], t["asset"], t["currency"], t["quantity"], t["fee"], t["total"])
+               for t in r["transactions"]]
+        self.assertEqual(got[:2], [("2025-02-05", "buy", "CH0237935652", "CHF", 0.37, 0.04, 59.24),
+                                   ("2025-02-05", "buy", "IE00B5BMR087", "USD", 0.08, 0.07, 44.47)])
+        self.assertEqual([t["type"] for t in r["transactions"]], ["buy", "buy", "dividend", "fee", "buy", "buy"])
+        self.assertEqual(r["transactions"][3]["total"], -0.4)
+        self.assertEqual(r["skipped"][0][:2], "4 ")       # zwei Devisentausch-Paare
+        self.assertEqual(r["skipped"][1][:2], "2 ")       # zwei Einzahlungen
+
+    def test_unknown_fund_keeps_name(self):
+        text = ('Date;Category;Quantity;Currency;Price;"Stamp Duty";"Stock Exchange Fees";"Cash Flow";Balance\n'
+                '2025-01-02;"Buy: Beispiel Welt UCITS ETF (Acc)";1.0000;USD;10.0000;0.0100;0.0000;-10.01;-10.01\n')
+        t = importers.parse(text)["transactions"][0]
+        self.assertEqual((t["asset"], t["name"]), ("Beispiel Welt UCITS ETF (Acc)", "Beispiel Welt UCITS ETF (Acc)"))
+        import prices
+        self.assertTrue(prices.is_fund_name(t["asset"]))
+        self.assertFalse(prices.is_fund_name("VT") or prices.is_fund_name("BTC"))
+
+
 class Uploads(unittest.TestCase):
     def test_same_file_name_in_two_zips(self):
         """Zwei ZIPs mit gleich benannter CSV (zwei Konten) bleiben zwei Reports."""

@@ -1,0 +1,13 @@
+﻿Date;Category;Quantity;Currency;Price;"Stamp Duty";"Stock Exchange Fees";"Cash Flow";Balance
+2025-03-04;"Sell: CHF";-40.0000;USD;1.1250;;;45.00;0.00
+2025-03-04;"Buy: USD";45.0000;CHF;0.8889;;;-40.00;12.10
+2025-03-04;"Buy: iShares Core S&P 500 UCITS ETF";0.0800;USD;560.0000;0.0700;0.0000;-44.87;-45.00
+2025-03-04;"Buy: iShares Core SPI® ETF (CH) CHF (Dist)";0.3000;CHF;160.0000;0.0400;0.0000;-48.04;52.10
+2025-03-03;Deposit;;CHF;;;;100.00;100.14
+2025-02-28;"Custody fee";;CHF;;;;-0.40;0.14
+2025-02-14;"Dividend: iShares Core SPI® ETF (CH) CHF (Dist)";;CHF;;;;0.54;0.54
+2025-02-05;"Sell: CHF";-40.0000;USD;1.1100;;;44.40;0.00
+2025-02-05;"Buy: USD";44.4000;CHF;0.9009;;;-40.00;0.00
+2025-02-05;"Buy: iShares Core S&P 500 UCITS ETF";0.0800;USD;555.0000;0.0700;0.0000;-44.47;-44.40
+2025-02-05;"Buy: iShares Core SPI® ETF (CH) CHF (Dist)";0.3700;CHF;160.0000;0.0400;0.0000;-59.24;40.00
+2025-02-03;Deposit;;CHF;;;;100.00;100.00

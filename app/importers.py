@@ -483,13 +483,14 @@ GENERIC_FIELDS = ["date", "type", "asset", "quantity", "price", "total", "fee", 
 def guess_mapping(headers):
     g = {
         "date": find_col(headers, "date", "datum", "tradedate", "zeit"),
-        "type": find_col(headers, "type", "typ", "art", "side", "buy/sell", "action"),
-        "asset": find_col(headers, "symbol", "ticker", "asset", "isin", "wertpapier", "titel"),
+        "type": find_col(headers, "type", "typ", "art", "side", "buy/sell", "action", "transaktion", "transaction",
+                         "buchungsart", exclude=("kosten", "cost", "fee", "gebühr", "id", "nr")),
+        "asset": find_col(headers, "symbol", "ticker", "asset", "isin", "wertpapier", "titel", "produkt", "product"),
         "quantity": find_col(headers, "quantity", "menge", "anzahl", "stück", "shares", "units", "amount"),
         "price": find_col(headers, "price", "kurs", "preis"),
-        "total": find_col(headers, "total", "betrag", "value", "wert", "netamount", "proceeds"),
-        "fee": find_col(headers, "fee", "gebühr", "commission", "courtage"),
-        "currency": find_col(headers, "currency", "währung", "ccy"),
+        "total": find_col(headers, "total", "betrag", "gesamt", "value", "wert", "netamount", "proceeds"),
+        "fee": find_col(headers, "fee", "gebühr", "commission", "courtage", "kosten", "costs"),
+        "currency": find_col(headers, "currency", "währung", "ccy", exclude=("wert", "value", "kurs", "rate")),
         "source": find_col(headers, "quelle", "source", "anbieter", "broker", "exchange"),
     }
     return {k: (headers[v] if v is not None else "") for k, v in g.items()}
@@ -634,6 +635,91 @@ def finpension_single_account(rows):
             return False
         prev = bal
     return prev is not None
+
+
+# Finpension Invest (freies Vermögen, kein 3a): Export «transaktions_report.csv» ohne ISIN, Asset im Feld Category
+# («Buy: iShares Core S&P 500 UCITS ETF»), dazu Devisentausch-Paare («Buy: USD» / «Sell: CHF»), Stempel- und
+# Börsengebühren je Kauf. ISIN bekannter Fonds aus dem Angebot von Finpension, damit Kurse automatisch gefunden werden;
+# unbekannte Fonds behalten ihren Namen als Symbol (Kurs per Namenssuche mit Kursvergleich, siehe prices.py).
+FINPENSION_INVEST_ISIN = {norm(k): v for k, v in {
+    "iShares Core S&P 500 UCITS ETF": "IE00B5BMR087",
+    "iShares Core MSCI EM IMI UCITS ETF USD (Acc)": "IE00BKM4GZ66",
+    "iShares Core SPI ETF (CH) CHF (Dist)": "CH0237935652",
+    "Vanguard FTSE 100 UCITS ETF": "IE00B810Q511",
+    "Xtrackers MSCI Japan UCITS ETF 1C": "LU0274209740",
+    "HSBC EURO STOXX 50 UCITS ETF EUR": "IE00B4K6B022",
+    "HSBC MSCI PACIFIC ex JAPAN UCITS ETF": "IE00B5SG8Z57",
+}.items()}
+FP_INVEST_SRC = "Finpension Invest"
+
+
+def is_finpension_invest(rows):
+    h = {norm(c) for c in rows[0]}
+    return {"category", "quantity", "currency", "price", "cashflow", "balance"} <= h and "isin" not in h \
+        and ("stampduty" in h or "stockexchangefees" in h)
+
+
+def _fp_asset(name):
+    """(Symbol, Anzeigename) eines Finpension-Fonds: ISIN, falls bekannt, sonst der Name selbst."""
+    name = re.sub(r"\s+", " ", name.replace("®", "").replace("™", "")).strip()
+    return FINPENSION_INVEST_ISIN.get(norm(name)) or name[:80], name
+
+
+def parse_finpension_invest(rows):
+    head = rows[0]
+    ix = {k: find_col(head, *c) for k, c in {
+        "date": ("date",), "cat": ("category",), "qty": ("quantity",), "ccy": ("currency",), "price": ("price",),
+        "stamp": ("stamp duty",), "exch": ("stock exchange fees",), "flow": ("cash flow",)}.items()}
+    out, skipped = [], []
+    fx = deposits = 0
+    body = list(enumerate(rows[1:], start=2))
+    body.reverse()                      # Export ist absteigend sortiert: älteste Buchung zuerst übernehmen
+    for n, r in body:
+        cat = cell(r, ix["cat"])
+        kind, _, what = cat.partition(":")
+        kind, what = kind.strip().lower(), what.strip()
+        raw = cell(r, ix["date"])
+        d = raw[:10] if re.match(r"\d{4}-\d{2}-\d{2}$", raw[:10]) else _de_date(raw[:10])
+        if not d:
+            skipped.append(f"Zeile {n}: Datum unlesbar")
+            continue
+        ccy = (cell(r, ix["ccy"]) or "CHF").upper()[:3]
+        flow = parse_num(cell(r, ix["flow"])) or 0.0
+        fee = abs(parse_num(cell(r, ix["stamp"])) or 0.0) + abs(parse_num(cell(r, ix["exch"])) or 0.0)
+        base = dict(date=d, currency=ccy, fee=0.0, source=FP_INVEST_SRC, note="")
+        if kind in ("buy", "sell") and re.fullmatch(r"[A-Z]{3}", what):
+            fx += 1                     # Devisentausch: steckt bereits im Kurs der Käufe/Verkäufe in Fremdwährung
+            continue
+        if kind in ("buy", "sell"):
+            qty = abs(parse_num(cell(r, ix["qty"])) or 0.0)
+            if not qty or not what:
+                skipped.append(f"Zeile {n}: unvollständig")
+                continue
+            sym, name = _fp_asset(what)
+            price = abs(parse_num(cell(r, ix["price"])) or 0.0) or abs(flow) / qty
+            out.append(dict(base, type=kind, asset=sym, name=name, asset_class="etf", quantity=qty, price=price,
+                            fee=fee, total=abs(flow) or qty * price + (fee if kind == "buy" else -fee)))
+        elif kind.startswith(("dividend", "distribution")) and what:
+            sym, name = _fp_asset(what)
+            out.append(dict(base, type="dividend", asset=sym, name=name, asset_class="etf", quantity=0.0,
+                            price=0.0, total=abs(flow)))
+        elif "tax" in kind:
+            sym, name = _fp_asset(what) if what else (CASH["asset"], CASH["name"])
+            out.append(dict(base, type="tax", asset=sym, name=name, asset_class="cash" if not what else "etf",
+                            quantity=0.0, price=0.0, total=-abs(flow), note=cat))
+        elif "fee" in kind:
+            out.append(dict(base, **CASH, type="fee", quantity=0.0, price=0.0, total=-abs(flow), note=cat))
+        elif kind.startswith("interest"):
+            out.append(dict(base, **CASH, type="interest", quantity=0.0, price=0.0, total=abs(flow), note=cat))
+        elif kind.startswith(("deposit", "withdrawal", "payout", "transfer")):
+            deposits += 1               # normales Depot: investiert wird, was gekauft wurde (wie bei IBKR)
+        else:
+            skipped.append(f"Zeile {n}: Typ '{cat}' übersprungen")
+    if fx:
+        skipped.append(f"{fx} Devisentausch-Buchungen übersprungen (im Kaufkurs enthalten)")
+    if deposits:
+        skipped.append(f"{deposits} Ein-/Auszahlungen übersprungen (das Depot rechnet mit Käufen und Verkäufen)")
+    return out, skipped
 
 
 def _de_date(s):
@@ -956,6 +1042,8 @@ def parse_bank_statement(rows, account=None):
 def detect(rows):
     if is_finpension(rows):
         return "finpension"
+    if is_finpension_invest(rows):
+        return "finpension_invest"
     if is_ibkr_statement(rows):
         return "ibkr"
     if is_ibkr_flex(rows):
@@ -982,6 +1070,8 @@ def parse(text, provider="auto", mapping=None, defaults=None, account=None):
         chain = finpension_single_account(rows)   # durchgehender Saldo = sicher ein einziges Konto
         for t in txs:
             t["acct_chain"] = chain
+    elif detected == "finpension_invest":
+        txs, skipped = parse_finpension_invest(rows)
     elif detected == "bank":
         txs, skipped, bank = parse_bank_statement(rows, account)
     else:

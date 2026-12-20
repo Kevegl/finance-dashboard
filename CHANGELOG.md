@@ -40,6 +40,14 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Widget-Skript:** übernimmt die aktuelle Gültigkeit bei jedem Abruf vom Dashboard und zeigt «unbegrenzt gültig».
   Wer das Skript aus 1.10.0 nutzt, kopiert es am besten neu – das alte Skript meldet sich sonst nach den
   ursprünglichen 30 Tagen von sich aus ab.
+- **Finpension Invest (freies Vermögen):** Der Transaktionsreport (`transaktions_report.csv`) wird automatisch
+  erkannt. Käufe und Verkäufe in Fondswährung mit Stempel- und Börsengebühren, Dividenden und Depot- bzw.
+  Vermögensverwaltungsgebühren werden übernommen. Fonds aus dem Finpension-Angebot erhalten ihre ISIN, damit der
+  Kurs automatisch gefunden wird; unbekannte Fonds behalten ihren Namen, der Kurs wird dann per Namenssuche nur
+  übernommen, wenn er zum eigenen Kaufkurs passt. Devisentausch und Einzahlungen werden übersprungen (im Kaufkurs
+  enthalten bzw. ein normales Depot rechnet mit Käufen). Beispiel in `beispiel-csv/finpension_invest.csv`.
+- **Spalten-Zuordnung:** erkennt weitere übliche Spaltennamen anderer Broker (z.B. *Transaktionen*, *Produkt*,
+  *Gesamt*, *Kosten* bzw. *Transaktionskosten*) und schlägt sie vor.
 
 ### Behoben (Code- und Logik-Review)
 - **CSV-Export wieder importierbar:** Zinsen, Gebühren, Einzahlungen, Auszahlungen und Transfers aus dem eigenen

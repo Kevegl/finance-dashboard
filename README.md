@@ -3,7 +3,8 @@
 **English** | [Deutsch](README.de.md)
 
 A lean, self-hosted portfolio dashboard – runs locally on your computer (Windows, macOS, Linux) or on your own
-server / Proxmox homelab. Imports CSV exports from **Relai** (Bitcoin) and **Interactive Brokers** (ETFs/stocks),
+server / Proxmox homelab. Imports CSV exports from **Relai** (Bitcoin), **Interactive Brokers** (ETFs/stocks) and
+**Finpension Invest**,
 plus any other CSV through column mapping, PDF statements from Finpension and VIAC (Swiss pillar 3a) and account
 statements from **Swiss banks** (savings accounts with pots).
 
@@ -440,6 +441,17 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
   - For accounts in a foreign currency, pots work in the base currency, the same as the display.
   - A custom transaction list (columns such as type, asset, quantity) is not treated as a bank statement and goes to
     column mapping.
+
+## Finpension Invest (free assets)
+
+- Export the transaction report (`transaktions_report.csv`) in the Finpension app and import it into a normal
+  portfolio – it is detected automatically (example: `beispiel-csv/finpension_invest.csv`).
+- Buys and sells are kept in the fund currency including stamp duty and exchange fees; dividends and custody or
+  wealth management fees are imported too. Funds from Finpension's range get their ISIN so the price ticker is found
+  automatically; an unknown fund keeps its name and the price is only taken over from a name search if it matches
+  your own purchase price.
+- Currency exchanges and deposits are skipped: the exchange is already in the purchase price, and a normal portfolio
+  counts what was bought. For a pillar 3a portfolio use the Finpension 3a report (see below).
 
 ## Pillar 3a: Finpension and VIAC
 

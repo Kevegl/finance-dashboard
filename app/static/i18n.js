@@ -22,6 +22,7 @@ const EN = {
   "CSV importieren": "Import CSV",
   "Transaktionen importieren": "Import transactions",
   "Finpension 3a (CSV)": "Finpension pillar 3a (CSV)",
+  "Finpension Invest (CSV)": "Finpension Invest (CSV)",
   "Zins": "Interest",
   "Fonds mit ISIN (z.B. 3a-Vorsorgefonds): Der Ticker wird automatisch über die Yahoo-Suche gefunden.":
     "Funds with an ISIN (e.g. pillar 3a funds): the ticker is found automatically via Yahoo search.",
@@ -431,6 +432,8 @@ const EN_ERR_RX = [
   [/^Zeile (\d+): (.*) übersprungen \(kein Kauf\/Verkauf\)$/, "Row $1: $2 skipped (not a buy/sell)"],
   [/^Zeile (\d+): '(.*)' \(Wallet-Bewegung\) übersprungen$/, "Row $1: '$2' (wallet transfer) skipped"],
   [/^Devisentausch (.*) übersprungen$/, "Currency exchange $1 skipped"],
+  [/^(\d+) Devisentausch-Buchungen übersprungen \(im Kaufkurs enthalten\)$/, "$1 currency exchange bookings skipped (included in the purchase price)"],
+  [/^(\d+) Ein-\/Auszahlungen übersprungen \(das Depot rechnet mit Käufen und Verkäufen\)$/, "$1 deposits/withdrawals skipped (the portfolio is based on buys and sells)"],
   [/^Vesting (\S+) (\S+) \(bereits bei Zuteilung gezählt\)$/, "Vesting $1 $2 (already counted at award)"],
   [/^Zeile (\d+): Devisentausch übersprungen$/, "Row $1: currency exchange skipped"],
   [/^Zeile (\d+): Typ '(.*)' übersprungen$/, "Row $1: type '$2' skipped"],
