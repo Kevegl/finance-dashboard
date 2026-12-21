@@ -267,6 +267,7 @@ und kannst sie per Klick installieren. Ein Punkt am Zahnrad zeigt an, dass ein U
 - **Signaturprüfung (empfohlen):** Weil `install.sh` beim Update als root läuft, könnte ein fremder Push auf GitHub
   (gestohlenes Konto oder Token) Code im Container ausführen. Mit einer Liste erlaubter Schlüssel installiert der
   Dienst nur Versionen, die mit deinem eigenen SSH-Schlüssel signiert sind – siehe [Signierte Updates](#signierte-updates).
+  Ohne diese Liste schützt nur dein GitHub-Konto: Schalte dort die Zwei-Faktor-Anmeldung ein.
 - **Automatischer Rollback:** Antwortet das Dashboard nach dem Update nicht, wird die vorherige Version wiederhergestellt.
   Zusätzlich gibt es den Button *Vorherige Version wiederherstellen*.
 - Im Container von Hand: `finance-dashboard-update check | update | rollback`, Status in
@@ -520,11 +521,12 @@ Mehrere Personen können dieselbe Installation nutzen, jede mit ihrem eigenen Da
 Transaktionen, Einstellungen, Vorsorgeprofil und Anmeldung (Passwort, Zwei-Faktor, Wiederherstellungscode). Niemand
 sieht die Daten der anderen.
 
-- **Registrieren:** Auf der Anmeldeseite *Neues Konto erstellen* wählen, Benutzername und Passwort festlegen und den
+- **Registrieren:** Zuerst schaltet der Administrator unter *Einstellungen → Benutzer* die Registrierung ein. Dann
+  auf der Anmeldeseite *Neues Konto erstellen* wählen, Benutzername und Passwort festlegen und den
   danach angezeigten Wiederherstellungscode aufbewahren. Das neue Dashboard ist zu Beginn leer.
 - **Administrator:** der Benutzer aus der Ersteinrichtung. Nur er sieht *Einstellungen → Benutzer*: alle Benutzer,
   *Löschen* (entfernt das Konto mit allen Daten) und den Schalter *Neue Benutzer dürfen sich auf der Anmeldeseite
-  registrieren* (standardmässig an; ausschalten, sobald alle ein Konto haben). Updates installiert nur der Administrator.
+  registrieren* (standardmässig aus; nach dem Anlegen der Konten wieder ausschalten). Updates installiert nur der Administrator.
 - Jeder Benutzer hat eine eigene Datenbank: die des Administrators bleibt `finance.db`, weitere Benutzer erhalten
   `users/u<Nummer>.db` im Datenordner. Eine Sicherung (*Sicherung herunterladen*) enthält nur die Daten des
   angemeldeten Benutzers.

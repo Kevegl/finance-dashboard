@@ -49,6 +49,19 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Spalten-Zuordnung:** erkennt weitere übliche Spaltennamen anderer Broker (z.B. *Transaktionen*, *Produkt*,
   *Gesamt*, *Kosten* bzw. *Transaktionskosten*) und schlägt sie vor.
 
+### Sicherheit und Korrekturen (Security-Review)
+- **Registrierung ist standardmässig aus.** Wer weitere Konten anlegen will, schaltet sie unter *Einstellungen →
+  Benutzer* ein. Das gilt auch für bestehende Installationen, in denen der Schalter nie betätigt wurde; bestehende
+  Konten bleiben.
+- Anfragen an Adressen ausserhalb von `/api/` werden nicht mehr eingelesen: Ohne Anmeldung liess sich sonst der
+  Arbeitsspeicher füllen.
+- `install.sh` liest den Einrichtungscode mit den Rechten des Dienstes statt als root.
+- Schreiben in ein inzwischen gelöschtes Portfolio meldet einen Fehler, statt still das erste zu verwenden.
+- CSV-Export: Texte, die mit `=`, `+`, `-` oder `@` beginnen, führt Excel nicht mehr als Formel aus.
+- Beim schnellen Portfolio-Wechsel erscheinen keine Daten des vorherigen Portfolios mehr.
+- Datumsvorgabe beim Erfassen in Ortszeit (kurz nach Mitternacht stand bisher gestern).
+- *Einstellungen → Updates* weist darauf hin, wenn ohne Signaturprüfung installiert wird.
+
 ### Behoben (Code- und Logik-Review)
 - **CSV-Export wieder importierbar:** Zinsen, Gebühren, Einzahlungen, Auszahlungen und Transfers aus dem eigenen
   CSV-Export wurden beim erneuten Import übersprungen. Sie werden jetzt erkannt (Transfers mit Vorzeichen);

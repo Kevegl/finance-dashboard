@@ -263,7 +263,8 @@ def find_user(name):
 
 
 def registration_open():
-    return get_setting("registration", "1", main=True) == "1"
+    """Neue Konten auf der Anmeldeseite: erst, wenn der Administrator sie einschaltet."""
+    return get_setting("registration", "0", main=True) == "1"
 
 
 def create_user(name, password, lang=None):

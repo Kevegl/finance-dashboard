@@ -120,12 +120,17 @@ function toast(msg, ms = 2800) {
 }
 
 /* ---------- Laden ---------- */
-let lastLoad = 0;
+let lastLoad = 0, loadSeq = 0;
 async function load() {
+  // Beim schnellen Wechsel kann die Antwort eines früheren Aufrufs später eintreffen: nur der neueste zählt
+  const seq = ++loadSeq;
   lastLoad = Date.now();
   await loadPortfolios();
+  if (seq !== loadSeq) return;
   if (state.total) {
-    state.overview = await api("/api/overview");
+    const overview = await api("/api/overview");
+    if (seq !== loadSeq) return;
+    state.overview = overview;
     state.summary = totalSummary();
     render();
     $("#news").hidden = true;
@@ -133,6 +138,7 @@ async function load() {
   }
   const q = `?p=${state.pid}`;
   const [summary, txs] = await Promise.all([api("/api/summary" + q), api("/api/transactions" + q)]);
+  if (seq !== loadSeq) return;
   state.summary = summary; state.txs = txs;
   render();
   loadNews();
@@ -166,6 +172,7 @@ async function loadNews(force = false) {
   try {
     const r = await api(`/api/news?p=${state.pid}${force ? "&force=1" : ""}`);
     if (!r.enabled) { state.newsOn = false; $("#news").hidden = true; return; }
+    if (key !== `${state.pid}|${LANG}`) return;
     news.key = key; news.at = Date.now(); news.items = r.items;
     renderNews();
   } catch { $("#news").hidden = true; }
@@ -1195,7 +1202,7 @@ async function saveAsset() {
 function openTxNew() {
   const f = $("#txForm"); f.reset();
   f.elements.id.value = "";
-  f.elements.date.value = new Date().toISOString().slice(0, 10);
+  f.elements.date.value = todayIso();
   txAccountField();
   $("#txTitle").textContent = L("Transaktion erfassen", "Add transaction");
   $("#dlgTx").showModal();
@@ -1398,7 +1405,7 @@ function openPotMove({ from = null, to = null } = {}) {
   if (best) $("#pmAccount").value = best.symbol;
   $("#pmAccount").closest("label").hidden = accs.length < 2;
   $("#pmAmount").value = ""; $("#pmNote").value = "";
-  $("#pmDate").value = new Date().toISOString().slice(0, 10);
+  $("#pmDate").value = todayIso();
   $("#pmErr").hidden = true;
   potMoveHint();
   $("#dlgPotMove").showModal(); $("#pmAmount").focus();
@@ -2360,6 +2367,10 @@ function renderUpdate() {
       : `<small class="warn">${esc(L("Nicht installierbar – Signatur fehlt oder ist ungültig", "Cannot be installed – signature missing or invalid")
         + (sig.error ? ` (${trErr(sig.error)})` : ""))}</small>`;
   } else if (!busy && sig.required) html += `<small>${esc(L("Signaturprüfung aktiv", "Signature check active"))}</small>`;
+  else if (!busy && sig.required === false && st.mode !== "docker" && st.mode !== "release") {
+    html += `<small>${esc(L("Ohne Signaturprüfung: Was auf GitHub liegt, wird mit root-Rechten installiert. GitHub-Konto mit Zwei-Faktor schützen (siehe README).",
+      "No signature check: whatever is on GitHub gets installed with root rights. Protect your GitHub account with two-factor sign-in (see README)."))}</small>`;
+  }
   const el = $("#updState"); el.innerHTML = html; el.className = "readonly upd-state " + cls;
   const commits = st.behind > 0 ? (st.commits || []) : [];
   $("#updCommits").hidden = !commits.length;

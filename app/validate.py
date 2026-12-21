@@ -12,6 +12,20 @@ BENCH_RX = re.compile(r"^[A-Za-z0-9^][A-Za-z0-9.^=\-]{0,23}$")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
+# Zellen, die mit diesen Zeichen beginnen, führt Excel/LibreOffice als Formel aus (z.B. Buchungstext aus einem
+# Kontoauszug). Der Export stellt ihnen ein Hochkomma voran, der Import entfernt es wieder.
+CSV_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_text(v):
+    v = str(v or "")
+    return "'" + v if v.startswith(CSV_FORMULA) else v
+
+
+def csv_untext(v):
+    return v[1:] if v.startswith("'") and v[1:].startswith(CSV_FORMULA) else v
+
+
 def is_iso_date(s):
     """True für ein existierendes Datum JJJJ-MM-TT (nicht nur das Format: 2024-13-45 ist ungültig)."""
     if not isinstance(s, str) or not ISO_DATE.fullmatch(s):

@@ -72,6 +72,10 @@ def main():
         n_admin = import_csv(admin, "relai_beispiel.csv")
         assert n_admin > 0
 
+        # Registrierung ist erst möglich, wenn der Administrator sie einschaltet
+        assert gast("/api/auth/status")["registration"] is False
+        gast("/api/register", {"username": "anna", "password": "annaanna1"}, expect=403)
+        admin("/api/users/registration", {"enabled": True})
         # Registrierung: eigenes, leeres Dashboard
         assert gast("/api/auth/status")["registration"] is True
         gast("/api/register", {"username": "ADMIN", "password": "annaanna1"}, expect=400)       # Name vergeben

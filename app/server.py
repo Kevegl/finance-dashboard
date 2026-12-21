@@ -37,7 +37,7 @@ import importers
 import local_update
 from config import (APP_VERSION, COOKIE, CURRENCIES, DATA_DIR, DOCKER, LANGS, LOCAL, MAX_BODY, PF_KINDS, PRICE_TTL,
     SESSION_DAYS, STATIC, TLS_CERT, TLS_KEY)
-from validate import BENCH_RX, fnum, import_problem, normalize_tx
+from validate import BENCH_RX, csv_text, fnum, import_problem, normalize_tx
 from store import (current_uid, db_tx, ensure_asset, get_lang, get_setting, init_db, list_portfolios, make_backup,
     restore_backup, set_setting, spawn, tx_hash, use_user, user_context, with_hashes)
 from muni import MUNI_SOURCES, muni_state, refresh_muni_rates, save_muni_rates
@@ -123,9 +123,11 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- Helfer
     def _pid(self, body=None):
-        """Portfolio-ID aus Body (?) oder Query-String ?p=…; Fallback: erstes Portfolio."""
+        """Portfolio-ID aus Body (?) oder Query-String ?p=…; Fallback: erstes Portfolio. Beim Schreiben (body) gibt es
+        keinen Fallback, wenn ein Portfolio genannt ist, das es nicht (mehr) gibt: sonst landen Daten im falschen."""
         raw = (body or {}).get("portfolio")
-        if raw in (None, ""):
+        named = raw not in (None, "")
+        if not named:
             raw = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("p") or [None])[0]
         with db_tx() as con:
             if raw not in (None, ""):
@@ -133,8 +135,10 @@ class Handler(BaseHTTPRequestHandler):
                     r = con.execute("SELECT id FROM portfolios WHERE id=?", (int(raw),)).fetchone()
                     if r:
                         return r[0]
-                except ValueError:
+                except (ValueError, TypeError):
                     pass
+            if named:
+                raise ValueError("Portfolio nicht gefunden")
             return con.execute("SELECT id FROM portfolios ORDER BY sort, id LIMIT 1").fetchone()[0]
 
     def _token(self):
@@ -492,6 +496,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path).path
         if not self._guard(path):
             return
+        # Ausserhalb von /api/ prüft _guard keine Anmeldung – dort gibt es kein POST, also nichts einlesen
+        if not path.startswith("/api/"):
+            return self._send(404, {"error": "nicht gefunden"})
         try:
             # ohne Anmeldung (Login, Einrichtung) nur kleine Anfragen annehmen
             body = self._json(64 * 1024 if path in self.PUBLIC else MAX_BODY)
@@ -1312,9 +1319,9 @@ class Handler(BaseHTTPRequestHandler):
         w.writerow(["Datum", "Typ", "Asset", "Menge", "Kurs", "Gebühr", "Betrag", "Währung", "Quelle", "Notiz"])
         with db_tx() as con:
             for r in con.execute("SELECT * FROM transactions WHERE portfolio_id=? ORDER BY date, id", (pid,)):
-                w.writerow([r["date"], names.get(r["type"], r["type"]), r["asset"], f'{r["quantity"]:.10g}',
+                w.writerow([r["date"], names.get(r["type"], r["type"]), csv_text(r["asset"]), f'{r["quantity"]:.10g}',
                             f'{r["price"]:.10g}', f'{r["fee"]:.10g}', f'{r["total"]:.10g}', r["currency"],
-                            r["source"], r["note"] or ""])
+                            csv_text(r["source"]), csv_text(r["note"])])
             pname = (con.execute("SELECT name FROM portfolios WHERE id=?", (pid,)).fetchone() or ["portfolio"])[0]
         safe = re.sub(r"[^A-Za-z0-9_-]+", "-", pname).strip("-") or "portfolio"
         fname = f"transaktionen_{safe}_{date.today().isoformat()}.csv"

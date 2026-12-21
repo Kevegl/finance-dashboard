@@ -311,6 +311,22 @@ def main():
         assert t["target_missing"] == 0 and t["target_cost"] == 0 and t2["kpis"]["target_count"] == 1, t
         call(path, dict(keep, target_qty=""), method="PUT")
         assert call("/api/summary")["kpis"]["target_count"] == 0
+        # POST ausserhalb von /api/ braucht keine Anmeldung und darf deshalb nichts einlesen
+        call("/nicht-api", {}, expect=404)
+        # Schreiben in ein gelöschtes Portfolio: Fehler statt still ins erste
+        n = len(call("/api/transactions"))
+        tx = {"date": "2024-01-02", "type": "buy", "asset": "abc", "quantity": 1, "price": 5}
+        call("/api/transactions", dict(tx, portfolio=99999), expect=400)
+        call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": 99999}, expect=400)
+        assert len(call("/api/transactions")) == n
+        # CSV-Export: keine Formeln für Excel, der Re-Import erhält den ursprünglichen Text
+        pid = call("/api/portfolios", {"name": "Export"})["id"]
+        call("/api/transactions", dict(tx, portfolio=pid, source="=Quelle", note="+Notiz"))
+        with opener.open(f"{BASE}/api/export.csv?p={pid}", timeout=20) as r:
+            text = r.read().decode("utf-8-sig")
+        assert "'=Quelle" in text and "'+Notiz" in text, text
+        assert call("/api/import/preview", {"text": text, "portfolio": pid})["transactions"][0]["source"] == "=Quelle"
+        call("/api/portfolios/delete", {"id": pid})
         savings_flow(call)
         pillar3a_flow(call)
         auth_flow(call, rc)

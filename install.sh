@@ -229,7 +229,9 @@ echo "  einmal 'Erweitert → Weiter zu …' wählen (oder das Zertifikat als ve
 echo "  Beim ersten Aufruf legst du Benutzername und Passwort fest – am besten gleich jetzt."
 DATA_NOW=$(grep -E '^FD_DATA_DIR=' "$ENV" | cut -d= -f2)
 if [ -f "${DATA_NOW:-/var/lib/finance-dashboard}/setup-code.txt" ]; then
-  echo "  Einrichtungscode dafür: $(cat "${DATA_NOW:-/var/lib/finance-dashboard}/setup-code.txt")"
+  # Der Datenordner gehört dem Dienst: nur mit dessen Rechten lesen, sonst gäbe ein untergeschobener Link
+  # beliebige root-Dateien ins Update-Protokoll aus
+  echo "  Einrichtungscode dafür: $(runuser -u finance -- head -c 20 "${DATA_NOW:-/var/lib/finance-dashboard}/setup-code.txt" || true)"
   echo "  (steht auch in ${DATA_NOW:-/var/lib/finance-dashboard}/setup-code.txt und in journalctl -u finance-dashboard)"
 fi
 echo "  Passwort vergessen?  cd $DEST/app && FD_DATA_DIR=/var/lib/finance-dashboard python3 server.py --reset-password"

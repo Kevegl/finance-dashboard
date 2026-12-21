@@ -16,6 +16,8 @@ import math
 import re
 from datetime import datetime
 
+from validate import csv_untext
+
 
 class ImportErrorDetail(Exception):
     pass
@@ -546,12 +548,12 @@ def parse_generic(rows, mapping, defaults):
             total = -abs(total or 0.0)
         elif typ != "transfer":          # Transfer behält das Vorzeichen (+ ein, − aus)
             total = abs(total or 0.0)
-        asset = (cell(r, idx.get("asset")) or defaults.get("asset", "")).upper()
+        asset = (csv_untext(cell(r, idx.get("asset"))) or defaults.get("asset", "")).upper()
         out.append(dict(date=d, type=typ, asset=asset,
                         asset_class="crypto" if asset in CRYPTO else "cash" if asset == "CASH"
                         else (defaults.get("asset_class") or "etf"), quantity=qty or 0.0, price=price or 0.0,
                         currency=(cell(r, idx.get("currency")) or defaults.get("currency") or "CHF").upper()[:3],
-                        fee=fee, total=total, source=cell(r, idx.get("source")) or src, note=""))
+                        fee=fee, total=total, source=csv_untext(cell(r, idx.get("source"))) or src, note=""))
     return out, skipped
 
 

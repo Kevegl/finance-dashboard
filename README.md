@@ -275,6 +275,7 @@ install it with one click. A dot on the gear icon shows that an update is availa
 - **Signature check (recommended):** Because `install.sh` runs as root during an update, a foreign push to GitHub
   (stolen account or token) could execute code in the container. With a list of allowed keys the service installs
   only versions signed with your own SSH key – see [Signed updates](#signed-updates).
+  Without that list only your GitHub account protects you: switch on two-factor authentication there.
 - **Automatic rollback:** If the dashboard does not respond after the update, the previous version is restored.
   There is also a *Restore previous version* button.
 - By hand in the container: `finance-dashboard-update check | update | rollback`, status in
@@ -523,11 +524,11 @@ in `app/static/plan.js` (`CANTONS`, `DEADLINES`, `TIPS` with `canton`).
 Several people can use the same installation, each with their own dashboard: their own portfolios, transactions,
 settings, savings profile and sign-in (password, two-factor, recovery code). Nobody sees the data of anyone else.
 
-- **Sign up:** on the sign-in page click *Create a new account*, choose a username and password and save the recovery
+- **Sign up:** first the administrator switches sign-up on under *Settings → Users*. Then on the sign-in page click *Create a new account*, choose a username and password and save the recovery
   code shown afterwards. The new dashboard starts empty.
 - **Administrator:** the user created during the initial setup. Only the administrator sees *Settings → Users*: a list
   of all users, *Delete* (removes the account with all its data) and the switch *New users may sign up on the sign-in
-  page* (on by default; switch it off once everyone has an account). Updates are installed only by the administrator.
+  page* (off by default; switch it off again once the accounts exist). Updates are installed only by the administrator.
 - Each user has a separate database: the administrator's stays `finance.db`, further users get `users/u<number>.db`
   in the data folder. Backups (*Download backup*) contain only the data of the signed-in user.
 - **Forgot password?** Enter your username and recovery code. `--reset-password` resets only the administrator's sign-in.
