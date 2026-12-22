@@ -119,13 +119,16 @@ function fedTax(inc, married, kids) {
   tax = Math.min(tax, inc * FED.flat / 100);
   return Math.max(0, tax - kids * FED.child);
 }
-/* Hochgeladene Gemeindesteuerfüsse: gewähltes Steuerjahr oder das neueste */
+/* Gemeindesteuerfüsse: gewähltes Steuerjahr, sonst das laufende bzw. letzte davor. Gemeinden, die für das Jahr
+   noch nichts beschlossen haben, gelten mit dem letzten bekannten Stand (carried). */
 const KONF = [["none", "Keine / andere", "None / other"], ["ref", "Reformiert", "Reformed"], ["kath", "Römisch-katholisch", "Roman Catholic"], ["christkath", "Christkatholisch", "Christ Catholic"]];
 function muniTable() {
   const t = (plan.rates || {})[plan.P.canton] || {}, years = Object.keys(t).sort();
   if (!years.length) return null;
-  const year = years.includes(String(plan.P.taxYear)) ? String(plan.P.taxYear) : years[years.length - 1];
-  return { year, years, rows: t[year] };
+  const year = years.includes(String(plan.P.taxYear)) ? String(plan.P.taxYear)
+    : years.filter((y) => Number(y) <= curYear()).pop() || years[years.length - 1];
+  const rows = Object.assign({}, ...years.filter((y) => y <= year).map((y) => t[y]));
+  return { year, years, rows, carried: Object.keys(rows).filter((n) => !t[year][n]).length };
 }
 function muniVariants(name = plan.P.gemeinde) { const t = muniTable(); return (t && name && t.rows[name]) || null; }
 /* Gemeinde- und Kirchensteuerfuss: aus der Tabelle, falls eine Gemeinde gewählt ist, sonst aus dem Profil */
@@ -513,6 +516,7 @@ function muniFields(c) {
         hint: L("je nach Schul- oder Kirchgemeinde – siehe Steuerrechnung", "depends on school or parish district – see tax bill") });
     }
   }
+  if (t && t.carried) h += `<p class="hint">${L(`Für ${t.year} haben ${t.carried} Gemeinden noch keinen Steuerfuss gemeldet – für sie gilt der letzte bekannte Stand.`, `${t.carried} municipalities have not reported a ${t.year} rate yet – their last known rate applies.`)}</p>`;
   if (!vs) h += field("muni", L("Gemeindesteuerfuss (%)", "Municipal tax rate (%)"), { hint: L(`Stadt Zürich: ${c.muni} %`, `City of Zurich: ${c.muni} %`) })
     + field("church", L("Kirchensteuerfuss (%)", "Church tax rate (%)"), { hint: L("0 = keine Kirchensteuer", "0 = no church tax") });
   const all = (plan.rates || {})[P.canton] || {}, cm = ((plan.muni || {}).meta || {})[P.canton] || {}, ym = cm.years || {};

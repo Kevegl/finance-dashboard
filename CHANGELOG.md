@@ -3,6 +3,14 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.11.1
+
+### Behoben
+- **Steuerfüsse:** Der automatische Abruf schlug mit «Unerwartetes Format der Steuerfuss-Daten» fehl, weil das
+  Statistische Amt eine Spalte umbenannt hat.
+- Gemeinden, die für ein neues Steuerjahr noch keinen Steuerfuss beschlossen haben, bleiben mit dem letzten
+  bekannten Stand wählbar. Vorgewählt ist das laufende Jahr.
+
 ## 1.11.0
 
 ### Neu

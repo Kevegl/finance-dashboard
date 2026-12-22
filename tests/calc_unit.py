@@ -11,6 +11,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT / "app"))
 
 import config     # noqa: E402
 import importers  # noqa: E402
+import muni       # noqa: E402
 import portfolio  # noqa: E402
 import pots       # noqa: E402
 import prices     # noqa: E402
@@ -727,6 +729,30 @@ class SavingsPots(unittest.TestCase):
             with self.assertRaises(ValueError):          # Töpfe nur in Sparkonto-Portfolios
                 pots.savings_pid(con, {"portfolio": 1})
             self.assertEqual(pots.savings_pid(con, {"portfolio": self.pid}), self.pid)
+
+
+class MuniCsv(unittest.TestCase):
+    HEAD = '"STATYEAR","COMMUNITY","STF_O_KIRCHE1","STF_REF1"\n'
+
+    def csv(self, head, decided):
+        return head + "".join(f'2027,"G{i}",{"100" if i < decided else ""},\n' for i in range(60))
+
+    def test_new_and_old_year_column(self):
+        for head in (self.HEAD, self.HEAD.replace("STATYEAR", "YEAR")):
+            data, _ = muni.parse_zh_muni_csv(self.csv(head, 3))     # erst wenige Gemeinden beschlossen
+            self.assertEqual(len(data["2027"]), 3)
+
+    def test_wrong_format(self):
+        with self.assertRaises(ValueError):
+            muni.parse_zh_muni_csv('"A","B"\n1,2\n')
+
+    def test_partial_year_loads_previous_from_history(self):
+        hist = '"YEAR","GDE_NAME","STF_O_KIRCHE1"\n' + "".join(f'2026,"G{i}",90\n' for i in range(60))
+        files = {muni.MUNI_SOURCES["ZH"]: self.csv(self.HEAD, 3), muni.MUNI_HISTORY["ZH"]: hist}
+        with mock.patch.object(muni, "_fetch_csv", files.__getitem__):
+            muni.refresh_muni_rates("ZH", force=True)
+        rates = muni.muni_state()["rates"]["ZH"]
+        self.assertEqual((len(rates["2027"]), len(rates["2026"])), (3, 60))
 
 
 if __name__ == "__main__":
