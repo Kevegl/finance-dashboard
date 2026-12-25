@@ -532,8 +532,8 @@ function muniFields(c) {
       return `<span class="active-chip" title="${tag}">${y} <small>${tag}</small><button type="button" class="plan-x" data-delyear="${y}" title="${L("Tabelle löschen", "Delete table")}" aria-label="${L("Tabelle löschen", "Delete table")} ${y}">✕</button></span>`;
     }).join("")}</div>
     ${newest && Number(newest) < curYear() ? `<p class="hint">${L(`Die Steuerfüsse ${curYear()} sind noch nicht publiziert (meist im Frühling) – bis dahin gelten jene von ${newest}.`, `The ${curYear()} tax rates are not published yet (usually in spring) – until then the ${newest} rates apply.`)}</p>` : ""}
+    <input type="file" class="file-input" id="plMuniFile" accept=".csv,text/csv">
     <label class="btn ghost small" for="plMuniFile">${L("CSV manuell hochladen …", "Upload CSV manually …")}</label>
-    <input type="file" id="plMuniFile" accept=".csv,text/csv" hidden>
     <span class="hint">${auto ? L("Hochgeladene Tabellen werden vom automatischen Abruf nicht überschrieben.", "Uploaded tables are not overwritten by the automatic fetch.")
       : L("CSV der Gemeindesteuerfüsse des Kantons hochladen. Das Jahr wird aus dem Dateinamen gelesen.", "Upload the canton's municipal tax rate CSV. The year is read from the file name.")}</span></div>`;
   return h;

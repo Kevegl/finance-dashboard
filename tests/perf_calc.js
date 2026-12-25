@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm"), assert = r
 const ctx = { Date, Math, Number, String, Object, Array, Set, Map, JSON, isFinite, Infinity, console };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", "static", "perf.js"), "utf8")
-  + "\n;globalThis.T = { dayNum, xirr, annualize, perfOf, incomeBuckets, benchLookup };", ctx);
+  + "\n;globalThis.T = { dayNum, xirr, annualize, perfOf, incomeBuckets, benchLookup, rangeTwr };", ctx);
 const X = ctx.T;
 
 let n = 0;
@@ -26,6 +26,15 @@ near(X.xirr([[0, -1000], [365, 900]]), -0.10, 1e-6, "XIRR Verlust");
 }
 eq(X.xirr([[0, -1000]]), null, "XIRR ohne Endwert");
 eq(X.xirr([[0, 1000], [365, 1100]]), null, "XIRR ohne Einzahlung");
+
+// --- Ausschnitt des Verlaufs: «Max» muss die Rendite seit Beginn ergeben, auch wenn der erste Tag Gebühren kostet
+{
+  const h = [["2025-01-01", 990, 0, 1000], ["2025-01-02", 1000, 0, 0], ["2025-01-03", 1100, 0, 0], ["2025-01-04", 1210, 0, 0]];
+  const p = X.perfOf(h, null);
+  near(p.daily[0], -0.01, 1e-9, "erster Tag mit Gebühren");
+  near(X.rangeTwr(h, p.daily, "2025-01-01", "2025-01-04"), p.twr, 1e-12, "Max = Rendite seit Beginn");
+  near(X.rangeTwr(h, p.daily, "2025-01-02", "2025-01-04"), 0.21, 1e-9, "Ausschnitt ab Schlusskurs des Starttags");
+}
 
 // --- Verlauf mit 10 % pro Jahr und regelmässigen Einzahlungen: zeitgewichtet und XIRR ≈ 10 %
 const g = Math.pow(1.1, 1 / 365);

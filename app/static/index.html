@@ -127,9 +127,9 @@
           </div>
           <div class="range-ret" id="rangeRet"></div>
         </div>
-        <div class="seg" id="rangeSeg" role="tablist">
-          <button data-r="1M">1M</button><button data-r="3M">3M</button><button data-r="6M">6M</button>
-          <button data-r="YTD">YTD</button><button data-r="1Y">1J</button><button data-r="MAX" class="on">Max</button>
+        <div class="seg" id="rangeSeg" role="group" aria-label="Zeitraum">
+          <button data-r="1M" aria-pressed="false">1M</button><button data-r="3M" aria-pressed="false">3M</button><button data-r="6M" aria-pressed="false">6M</button>
+          <button data-r="YTD" aria-pressed="false">YTD</button><button data-r="1Y" aria-pressed="false">1J</button><button data-r="MAX" class="on" aria-pressed="true">Max</button>
         </div>
       </div>
       <div class="chart" id="chart"></div>
@@ -232,6 +232,7 @@
       <div class="filters">
         <input type="search" id="txSearch" placeholder="Suchen…" aria-label="Transaktionen durchsuchen">
         <select id="txSource" aria-label="Quelle filtern"><option value="">Alle Quellen</option></select>
+        <button class="btn ghost small" id="btnAddTx">+ Transaktion</button>
         <button class="btn ghost small danger" id="btnDelSource" hidden>Quelle löschen</button>
         <button class="btn small ghost" id="btnBulkAcc" hidden>Konto zuweisen</button>
         <button class="btn small bulk" id="btnBulkDel" hidden>Ausgewählte löschen</button>
@@ -253,7 +254,10 @@
     <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h2>Noch keine Daten</h2>
     <p>Importiere deinen ersten CSV-Export von Relai, Interactive Brokers oder einem anderen Anbieter.</p>
-    <button class="btn primary" id="btnEmptyImport">CSV importieren</button>
+    <div class="empty-actions">
+      <button class="btn primary" id="btnEmptyImport">CSV importieren</button>
+      <button class="btn ghost" id="btnEmptyAdd">Transaktion erfassen</button>
+    </div>
   </section>
 </div>
 
@@ -420,8 +424,8 @@
       <p class="hint" data-i18n-html="backupInfo">Die Sicherung enthält <b>alle Portfolios</b>, Transaktionen, Ticker-Einstellungen und die gespeicherte Kurshistorie – aber nicht dein Passwort. Bewahre die Datei sicher auf, sie enthält deine Finanzdaten.</p>
       <div class="form-actions left">
         <button class="btn primary" id="btnBackup">Sicherung herunterladen</button>
+        <input type="file" class="file-input" id="restoreFile" accept=".json,application/json">
         <label class="btn ghost" for="restoreFile">Sicherung wiederherstellen …</label>
-        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
       </div>
       <p class="hint" data-i18n-html="restoreInfo">Beim Wiederherstellen werden <b>alle aktuellen Daten ersetzt</b>. Nach einer Neuinstallation: Zugang einrichten, dann hier die Sicherung wählen.</p>
     </article>
@@ -506,7 +510,7 @@
       </label>
     </div>
     <label class="drop" id="drop">
-      <input type="file" id="impFile" accept=".csv,.txt,text/csv,.pdf,application/pdf,.zip,application/zip" multiple hidden>
+      <input type="file" id="impFile" accept=".csv,.txt,text/csv,.pdf,application/pdf,.zip,application/zip" class="file-input" multiple>
       <svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4l4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <strong id="dropText">CSV-, PDF- oder ZIP-Dateien hierher ziehen oder klicken</strong>
       <span class="hint">PDF-Belege (z.B. VIAC) können gesammelt oder als ZIP gewählt werden. Alles wird nur auf deinem Server verarbeitet.</span>
@@ -711,7 +715,7 @@
 </dialog>
 
 <div class="tooltip" id="tip" hidden></div>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="i18n.js"></script>
 <script src="qr.js"></script>
 <script src="perf.js"></script>

@@ -12,6 +12,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   bekannten Stand wählbar. Vorgewählt ist das laufende Jahr.
 - **Lesbarkeit:** Graue, rote und orange Texte haben mehr Kontrast und erreichen im hellen Design den empfohlenen
   Wert von 4,5 : 1 (WCAG AA). Im dunklen Design sind graue Texte etwas heller.
+- **Rendite im Zeitraum:** Bei *Max* fehlte der erste Tag (z.B. Gebühren des ersten Kaufs), darum wich die Zahl von der
+  Rendite seit Beginn in der Karte *Rendite & Erträge* ab. Beide stimmen jetzt überein.
+- **Tastatur und Screenreader:** Positionen und alle Datei-Uploads sind per Tastatur bedienbar, Meldungen am unteren
+  Rand werden vorgelesen.
+- **Handy:** Transaktionen lassen sich jetzt auch am Handy von Hand erfassen; *Bearbeiten* und *Löschen* sind sichtbar.
 
 ## 1.11.0
 

@@ -115,8 +115,9 @@ async function api(path, opts = {}) {
   return data;
 }
 function toast(msg, ms = 2800) {
-  const t = $("#toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
+  // Das Element bleibt immer im DOM (leer = unsichtbar): Nur so lesen Screenreader die Meldung zuverlässig vor
+  const t = $("#toast"); t.textContent = msg;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.textContent = ""), ms);
 }
 
 /* ---------- Laden ---------- */
@@ -564,10 +565,8 @@ function togglePot(id, on) {
 function rangeReturn(from, to) {
   const s = state.summary, pf = state.perf;
   if (!pf) return null;
-  let g = 1;
-  s.history.forEach((p, i) => { if (p[0] > from && p[0] <= to) g *= 1 + pf.daily[i]; });
   const b = pf.P ? pf.P(from) : null, e = pf.P ? pf.P(to) : null;
-  return { twr: g - 1, bench: b && e ? e / b - 1 : null };
+  return { twr: rangeTwr(s.history, pf.daily, from, to), bench: b && e ? e / b - 1 : null };
 }
 function benchName() {
   const b = state.summary.benchmark;
@@ -641,7 +640,7 @@ function renderIncome() {
   let data = incomeBuckets(inc, g);
   // Monate zeigen die letzten 24 Monate – liegen alle Erträge weiter zurück, gleich die Jahre zeigen
   if (!state.incGran && !data.some((r) => r[1] || r[2])) { g = "Y"; data = incomeBuckets(inc, g); }
-  for (const b of document.querySelectorAll("#incSeg button")) b.classList.toggle("on", b.dataset.g === g);
+  for (const b of document.querySelectorAll("#incSeg button")) { b.classList.toggle("on", b.dataset.g === g); b.setAttribute("aria-pressed", b.dataset.g === g); }
   const sum = (rows) => rows.reduce((a, r) => a + r[1] + r[2], 0);
   if (!data.length || !data.some((r) => r[1] || r[2])) {
     el.innerHTML = `<p class="hint inc-empty">${L("Noch keine Dividenden oder Zinsen.", "No dividends or interest yet.")}</p>`;
@@ -838,11 +837,13 @@ function renderHoldings(s, intro) {
   // Rendite-Zelle: Gewinne steigen von unten, Verluste fallen von oben ein (gestaffelt, max. 300 ms Verzögerung)
   const ret = (cls, html, tag = "span") => intro && cls
     ? `<${tag} class="ret ret-in ${cls}" style="--d:${Math.min(300, 120 + 30 * n++)}ms">${html}</${tag}>` : html;
+  // Echter Knopf im Namen, damit sich eine Position auch per Tastatur öffnen lässt; der Klick gilt für die ganze Zeile
+  const openBtn = (name) => `<button type="button" class="row-open" aria-haspopup="dialog">${esc(name)}</button>`;
   const rows = s.holdings.map((h) => {
     const closed = h.quantity <= 0;
     if (h.is_account) return `<tr data-sym="${esc(h.symbol)}" style="${closed ? "opacity:.55" : ""}">
       <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">${esc(h.price_ccy || "CHF")}</span>
-        <span class="t" title="${esc(h.name)}"><b>${esc(h.name)}</b><small>${L("Sparkonto", "Savings account")}${h.name !== h.symbol ? " · " + esc(h.symbol) : ""}</small></span></div></td>
+        <span class="t" title="${esc(h.name)}">${openBtn(h.name)}<small>${L("Sparkonto", "Savings account")}${h.name !== h.symbol ? " · " + esc(h.symbol) : ""}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num" title="${esc(L("Einzahlungen minus Auszahlungen", "Deposits minus withdrawals"))}">${closed ? "–" : amt(h.cost)}</td>
       <td class="num"><b>${amt(h.value)}</b></td>
@@ -850,7 +851,7 @@ function renderHoldings(s, intro) {
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     if (h.is_cash) return `<tr data-sym="CASH" style="${closed ? "opacity:.55" : ""}">
       <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">CHF</span>
-        <span class="t"><b>${L("Kontoguthaben", "Cash balance")}</b><small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
+        <span class="t">${openBtn(L("Kontoguthaben", "Cash balance"))}<small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num"><b>${amt(h.value)}</b></td><td class="num">–</td>
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
@@ -862,7 +863,7 @@ function renderHoldings(s, intro) {
     const src = h.price_source === "live" ? "" : `<div class="src-tag ${h.price_source === "letzter Kauf" ? "warn" : ""}">${esc(priceSource(h.price_source))}</div>`;
     return `<tr data-sym="${esc(h.symbol)}" style="${closed ? "opacity:.55" : ""}">
       <td><div class="asset"><span class="badge" style="background:${colorOf(h)}" title="${esc(titleOf(h))}">${esc(badgeText(h))}</span>
-        <span class="t" title="${esc(h.name || h.symbol)}"><b>${esc(titleOf(h))}</b><small>${esc(subOf(h))}</small></span></div></td>
+        <span class="t" title="${esc(h.name || h.symbol)}">${openBtn(titleOf(h))}<small>${esc(subOf(h))}</small></span></div></td>
       <td class="num">${closed ? L("geschlossen", "closed") : qtyS(h.quantity)}</td>
       <td class="num">${h.avg_price ? money(h.avg_price, h.avg_ccy) : "–"}</td>
       <td class="num">${h.price ? money(h.price, h.price_ccy) : "–"}${src}</td>
@@ -1461,6 +1462,7 @@ initTheme();
 $("#title").onclick = editTitle;
 $("#title").onkeydown = (e) => { if (e.key === "Enter") editTitle(); };
 $("#btnEmptyImport").onclick = openImport;
+$("#btnEmptyAdd").onclick = $("#btnAddTx").onclick = openTxNew;
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => $("#" + b.dataset.close).close();
 // Importierte Dateien nach dem Schliessen sofort aus dem Browser-Speicher entfernen
 $("#dlgImport").addEventListener("close", () => {
@@ -1527,7 +1529,7 @@ drop.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
 $("#rangeSeg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   state.range = b.dataset.r;
-  document.querySelectorAll("#rangeSeg button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll("#rangeSeg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
   renderChart();
 };
 $("#txSearch").oninput = () => { state.txLimit = 50; renderTxs(); };

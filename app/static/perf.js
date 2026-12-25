@@ -81,6 +81,13 @@ function perfOf(h, bench) {
   return { daily, days, first, twr, twrPa: annualize(twr, days), mwr, mwrTot: mwr == null ? null : Math.pow(1 + mwr, days / 365) - 1,
     line, bTot, bPa: annualize(bTot, bDays), bDays, bMwr, ownMwr, years, P };
 }
+/* Zeitgewichtete Rendite eines Ausschnitts. Beginnt er am ersten Tag des Verlaufs, zählt dieser Tag mit
+   (Gebühren und Kursbewegung des ersten Kaufs) – sonst ergäbe «Max» etwas anderes als die Rendite seit Beginn. */
+function rangeTwr(h, daily, from, to) {
+  let g = 1;
+  h.forEach((p, i) => { if ((p[0] > from || (i === 0 && p[0] === from)) && p[0] <= to) g *= 1 + daily[i]; });
+  return g - 1;
+}
 function incomeBuckets(inc, g, now = new Date()) {
   if (!inc.length) return [];
   const map = new Map();

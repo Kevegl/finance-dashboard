@@ -236,6 +236,7 @@ const EN = {
   "Andere": "Other",
   // Transaktion
   "Transaktion erfassen": "Add transaction",
+  "Zeitraum": "Period",
   "Kauf": "Buy",
   "Verkauf": "Sell",
   "Dividende": "Dividend",
