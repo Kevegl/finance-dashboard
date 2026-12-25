@@ -16,6 +16,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Rendite seit Beginn in der Karte *Rendite & Erträge* ab. Beide stimmen jetzt überein.
 - **Tastatur und Screenreader:** Positionen und alle Datei-Uploads sind per Tastatur bedienbar, Meldungen am unteren
   Rand werden vorgelesen.
+- **Handy-Ansicht:** Positionen und Transaktionen erscheinen als Liste mit Name, Wert und Gewinn statt als breite
+  Tabelle; die übrigen Zahlen einer Position stehen beim Antippen. Die Kennzahlen oben sind kompakter, der Verlauf
+  rückt nach oben.
+- **Spartipps & Vorsorge:** In schmalen Fenstern in Reiter gegliedert (*Übersicht*, *Profil*, *FIRE*, *Tipps*). Die
+  Tipps sind eingeklappt und zeigen Titel und persönliche Zahlen; ein Klick öffnet die Erklärung.
 - **Handy:** Transaktionen lassen sich jetzt auch am Handy von Hand erfassen; *Bearbeiten* und *Löschen* sind sichtbar.
 
 ## 1.11.0

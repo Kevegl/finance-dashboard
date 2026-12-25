@@ -93,7 +93,7 @@ const PLAN_DEFAULTS = {
   wealthFree: "", wealth3a: "", pf3a: "cmp", cfg3a: {}, yearVals: {}, gemeinde: "", gemVar: 0, konf: "none", taxYear: "", done: {}, cat: "all", hideDone: false,
 };
 
-const plan = { P: null, dash: null, rates: {}, muni: {}, saveT: null, loading: false, open3a: new Set(), muniLoaded: false,
+const plan = { openTips: new Set(), sec: "next", P: null, dash: null, rates: {}, muni: {}, saveT: null, loading: false, open3a: new Set(), muniLoaded: false,
   ageSet: false };
 
 /* ---------- Hilfen ---------- */
@@ -600,6 +600,17 @@ function a3MaxField() {
     <input type="number" inputmode="decimal" step="any" class="amt" id="plA3Max" data-key="${key}" value="${own[key] > 0 ? own[key] : ""}" placeholder="${num(a3Official(key), 0)}">
     <span class="hint">${L("leer = amtlicher Wert; eintragen, wenn sich der Betrag ändert und noch kein Update da ist", "empty = official value; enter it if the amount changes before an update arrives")}</span></label>`;
 }
+/* Bereiche der Ansicht: in schmalen Fenstern als Reiter (CSS blendet die übrigen aus), sonst alles nebeneinander */
+const PLAN_SECS = [["next", "Übersicht", "Overview"], ["profile", "Profil", "Profile"], ["fire", "FIRE", "FIRE"], ["tips", "Tipps", "Tips"]];
+function showPlanSec(k) {
+  plan.sec = PLAN_SECS.some((x) => x[0] === k) ? k : "next";
+  $("#planView").dataset.sec = plan.sec;
+  for (const b of document.querySelectorAll("#planTabs [data-sec]")) {
+    const on = b.dataset.sec === plan.sec;
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
+    if (on && b.offsetWidth) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
 function renderPlan() {
   const root = $("#planView");
   if (!root || !plan.P) return;
@@ -620,20 +631,22 @@ function renderPlan() {
     "All calculations are estimates using simplified tariffs and are no substitute for tax or investment advice. The tax assessment and your pension funds' rules are what count.")}</p>
   ${yearBanner()}
 
+  <div class="set-tabs plan-tabs" id="planTabs" role="tablist" aria-label="${L("Bereiche", "Sections")}">${PLAN_SECS.map(([k, de, en]) =>
+    `<button type="button" class="set-tab" role="tab" data-sec="${k}">${L(de, en)}</button>`).join("")}</div>
   <section class="plan-grid">
     <div class="plan-col">
-    <article class="card">
+    <article class="card" data-psec="next">
       <div class="card-head"><h2>${L("Als Nächstes", "Coming up")}</h2></div>
       <div id="plA3"></div>
       <ul class="plan-dl" id="plDeadlines"></ul>
     </article>
-    <article class="card">
+    <article class="card" data-psec="next">
       <div class="card-head"><h2>${L("Steuern sparen", "Save taxes")}</h2></div>
       <div id="plTax"></div>
     </article>
     </div>
     <div class="plan-col">
-    <article class="card">
+    <article class="card" data-psec="profile">
       <div class="card-head"><h2>${L("Dein Profil", "Your profile")}</h2><span class="hint">${L("wird automatisch gespeichert", "saved automatically")}</span></div>
       <form class="plan-form" id="planForm" novalidate>
         <h4>${L("Steuern", "Taxes")}</h4>
@@ -662,14 +675,14 @@ function renderPlan() {
         ${field("a3full", L("Bis zum Ausstieg jedes Jahr 3a voll einzahlen", "Max out 3a every year until quitting"), { check: true })}
       </form>
     </article>
-    <article class="card">
+    <article class="card" data-psec="fire">
       <div class="card-head"><h2>${L("FIRE & Pensionierung", "FIRE & retirement")}</h2></div>
       <div id="plFire"></div>
     </article>
     </div>
   </section>
 
-  <article class="card">
+  <article class="card" data-psec="tips">
     <div class="card-head">
       <h2>${L("Tipps & Tricks", "Tips & tricks")}</h2>
       <label class="check"><input type="checkbox" id="plHideDone" ${P.hideDone ? "checked" : ""}> <span>${L("Erledigte ausblenden", "Hide done")}</span></label>
@@ -678,6 +691,18 @@ function renderPlan() {
     <div class="plan-tips" id="plTips"></div>
   </article>`;
   root.classList.toggle("hide-amts", !!state.hide);
+  showPlanSec(plan.sec);
+  const tabs = [...root.querySelectorAll("#planTabs [data-sec]")];
+  tabs.forEach((b, i) => {
+    b.onclick = () => showPlanSec(b.dataset.sec);
+    b.onkeydown = (e) => {
+      const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (j === undefined) return;
+      e.preventDefault();
+      const t = tabs[(j + tabs.length) % tabs.length];
+      showPlanSec(t.dataset.sec); t.focus();
+    };
+  });
   $("#planBack").onclick = () => { location.hash = ""; };
   root.querySelectorAll("[data-k]").forEach((el) => {
     el.addEventListener(el.tagName === "SELECT" || el.type === "checkbox" ? "change" : "input", () => {
@@ -881,6 +906,7 @@ function renderFire(c) {
       "Real values in today's purchasing power. Simplifications: 3a withdrawn at 60; taxes on returns and withdrawals and AHV reductions from contribution gaps not included.")}</p>`;
 }
 
+const CHEVRON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 function renderTips(c = planCtx()) {
   const P = plan.P, cats = $("#plCats");
   if (!cats) return;
@@ -900,11 +926,13 @@ function renderTips(c = planCtx()) {
     const doneLbl = t.yearly ? L(`Erledigt ${y}`, `Done ${y}`) : L("Erledigt", "Done");
     return `<article class="plan-tip ${done ? "done" : ""}">
       <label class="plan-tip-check" title="${doneLbl}"><input type="checkbox" data-done="${t.id}" ${done ? "checked" : ""} aria-label="${doneLbl}: ${esc(title)}"></label>
-      <div><div class="plan-tip-head"><b>${esc(title)}</b>
-        <span class="plan-tag imp${t.impact}">${L("Wirkung", "Impact")}: ${imp(t.impact)}</span>
-        <span class="plan-tag">${catName(t.cat)}</span>${t.yearly ? `<span class="plan-tag" title="${L("Häkchen gilt nur für das laufende Jahr", "Tick applies to the current year only")}">${L("jährlich", "yearly")}</span>` : ""}${t.canton ? `<span class="plan-tag">${t.canton}</span>` : ""}</div>
-      <p>${esc(text)}</p>${extra ? `<p class="plan-win">${extra}</p>` : ""}</div></article>`;
+      <div class="plan-tip-body"><details data-tip="${t.id}" ${plan.openTips.has(t.id) ? "open" : ""}><summary><b>${esc(title)}</b>${CHEVRON}</summary>
+        <p>${esc(text)}</p></details>
+        ${extra ? `<p class="plan-win">${extra}</p>` : ""}
+        <div class="plan-tip-tags"><span class="plan-tag imp${t.impact}">${L("Wirkung", "Impact")}: ${imp(t.impact)}</span>
+        <span class="plan-tag">${catName(t.cat)}</span>${t.yearly ? `<span class="plan-tag" title="${L("Häkchen gilt nur für das laufende Jahr", "Tick applies to the current year only")}">${L("jährlich", "yearly")}</span>` : ""}${t.canton ? `<span class="plan-tag">${t.canton}</span>` : ""}</div></div></article>`;
   }).join("") : `<p class="hint">${L("Alles erledigt in dieser Kategorie 🎉", "All done in this category 🎉")}</p>`;
+  $("#plTips").querySelectorAll("[data-tip]").forEach((el) => (el.ontoggle = () => { plan.openTips[el.open ? "add" : "delete"](el.dataset.tip); }));
   $("#plTips").querySelectorAll("[data-done]").forEach((el) => (el.onchange = () => {
     const t = TIPS.find((x) => x.id === el.dataset.done);
     if (el.checked) P.done[t.id] = t.yearly ? y : true; else delete P.done[t.id];

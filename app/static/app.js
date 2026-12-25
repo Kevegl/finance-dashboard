@@ -1,7 +1,8 @@
 "use strict";
 
 const $ = (s, el = document) => el.querySelector(s);
-const state = { newsOn: true, pid: null, portfolios: [], sel: new Set(), summary: null, txs: [], range: "MAX", txLimit: 50, importText: null, importRes: null, editSymbol: null };
+const TX_PAGE = matchMedia("(max-width: 560px)").matches ? 20 : 50;   // Transaktionen auf einmal; am Handy kürzer
+const state = { newsOn: true, pid: null, portfolios: [], sel: new Set(), summary: null, txs: [], range: "MAX", txLimit: TX_PAGE, importText: null, importRes: null, editSymbol: null };
 
 /* ---------- Formatierung ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -822,12 +823,12 @@ function renderAlloc(s) {
 function targetCell(h) {
   if (!h.target_qty) return `<td class="num" title="${esc(L("Kein Ziel – Position anklicken, um eine Wunschanzahl festzulegen", "No target – click the holding to set a target quantity"))}">–</td>`;
   const have = Math.max(0, h.quantity);
-  if (!(h.target_missing > 0)) return `<td class="num up">✓ ${L("erreicht", "reached")}<div class="src-tag">${L("Ziel", "Target")} ${qtyS(h.target_qty)}</div></td>`;
+  if (!(h.target_missing > 0)) return `<td class="num c-target up">✓ ${L("erreicht", "reached")}<div class="src-tag">${L("Ziel", "Target")} ${qtyS(h.target_qty)}</div></td>`;
   const prog = Math.min(100, have / h.target_qty * 100);
   const foreign = h.price_ccy && h.price_ccy !== (state.summary?.base || "CHF") && h.target_cost_ccy != null ? ` = ${amt(h.target_cost_ccy, h.price_ccy)}` : "";
   const tip = L(`Ziel ${qty(h.target_qty)}, vorhanden ${qty(have)}, fehlen ${qty(h.target_missing)}. Kosten zum aktuellen Kurs ohne Gebühren${foreign}.`,
     `Target ${qty(h.target_qty)}, held ${qty(have)}, missing ${qty(h.target_missing)}. Cost at the current price, excluding fees${foreign}.`);
-  return `<td class="num" title="${esc(state.hide ? "" : tip)}"><b>${h.target_cost == null ? "–" : amt(h.target_cost)}</b>
+  return `<td class="num c-target" title="${esc(state.hide ? "" : tip)}"><b>${h.target_cost == null ? "–" : amt(h.target_cost)}</b>
     <div class="src-tag">${L("noch", "need")} ${qtyS(h.target_missing)} · ${num(prog, 0)} %</div>
     <div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(prog)}" aria-label="${esc(L("Fortschritt zum Ziel", "Progress to target"))}"><i style="width:${prog.toFixed(1)}%"></i></div></td>`;
 }
@@ -841,19 +842,19 @@ function renderHoldings(s, intro) {
   const openBtn = (name) => `<button type="button" class="row-open" aria-haspopup="dialog">${esc(name)}</button>`;
   const rows = s.holdings.map((h) => {
     const closed = h.quantity <= 0;
-    if (h.is_account) return `<tr data-sym="${esc(h.symbol)}" style="${closed ? "opacity:.55" : ""}">
-      <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">${esc(h.price_ccy || "CHF")}</span>
+    if (h.is_account) return `<tr data-sym="${esc(h.symbol)}" class="${closed ? "closed" : ""}">
+      <td class="c-name"><div class="asset"><span class="badge" style="background:${colorOf(h)}">${esc(h.price_ccy || "CHF")}</span>
         <span class="t" title="${esc(h.name)}">${openBtn(h.name)}<small>${L("Sparkonto", "Savings account")}${h.name !== h.symbol ? " · " + esc(h.symbol) : ""}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num" title="${esc(L("Einzahlungen minus Auszahlungen", "Deposits minus withdrawals"))}">${closed ? "–" : amt(h.cost)}</td>
-      <td class="num"><b>${amt(h.value)}</b></td>
-      <td class="num ${h.gain > 0 ? "up" : h.gain < 0 ? "down" : ""}" title="${esc(L("Zinsen minus Gebühren, in % der Einzahlungen", "Interest minus fees, in % of deposits"))}">${signed(h.gain)}<div class="src-tag">${L("Zins", "Interest")} ${h.gain_pct == null ? "" : pct(h.gain_pct)}</div></td>
+      <td class="num c-value"><b>${amt(h.value)}</b></td>
+      <td class="num c-gain ${h.gain > 0 ? "up" : h.gain < 0 ? "down" : ""}" title="${esc(L("Zinsen minus Gebühren, in % der Einzahlungen", "Interest minus fees, in % of deposits"))}">${signed(h.gain)}<div class="src-tag">${L("Zins", "Interest")} ${h.gain_pct == null ? "" : pct(h.gain_pct)}</div></td>
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
-    if (h.is_cash) return `<tr data-sym="CASH" style="${closed ? "opacity:.55" : ""}">
-      <td><div class="asset"><span class="badge" style="background:${colorOf(h)}">CHF</span>
+    if (h.is_cash) return `<tr data-sym="CASH" class="${closed ? "closed" : ""}">
+      <td class="c-name"><div class="asset"><span class="badge" style="background:${colorOf(h)}">CHF</span>
         <span class="t">${openBtn(L("Kontoguthaben", "Cash balance"))}<small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
-      <td class="num"><b>${amt(h.value)}</b></td><td class="num">–</td>
+      <td class="num c-value"><b>${amt(h.value)}</b></td><td class="num">–</td>
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     const gcls = h.gain > 0 ? "up" : h.gain < 0 ? "down" : "";
     const c24 = closed || h.change_24h == null ? null : Math.round(h.change_24h * 100) / 100 || 0;   // kein «−0 %»
@@ -861,16 +862,16 @@ function renderHoldings(s, intro) {
     const c24tip = L("Kursveränderung gegenüber dem vorherigen Schlusskurs (in Kurswährung). Vor Handelsbeginn und am Wochenende: Veränderung des letzten Handelstags.",
       "Price change vs. the previous close (in quote currency). Before the market opens and at weekends: change on the last trading day.");
     const src = h.price_source === "live" ? "" : `<div class="src-tag ${h.price_source === "letzter Kauf" ? "warn" : ""}">${esc(priceSource(h.price_source))}</div>`;
-    return `<tr data-sym="${esc(h.symbol)}" style="${closed ? "opacity:.55" : ""}">
-      <td><div class="asset"><span class="badge" style="background:${colorOf(h)}" title="${esc(titleOf(h))}">${esc(badgeText(h))}</span>
+    return `<tr data-sym="${esc(h.symbol)}" class="${closed ? "closed" : ""}">
+      <td class="c-name"><div class="asset"><span class="badge" style="background:${colorOf(h)}" title="${esc(titleOf(h))}">${esc(badgeText(h))}</span>
         <span class="t" title="${esc(h.name || h.symbol)}">${openBtn(titleOf(h))}<small>${esc(subOf(h))}</small></span></div></td>
       <td class="num">${closed ? L("geschlossen", "closed") : qtyS(h.quantity)}</td>
       <td class="num">${h.avg_price ? money(h.avg_price, h.avg_ccy) : "–"}</td>
       <td class="num">${h.price ? money(h.price, h.price_ccy) : "–"}${src}</td>
       <td class="num ${c24cls}" title="${esc(c24tip)}">${c24 == null ? "–" : ret(c24cls, (c24 > 0 ? "▲ " : c24 < 0 ? "▼ " : "") + pct(c24))}</td>
       <td class="num">${closed ? "–" : amt(h.cost)}</td>
-      <td class="num"><b>${amt(h.value)}</b></td>
-      <td class="num ${gcls}">${closed ? "–<div class=\"src-tag\"></div>" : ret(gcls, `${signed(h.gain)}<div class="src-tag">${pct(h.gain_pct)}</div>`, "div")}</td>
+      <td class="num c-value"><b>${amt(h.value)}</b></td>
+      <td class="num c-gain ${gcls}">${closed ? "–<div class=\"src-tag\"></div>" : ret(gcls, `${signed(h.gain)}<div class="src-tag">${pct(h.gain_pct)}</div>`, "div")}</td>
       <td class="num">${closed ? "–" : num(h.weight, 1) + " %"}</td>${showTarget ? targetCell(h) : ""}
     </tr>`;
   }).join("");
@@ -896,9 +897,9 @@ function renderSources(s) {
 // Prozent gross, Betrag klein darunter (wie Gewinn/Prozent bei den Positionen, nur umgekehrt gewichtet)
 function perfCell(t) {
   const v = t.type === "buy" ? (state.summary?.tx_perf || {})[t.id] : null;
-  if (!v) return `<td class="num">–</td>`;
+  if (!v) return `<td class="num c-gain">–</td>`;
   const cls = v.gain > 0 ? "up" : v.gain < 0 ? "down" : "";
-  return `<td class="num ${cls}">${pct(v.pct)}<div class="src-tag">${signed(v.gain)}</div></td>`;
+  return `<td class="num c-gain ${cls}">${pct(v.pct)}<div class="src-tag">${signed(v.gain)}</div></td>`;
 }
 
 function renderTxs() {
@@ -909,16 +910,16 @@ function renderTxs() {
   state.filtered = list;
   $("#txTable tbody").innerHTML = list.slice(0, state.txLimit).map((t) => `<tr class="${state.sel.has(t.id) ? "selected" : ""}">
       <td class="chk"><input type="checkbox" data-sel="${t.id}" ${state.sel.has(t.id) ? "checked" : ""} aria-label="${L("Auswählen", "Select")}"></td>
-      <td>${dateCH(t.date)}</td>
-      <td><span class="pill ${esc(t.type)}">${esc(typeName(t.type))}</span></td>
-      <td><b>${esc(t.asset)}</b></td>
-      <td class="num">${["buy", "sell"].includes(t.type) ? qtyS(t.quantity) : "–"}</td>
-      <td class="num">${t.price ? money(t.price, t.currency) : "–"}</td>
+      <td class="c-date">${dateCH(t.date)}</td>
+      <td class="c-type"><span class="pill ${esc(t.type)}">${esc(typeName(t.type))}</span></td>
+      <td class="c-name"><b>${esc(t.asset)}</b></td>
+      <td class="num c-qty">${["buy", "sell"].includes(t.type) ? qtyS(t.quantity) : "–"}</td>
+      <td class="num c-price">${t.price ? money(t.price, t.currency) : "–"}</td>
       <td class="num">${t.fee ? amt(t.fee, t.currency) : "–"}</td>
-      <td class="num">${amt(t.total, t.currency)}</td>
+      <td class="num c-value">${amt(t.total, t.currency)}</td>
       ${perfCell(t)}
-      <td><span class="src-tag">${esc(t.source)}</span>${t.account ? `<div class="src-tag" title="${L("3a-Konto", "3a account")}"><b>${esc(t.account)}</b></div>` : ""}</td>
-      <td class="num nowrap"><button class="del edit" data-edit="${t.id}" title="${L("Bearbeiten", "Edit")}" aria-label="${L("Transaktion bearbeiten", "Edit transaction")}">✎</button><button class="del" data-id="${t.id}" title="${L("Löschen", "Delete")}" aria-label="${L("Transaktion löschen", "Delete transaction")}">✕</button></td>
+      <td class="c-src"><span class="src-tag">${esc(t.source)}</span>${t.account ? `<div class="src-tag" title="${L("3a-Konto", "3a account")}"><b>${esc(t.account)}</b></div>` : ""}</td>
+      <td class="num nowrap c-act"><button class="del edit" data-edit="${t.id}" title="${L("Bearbeiten", "Edit")}" aria-label="${L("Transaktion bearbeiten", "Edit transaction")}">✎</button><button class="del" data-id="${t.id}" title="${L("Löschen", "Delete")}" aria-label="${L("Transaktion löschen", "Delete transaction")}">✕</button></td>
     </tr>`).join("") || `<tr><td colspan="11" class="hint">${L("Keine Treffer", "No results")}</td></tr>`;
   $("#txMore").hidden = list.length <= state.txLimit;
   for (const c of document.querySelectorAll("#txTable [data-sel]")) {
@@ -1155,6 +1156,20 @@ async function commitImport() {
 }
 
 /* ---------- Asset bearbeiten ---------- */
+/* Kennzahlen, die in der Handy-Ansicht der Positionen keinen Platz haben (am Desktop stehen sie in der Tabelle) */
+function assetFacts(h) {
+  const closed = h.quantity <= 0, rows = [];
+  const add = (k, v) => rows.push(`<div><dt>${k}</dt><dd>${v}</dd></div>`);
+  if (!h.is_account && !h.is_cash) {
+    add(L("Menge", "Quantity"), closed ? L("geschlossen", "closed") : qtyS(h.quantity));
+    add(L("Ø Kaufkurs", "Avg. price"), h.avg_price ? money(h.avg_price, h.avg_ccy) : "–");
+    add(L("Kurs", "Price"), h.price ? money(h.price, h.price_ccy) : "–");
+    add(L("24h", "24h"), closed || h.change_24h == null ? "–" : pct(Math.round(h.change_24h * 100) / 100 || 0));
+  }
+  if (!h.is_cash) add(L("Investiert", "Invested"), closed ? "–" : amt(h.cost));
+  add(L("Anteil", "Weight"), h.value > 0 ? num(h.weight, 1) + " %" : "–");
+  return rows.join("");
+}
 function openAsset(sym) {
   const h = state.summary.holdings.find((x) => x.symbol === sym);
   if (!h) return;
@@ -1169,6 +1184,7 @@ function openAsset(sym) {
   $("#aTargetField").hidden = !!h.is_cash;
   for (const id of ["#aTicker", "#aManual", "#aNews"]) $(id).closest("label").hidden = !!h.is_account;
   targetHint();
+  $("#aFacts").innerHTML = assetFacts(h);
   $("#aErr").hidden = !h.price_error;
   $("#aErr").textContent = h.price_error ? L("Kursabruf fehlgeschlagen: ", "Price lookup failed: ") + h.price_error : "";
   $("#dlgAsset").showModal();
@@ -1532,8 +1548,8 @@ $("#rangeSeg").onclick = (e) => {
   document.querySelectorAll("#rangeSeg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
   renderChart();
 };
-$("#txSearch").oninput = () => { state.txLimit = 50; renderTxs(); };
-$("#txSource").onchange = () => { state.txLimit = 50; $("#btnDelSource").hidden = !$("#txSource").value; renderTxs(); };
+$("#txSearch").oninput = () => { state.txLimit = TX_PAGE; renderTxs(); };
+$("#txSource").onchange = () => { state.txLimit = TX_PAGE; $("#btnDelSource").hidden = !$("#txSource").value; renderTxs(); };
 $("#txMore").onclick = () => { state.txLimit += 100; renderTxs(); };
 $("#btnDelSource").onclick = async () => {
   const src = $("#txSource").value;
@@ -2131,7 +2147,7 @@ async function switchPortfolio(pid) {
   if (pid === state.pid && !state.total) return;
   if (state.total) { state.total = false; try { localStorage.setItem("fd-total", "0"); } catch {} }
   state.pid = pid; savePid(); state.intro = true;
-  state.sel.clear(); state.txLimit = 50;
+  state.sel.clear(); state.txLimit = TX_PAGE;
   $("#txSearch").value = ""; $("#txSource").value = "";
   renderTabs();
   await load().catch((e) => toast(e.message));

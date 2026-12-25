@@ -211,7 +211,7 @@
   <article class="card">
     <div class="card-head">
       <h2>Positionen</h2>
-      <span class="hint">Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen</span>
+      <span class="hint desk-only">Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen</span>
     </div>
     <div class="table-wrap sticky-head">
       <table class="table" id="holdings">
@@ -241,7 +241,7 @@
     <div class="table-wrap sticky-head">
       <table class="table" id="txTable">
         <thead><tr>
-          <th class="chk"><input type="checkbox" id="txAll" aria-label="Alle Treffer auswählen"></th><th>Datum</th><th>Typ</th><th>Asset</th><th class="num">Menge</th><th class="num">Kurs</th>
+          <th class="chk"><label><input type="checkbox" id="txAll" aria-label="Alle Treffer auswählen"> <span class="phone-only">Alle Treffer auswählen</span></label></th><th>Datum</th><th>Typ</th><th>Asset</th><th class="num">Menge</th><th class="num">Kurs</th>
           <th class="num">Gebühr</th><th class="num">Betrag</th><th class="num" title="Heutiger Wert der gekauften Menge gegenüber dem bezahlten Betrag inkl. Gebühren, in % und als Betrag">Seit Kauf</th><th>Quelle</th><th></th>
         </tr></thead>
         <tbody></tbody>
@@ -528,6 +528,7 @@
 <dialog id="dlgAsset" class="dlg">
   <form method="dialog" class="dlg-head"><h3 id="assetTitle">Position</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
   <div class="dlg-body">
+    <dl class="asset-facts" id="aFacts"></dl>
     <label class="field">Name<input id="aName"></label>
     <label class="field">Kurs-Ticker (Yahoo Finance)
       <input id="aTicker" placeholder="z.B. BTC-CHF, VWRA.L, CHSPI.SW">
