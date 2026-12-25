@@ -256,7 +256,8 @@ const EN = {
   "Protokoll des letzten Laufs": "Log of the last run",
   // Rendite & Erträge, Vergleichsindex
   "Rendite & Erträge": "Returns & income",
-  "Rendite ohne Einfluss von Ein- und Auszahlungen – vergleichbar mit Fonds und Index.": "Returns without the effect of deposits and withdrawals – comparable with funds and indices.",
+  "Warum unterscheiden sich die Prozentzahlen?": "Why do the percentages differ?",
+  "Vorsorge": "Retirement",
   "Pro Jahr": "Per year",
   "Jahr": "Year",
   "Gewinn": "Gain",

@@ -79,7 +79,7 @@ such as the world ETF `VT`, dividends and interest per month, and your net worth
 
 <img src="docs/screenshots/rendite.png" alt="Return per year with benchmark, income per month and net worth">
 
-**Savings tips & retirement** (light bulb at the top right) – deadlines for the coming months, how much 3a payments
+**Savings tips & retirement** (*Retirement* button at the top) – deadlines for the coming months, how much 3a payments
 and pension-fund buy-ins save in taxes, municipality comparison, and a FIRE and pension calculator. The data in your
 profile is stored only in your own dashboard.
 
@@ -368,10 +368,11 @@ The server needs internet access to `query1.finance.yahoo.com` for this.
 
 Below the chart, the **Returns & income** card (in every portfolio and in the *Total* tab) shows:
 
-- **Return p.a. (time-weighted)** – how the invested money performed, without the effect of deposits and withdrawals.
-  Funds and indices are measured the same way, so the figure is directly comparable.
-- **Your return p.a. (XIRR, money-weighted)** – your personal annual return: it accounts for when and how much you
-  invested. Paying in a lot before a rise puts it above the time-weighted return.
+- **Your return per year** (XIRR, money-weighted) – your personal annual return: it accounts for when and how much you
+  invested. Paying in a lot before a rise puts it above the investment return.
+- **Investment return per year** (time-weighted) – how the invested money performed, without the effect of deposits and
+  withdrawals. Funds and indices are measured the same way, so the figure is directly comparable.
+- **Why do the percentages differ?** – explains the figures using your own portfolio.
 - **Per year** – gain in your currency (change in value excluding deposits and withdrawals) and the return of each
   calendar year.
 - **Income** – dividends and interest per month (last 24 months) or per year as bars, after withholding tax, plus the
@@ -488,7 +489,7 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
 
 ## Savings tips & retirement
 
-The light bulb icon at the top (or `#/vorsorge`) opens a dedicated view:
+The *Retirement* button at the top (or `#/vorsorge`) opens a dedicated view, split into tabs in narrow windows:
 
 - **Up next:** upcoming deadlines by date (health insurance 30 Nov, 3a / pension-fund buy-in until year end, tax
   return …) and how much you can still pay into pillar 3a this year – the payments in your 3a portfolios are counted.
@@ -506,7 +507,7 @@ The light bulb icon at the top (or `#/vorsorge`) opens a dedicated view:
 - **FIRE & retirement:** FIRE number, earliest exit age, bridge to 65 including AHV contributions as a non-employed
   person, and pension gap. Wealth is taken from your portfolios (can be overridden).
 - **Tips & tricks:** about 45 tips on taxes, retirement provision, investing, everyday life, FIRE, retirement and
-  upcoming law changes – with personal figures from your profile and tick-off boxes.
+  upcoming law changes – with personal figures from your profile, to expand and tick off.
 
 **New year:** 3a payments and deadlines always refer to the current year. Annual tips (3a, health insurance,
 deductions …) reopen on 1 January, one-off ones stay done; time-limited tips disappear after their year of validity.

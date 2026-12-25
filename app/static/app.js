@@ -389,7 +389,7 @@ function renderChart(intro = false) {
   $("#legBench").hidden = !hasB;
   $("#legBenchName").textContent = L("Index ", "Index ") + benchName();
   const rr = data.length > 1 ? rangeReturn(data[0][0], data[data.length - 1][0]) : null;
-  $("#rangeRet").innerHTML = rr ? `${L("Rendite im Zeitraum", "Return in period")} <b class="${rr.twr >= 0 ? "up" : "down"}">${pct(rr.twr * 100)}</b>`
+  $("#rangeRet").innerHTML = rr ? `${L("Rendite der Anlagen im Zeitraum", "Investment return in period")} <b class="${rr.twr >= 0 ? "up" : "down"}">${pct(rr.twr * 100)}</b>`
     + (hasB && rr.bench != null ? ` · ${esc(benchName())} <b class="${rr.bench >= 0 ? "up" : "down"}">${pct(rr.bench * 100)}</b>` : "") : "";
   const W = el.clientWidth || 700, H = el.clientHeight || 300;
   const m = { t: 10, r: 12, b: 26, l: 56 };
@@ -573,6 +573,23 @@ function benchName() {
   const b = state.summary.benchmark;
   return b && b.ticker ? b.ticker : "";
 }
+/* Erklärung, warum sich die Prozentzahlen auf der Seite unterscheiden – mit den Zahlen des Portfolios */
+function perfWhy(s, pf, pa) {
+  const k = s.kpis, f = k.flows, gp = f ? k.gain_total_pct : k.gain_pct;
+  const row = (name, v, text) => (v == null || !isFinite(v) ? "" : `<div><dt>${name} <b class="${v >= 0 ? "up" : "down"}">${pct(v)}</b></dt><dd>${text}</dd></div>`);
+  const mwr = pa ? pf.mwr : pf.mwrTot, twr = pa ? pf.twrPa : pf.twr;
+  return `<dl>${row(f ? L("Gewinn seit Beginn", "Gain since start") : L("Gewinn / Verlust", "Profit / loss"), gp,
+      f ? L("Gewinn im Verhältnis zum selbst einbezahlten Geld, über die ganze Zeit und nicht pro Jahr.", "Gain relative to the money you paid in, over the whole time and not per year.")
+        : L("Gewinn der offenen Positionen im Verhältnis zum investierten Geld, über die ganze Zeit und nicht pro Jahr.", "Gain of the open holdings relative to the money invested, over the whole time and not per year."))}
+    ${row(pa ? L("Deine Rendite pro Jahr", "Your return per year") : L("Deine Rendite seit Beginn", "Your return since start"), mwr == null ? null : mwr * 100,
+      L("Zu welchem Zinssatz hätte dein Geld arbeiten müssen, damit bei denselben Ein- und Auszahlungen der heutige Wert entsteht? Grosse Beträge und lange Zeiträume zählen mehr.",
+        "The interest rate your money would have needed to reach today's value with the same payments. Large amounts and long periods count more."))}
+    ${row(pa ? L("Rendite der Anlagen pro Jahr", "Investment return per year") : L("Rendite der Anlagen seit Beginn", "Investment return since start"), twr * 100,
+      L("Jeder Tag zählt gleich viel, egal wie viel Geld gerade investiert war. So rechnen Fonds und Indizes. Über dem Verlauf steht dieselbe Rendite für den gewählten Zeitraum, dort nicht pro Jahr.",
+        "Every day counts the same, no matter how much money was invested. Funds and indices are measured this way. Above the chart you see the same return for the selected period, not per year."))}</dl>
+    <p>${L("Die Zahlen können verschiedene Vorzeichen haben: Fallen die Kurse am Anfang, als erst wenig investiert war, drückt das die Rendite der Anlagen stark. Dein Gewinn hängt vor allem davon ab, wie sich die später investierten, grösseren Beträge entwickelt haben.",
+      "The figures may have different signs: if prices fall early on, when little was invested, that weighs heavily on the investment return. Your gain mostly depends on how the larger amounts invested later performed.")}</p>`;
+}
 function renderPerf(s) {
   const pf = state.perf;
   const card = $("#perfCard");
@@ -582,10 +599,12 @@ function renderPerf(s) {
   const tile = (label, v, hint, cls = "") => `<div class="perf-tile ${cls}"><span class="label">${label}</span>
     <b class="${v == null ? "" : v >= 0 ? "up" : "down"}">${v == null ? "–" : pct(v * 100)}</b><small>${hint}</small></div>`;
   if (pf) {
-    tiles.push(tile(pa ? L("Rendite p.a. (zeitgewichtet)", "Return p.a. (time-weighted)") : L("Rendite (zeitgewichtet)", "Return (time-weighted)"),
-      pa ? pf.twrPa : pf.twr, pa ? `${since} · ${L("gesamt", "total")} ${pct(pf.twr * 100)}` : since));
-    tiles.push(tile(pa ? L("Deine Rendite p.a. (XIRR)", "Your return p.a. (XIRR)") : L("Deine Rendite (geldgewichtet)", "Your return (money-weighted)"),
-      pa ? pf.mwr : pf.mwrTot, L("berücksichtigt, wann du wie viel investiert hast", "accounts for when and how much you invested")));
+    // Hauptzahl ist die persönliche Rendite: Sie passt zum Gewinn in Franken. Die übrigen erklärt «Warum …?» darunter.
+    tiles.push(tile(pa ? L("Deine Rendite pro Jahr", "Your return per year") : L("Deine Rendite seit Beginn", "Your return since start"),
+      pa ? pf.mwr : pf.mwrTot, L(`${since}, berücksichtigt, wann du wie viel investiert hast (XIRR)`, `${since}, accounts for when and how much you invested (XIRR)`), "main"));
+    tiles.push(tile(pa ? L("Rendite der Anlagen pro Jahr", "Investment return per year") : L("Rendite der Anlagen seit Beginn", "Investment return since start"),
+      pa ? pf.twrPa : pf.twr, L("ohne Einfluss von Ein- und Auszahlungen, vergleichbar mit Fonds und Index", "without the effect of deposits and withdrawals, comparable with funds and indices")
+        + (pa ? ` · ${L("gesamt", "total")} ${pct(pf.twr * 100)}` : "")));
     const bn = benchName();
     if (pf.line) {
       const v = s.history[s.history.length - 1][1], bv = pf.line[pf.line.length - 1], diff = v - bv;
@@ -610,6 +629,8 @@ function renderPerf(s) {
     }
   }
   $("#perfStats").innerHTML = tiles.join("") || `<p class="hint">${L("Zu wenig Daten für eine Rendite.", "Not enough data for a return.")}</p>`;
+  $("#perfWhy").hidden = !pf;
+  if (pf) $("#perfWhyBody").innerHTML = perfWhy(s, pf, pa);
   const yrs = pf ? [...pf.years].reverse() : [];
   $("#thBench").hidden = !(pf && pf.line);
   $("#thBench").textContent = benchName() || L("Index", "Index");
@@ -902,17 +923,24 @@ function perfCell(t) {
   return `<td class="num c-gain ${cls}">${pct(v.pct)}<div class="src-tag">${signed(v.gain)}</div></td>`;
 }
 
+/* Name statt ISIN bei Fonds; null, wenn das Symbol selbst verständlich ist */
+function txNames() {
+  const m = new Map();
+  for (const h of state.summary?.holdings || []) if (isIsin(h.symbol) && h.name && h.name !== h.symbol) m.set(h.symbol, h);
+  return m;
+}
 function renderTxs() {
+  const names = txNames();
   const q = $("#txSearch").value.trim().toLowerCase();
   const src = $("#txSource").value;
   const list = state.txs.filter((t) => (!src || t.source === src) &&
-    (!q || `${t.asset} ${t.source} ${t.account || ""} ${t.note} ${typeName(t.type)} ${t.date}`.toLowerCase().includes(q)));
+    (!q || `${t.asset} ${names.get(t.asset)?.name || ""} ${names.has(t.asset) ? titleOf(names.get(t.asset)) : ""} ${t.source} ${t.account || ""} ${t.note} ${typeName(t.type)} ${t.date}`.toLowerCase().includes(q)));
   state.filtered = list;
   $("#txTable tbody").innerHTML = list.slice(0, state.txLimit).map((t) => `<tr class="${state.sel.has(t.id) ? "selected" : ""}">
       <td class="chk"><input type="checkbox" data-sel="${t.id}" ${state.sel.has(t.id) ? "checked" : ""} aria-label="${L("Auswählen", "Select")}"></td>
       <td class="c-date">${dateCH(t.date)}</td>
       <td class="c-type"><span class="pill ${esc(t.type)}">${esc(typeName(t.type))}</span></td>
-      <td class="c-name"><b>${esc(t.asset)}</b></td>
+      <td class="c-name">${names.has(t.asset) ? `<b title="${esc(names.get(t.asset).name)}">${esc(titleOf(names.get(t.asset)))}</b><div class="src-tag">${esc(t.asset)}</div>` : `<b>${esc(t.asset)}</b>`}</td>
       <td class="num c-qty">${["buy", "sell"].includes(t.type) ? qtyS(t.quantity) : "–"}</td>
       <td class="num c-price">${t.price ? money(t.price, t.currency) : "–"}</td>
       <td class="num">${t.fee ? amt(t.fee, t.currency) : "–"}</td>
@@ -1713,6 +1741,7 @@ const SET_ROUTE = "#/einstellungen";
 const isSettingsRoute = () => location.hash === SET_ROUTE || location.hash.startsWith(SET_ROUTE + "/");
 function applyRoute() {
   const settings = isSettingsRoute(), plan = location.hash === "#/vorsorge";
+  $("#btnPlan").setAttribute("aria-pressed", plan); $("#btnSettings").setAttribute("aria-pressed", settings);
   const back = $("#dashView").hidden && !(settings || plan);
   $("#dashView").hidden = settings || plan; $("#settingsView").hidden = !settings; $("#planView").hidden = !plan;
   $("#btnSettings").classList.toggle("active", settings);

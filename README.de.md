@@ -77,7 +77,7 @@ und Hypothek. [Mehr dazu](#rendite-erträge-und-vergleichsindex)
 
 <img src="docs/screenshots/rendite.png" alt="Rendite pro Jahr mit Vergleichsindex, Erträge pro Monat und Nettovermögen">
 
-**Spartipps & Vorsorge** (Glühbirne oben rechts) – Fristen der nächsten Monate, wie viel 3a-Einzahlungen und
+**Spartipps & Vorsorge** (Knopf *Vorsorge* oben) – Fristen der nächsten Monate, wie viel 3a-Einzahlungen und
 PK-Einkäufe an Steuern sparen, Gemeindevergleich sowie ein FIRE- und Pensionsrechner. Die Angaben im Profil
 werden nur in deinem Dashboard gespeichert.
 
@@ -356,10 +356,11 @@ Der Container braucht dafür Internetzugang zu `query1.finance.yahoo.com`.
 
 Unter dem Verlauf zeigt die Karte **Rendite & Erträge** (in jedem Portfolio und im Reiter *Gesamt*):
 
-- **Rendite p.a. (zeitgewichtet)** – wie sich das angelegte Geld entwickelt hat, ohne Einfluss von Ein- und
-  Auszahlungen. So rechnen auch Fonds und Indizes; die Zahl ist darum direkt vergleichbar.
-- **Deine Rendite p.a. (XIRR, geldgewichtet)** – deine persönliche Jahresrendite: Sie berücksichtigt, wann du wie viel
-  investiert hast. Wer vor einem Anstieg viel einzahlt, liegt hier höher als bei der zeitgewichteten Rendite.
+- **Deine Rendite pro Jahr** (XIRR, geldgewichtet) – deine persönliche Jahresrendite: Sie berücksichtigt, wann du wie
+  viel investiert hast. Wer vor einem Anstieg viel einzahlt, liegt hier höher als bei der Rendite der Anlagen.
+- **Rendite der Anlagen pro Jahr** (zeitgewichtet) – wie sich das angelegte Geld entwickelt hat, ohne Einfluss von Ein-
+  und Auszahlungen. So rechnen auch Fonds und Indizes; die Zahl ist darum direkt vergleichbar.
+- **Warum unterscheiden sich die Prozentzahlen?** – erklärt die Zahlen anhand deines Portfolios.
 - **Pro Jahr** – Gewinn in Franken (Wertveränderung ohne Ein- und Auszahlungen) und Rendite jedes Kalenderjahres.
 - **Erträge** – Dividenden und Zinsen pro Monat (letzte 24 Monate) oder pro Jahr als Säulen, nach Quellen- bzw.
   Verrechnungssteuer, dazu die Summe der letzten 12 Monate.
@@ -482,7 +483,8 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
 
 ## Spartipps & Vorsorge
 
-Über das Glühbirnen-Symbol oben (oder `#/vorsorge`) öffnet sich eine eigene Ansicht:
+Über den Knopf *Vorsorge* oben (oder `#/vorsorge`) öffnet sich eine eigene Ansicht, in schmalen Fenstern in Reiter
+gegliedert:
 
 - **Als Nächstes:** kommende Fristen nach Datum (Krankenkasse 30.11., 3a/PK-Einkauf bis Jahresende,
   Steuererklärung …) und wie viel du dieses Jahr noch in die Säule 3a einzahlen kannst – gezählt werden die
@@ -502,7 +504,7 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
 - **FIRE & Pensionierung:** FIRE-Zahl, frühestes Ausstiegsalter, Brücke bis 65 inkl. AHV-Beiträgen als
   Nichterwerbstätige und Rentenlücke. Das Vermögen wird aus den Portfolios übernommen (überschreibbar).
 - **Tipps & Tricks:** rund 45 Tipps zu Steuern, Vorsorge, Anlegen, Alltag, FIRE, Pensionierung und anstehenden
-  Gesetzesänderungen – mit persönlichen Zahlen aus dem Profil und zum Abhaken.
+  Gesetzesänderungen – mit persönlichen Zahlen aus dem Profil, zum Aufklappen und Abhaken.
 
 **Jahreswechsel:** 3a-Einzahlungen und Fristen beziehen sich immer auf das laufende Jahr. Jährliche Tipps
 (3a, Krankenkasse, Abzüge …) sind am 1. Januar wieder offen, einmalige bleiben erledigt; befristete Tipps verschwinden
