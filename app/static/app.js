@@ -625,7 +625,7 @@ function renderPerf(s) {
         ? L(` Das sind ${pct(pf.bMwr * 100)} p.a. (XIRR) im Index gegenüber deinen ${pct(pf.ownMwr * 100)}.`,
           ` That is ${pct(pf.bMwr * 100)} p.a. (XIRR) in the index versus your ${pct(pf.ownMwr * 100)}.`) : "";
       const savings = s.kind === "savings" || (s.kind === "total" && state.overview.portfolios.some((p) => !p.hidden && p.kind === "savings"));
-      tiles.push(tile(`${L("Index", "Index")} ${esc(bn)}${bpa ? " p.a." : ""}`, bpa && pf.bPa != null ? pf.bPa : pf.bTot,
+      tiles.push(tile(`${L("Index", "Index")} ${esc(bn)}${bpa ? L(" pro Jahr", " per year") : ""}`, bpa && pf.bPa != null ? pf.bPa : pf.bTot,
         L(`Dieselben Ein- und Auszahlungen an denselben Tagen im Index ergäben heute ${amt(bv, null, { dec: 0 })} statt ${amt(v, null, { dec: 0 })} – du liegst ${diff >= 0 ? "vorne" : "zurück"} (${signed(diff)}).`,
           `The same payments on the same days in the index would be worth ${amt(bv, null, { dec: 0 })} today instead of ${amt(v, null, { dec: 0 })} – you are ${diff >= 0 ? "ahead" : "behind"} (${signed(diff)}).`)
         + cmp + (savings ? L(" Sparkonten zählen mit, als läge ihr Geld im Index – im Reiter «Gesamt» ausblenden, um nur Anlagen zu vergleichen.",

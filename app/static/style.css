@@ -735,7 +735,7 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 .sw-bench { border-top: 2px dotted var(--s7); }
 .chart .l-bench { fill: none; stroke: var(--s7); stroke-width: 1.6; stroke-dasharray: 1.5 3; stroke-linecap: round; opacity: .95; }
 .range-ret { margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
-.range-ret b { font-weight: 600; }
+.range-ret b { font-weight: 600; white-space: nowrap; }
 .perf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .perf-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
 .perf-tile .label { color: var(--ink-2); font-size: 12.5px; }
