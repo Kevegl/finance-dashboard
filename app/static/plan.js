@@ -649,20 +649,20 @@ function renderPlan() {
     <article class="card" data-psec="profile">
       <div class="card-head"><h2>${L("Dein Profil", "Your profile")}</h2><span class="hint">${L("wird automatisch gespeichert", "saved automatically")}</span></div>
       <form class="plan-form" id="planForm" novalidate>
-        <h4>${L("Steuern", "Taxes")}</h4>
+        <h3>${L("Steuern", "Taxes")}</h3>
         ${field("civil", L("Zivilstand", "Marital status"), { select: [["single", L("Alleinstehend", "Single")], ["married", L("Verheiratet", "Married")], ["parent", L("Alleinerziehend", "Single parent")]] })}
         ${field("kids", L("Kinder", "Children"))}
         ${field("income", L("Steuerbares Einkommen (CHF)", "Taxable income (CHF)"), { amt: true, hint: L("nach Abzügen – steht auf der letzten Steuerrechnung", "after deductions – see your last tax bill") })}
         ${muniFields(c)}
         ${field("marg", L("Eigener Grenzsteuersatz (%)", "Own marginal tax rate (%)"), { ph: L("automatisch", "automatic"), hint: L("optional, überschreibt die Schätzung", "optional, overrides the estimate") })}
-        <h4>${L("Vorsorge", "Pension")}</h4>
+        <h3>${L("Vorsorge", "Pension")}</h3>
         ${field("age", L("Alter", "Age"))}
         ${field("buyIn", L("Geplanter PK-Einkauf (CHF)", "Planned pension buy-in (CHF)"), { amt: true })}
         ${field("buyYears", L("Einkauf verteilt auf Jahre", "Buy-in spread over years"))}
         ${field("earned", L("Erwerbseinkommen (CHF)", "Earned income (CHF)"), { amt: true, hint: L("nur ohne PK relevant (3a: 20 %)", "only relevant without pension fund (3a: 20 %)") })}
         ${field("pk", L("In einer Pensionskasse versichert", "Insured in a pension fund"), { check: true })}
         ${a3MaxField()}
-        <h4>${L("FIRE & Pensionierung", "FIRE & retirement")}</h4>
+        <h3>${L("FIRE & Pensionierung", "FIRE & retirement")}</h3>
         ${field("spend", L("Ausgaben pro Jahr (CHF)", "Expenses per year (CHF)"), { amt: true })}
         ${field("save", L("Sparrate pro Jahr ohne 3a (CHF)", "Savings per year excl. 3a (CHF)"), { amt: true })}
         ${field("ret", L("Erwartete Rendite real (% p.a.)", "Expected real return (% p.a.)"), { hint: L("nach Teuerung und Kosten", "after inflation and costs") })}
@@ -842,7 +842,7 @@ function muniCompare(c) {
   const mine = c.r.muni + c.r.church, unit = c.t.simple / 100, rank = list.filter((x) => x.total < mine).length + 1;
   const diff = (x) => (mine - x.total) * unit;
   const pick = [...list.slice(0, 3), ...list.slice(-1)];
-  return `<h4 class="plan-sub">${L(`Gemeindevergleich ${t.year}`, `Municipality comparison ${t.year}`)}</h4>
+  return `<h3 class="plan-sub">${L(`Gemeindevergleich ${t.year}`, `Municipality comparison ${t.year}`)}</h3>
     <p class="hint">${plan.P.gemeinde && c.r.csv ? L(`${esc(plan.P.gemeinde)}: ${num(mine, 0)} % – Platz ${rank} von ${list.length} (1 = am günstigsten).`, `${esc(plan.P.gemeinde)}: ${num(mine, 0)} % – rank ${rank} of ${list.length} (1 = cheapest).`)
       : L(`Dein Steuerfuss ${num(mine, 0)} % – Platz ${rank} von ${list.length}.`, `Your rate ${num(mine, 0)} % – rank ${rank} of ${list.length}.`)}</p>
     <table class="table plan-table"><tbody>${pick.map((x) => `<tr><td>${esc(x.n)} <span class="hint">${num(x.total, 0)} %</span></td>
@@ -897,7 +897,7 @@ function renderFire(c) {
       <tr><td>${L("Rentenlücke ab 65 (Ausgaben − AHV − PK)", "Pension gap from 65 (expenses − AHV − pension fund)")}</td><td class="num">${chf(gap)}${L("/J.", "/yr")}</td></tr>
       <tr><td>${L("Dafür nötiges Kapital mit 65", "Capital needed at 65 for that")}</td><td class="num">${chf(gap / (c.swr / 100 || 0.035))}</td></tr>
     </tbody></table>
-    <h4 class="plan-sub">${L(`Vermögensverlauf bei Ausstieg mit ${fa}`, `Wealth path when stopping at ${fa}`)}</h4>
+    <h3 class="plan-sub">${L(`Vermögensverlauf bei Ausstieg mit ${fa}`, `Wealth path when stopping at ${fa}`)}</h3>
     <div class="plan-path">${ages.map((a) => {
       const v = sim.marks[a];
       return `<div><span>${L("Alter", "Age")} ${a}</span><b>${v == null ? "–" : chf(v)}</b></div>`;

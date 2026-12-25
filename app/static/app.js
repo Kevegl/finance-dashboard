@@ -14,9 +14,11 @@ function money(v, ccy, opts = {}) {
       maximumFractionDigits: opts.dec ?? 2, minimumFractionDigits: opts.dec ?? 2 }).format(v);
   } catch { return num(v, 2) + " " + esc(ccy || ""); }
 }
+// Überall dasselbe Minuszeichen wie bei den Beträgen (− statt -) und nie «−0»
+const minus = (s) => (/[1-9]/.test(s) ? s.replace(/^-/, "−") : s.replace(/^-/, ""));
 function num(v, dec = 2) {
   if (v == null || isNaN(v)) return "–";
-  return new Intl.NumberFormat(LOCALE, { maximumFractionDigits: dec, minimumFractionDigits: 0 }).format(v);
+  return minus(new Intl.NumberFormat(LOCALE, { maximumFractionDigits: dec, minimumFractionDigits: 0 }).format(v));
 }
 function qty(v) { return num(v, Math.abs(v) < 1 ? 8 : 4); }
 const HIDDEN = "•••••";
@@ -44,10 +46,20 @@ function dateCH(d) {
   const [y, m, dd] = d.split("-"); return LANG === "en" ? `${dd}/${m}/${y}` : `${dd}.${m}.${y}`;
 }
 function compact(v) {
-  return new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }).format(v);
+  return minus(new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }).format(v));
 }
 const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const slotColor = (slot) => (slot != null && slot < 8 ? cssVar(`--s${slot + 1}`) : cssVar("--muted"));
+
+/* Schrift auf farbigem Grund: Schwarz oder Weiss, je nachdem was besser lesbar ist (immer mindestens 4,5 : 1) */
+function inkOn(hex) {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return "#fff";
+  const [r, g, b] = m.slice(1).map((x) => { const c = parseInt(x, 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? "#fff" : "#000";
+}
+const badgeStyle = (h) => { const c = colorOf(h); return `background:${c};color:${inkOn(c)}`; };
 
 /* Positionen mit ISIN als Symbol (Fonds, 3a): verständliches Kürzel und Name statt "CH0…" */
 const isIsin = (s) => /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(s || "");
@@ -864,7 +876,7 @@ function renderHoldings(s, intro) {
   const rows = s.holdings.map((h) => {
     const closed = h.quantity <= 0;
     if (h.is_account) return `<tr data-sym="${esc(h.symbol)}" class="${closed ? "closed" : ""}">
-      <td class="c-name"><div class="asset"><span class="badge" style="background:${colorOf(h)}">${esc(h.price_ccy || "CHF")}</span>
+      <td class="c-name"><div class="asset"><span class="badge" style="${badgeStyle(h)}">${esc(h.price_ccy || "CHF")}</span>
         <span class="t" title="${esc(h.name)}">${openBtn(h.name)}<small>${L("Sparkonto", "Savings account")}${h.name !== h.symbol ? " · " + esc(h.symbol) : ""}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num" title="${esc(L("Einzahlungen minus Auszahlungen", "Deposits minus withdrawals"))}">${closed ? "–" : amt(h.cost)}</td>
@@ -872,7 +884,7 @@ function renderHoldings(s, intro) {
       <td class="num c-gain ${h.gain > 0 ? "up" : h.gain < 0 ? "down" : ""}" title="${esc(L("Zinsen minus Gebühren, in % der Einzahlungen", "Interest minus fees, in % of deposits"))}">${signed(h.gain)}<div class="src-tag">${L("Zins", "Interest")} ${h.gain_pct == null ? "" : pct(h.gain_pct)}</div></td>
       <td class="num">${h.value > 0 ? num(h.weight, 1) + " %" : "–"}</td>${showTarget ? `<td class="num">–</td>` : ""}</tr>`;
     if (h.is_cash) return `<tr data-sym="CASH" class="${closed ? "closed" : ""}">
-      <td class="c-name"><div class="asset"><span class="badge" style="background:${colorOf(h)}">CHF</span>
+      <td class="c-name"><div class="asset"><span class="badge" style="${badgeStyle(h)}">CHF</span>
         <span class="t">${openBtn(L("Kontoguthaben", "Cash balance"))}<small>${L("Liquidität auf dem Konto", "Cash on the account")}</small></span></div></td>
       <td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
       <td class="num c-value"><b>${amt(h.value)}</b></td><td class="num">–</td>
@@ -884,7 +896,7 @@ function renderHoldings(s, intro) {
       "Price change vs. the previous close (in quote currency). Before the market opens and at weekends: change on the last trading day.");
     const src = h.price_source === "live" ? "" : `<div class="src-tag ${h.price_source === "letzter Kauf" ? "warn" : ""}">${esc(priceSource(h.price_source))}</div>`;
     return `<tr data-sym="${esc(h.symbol)}" class="${closed ? "closed" : ""}">
-      <td class="c-name"><div class="asset"><span class="badge" style="background:${colorOf(h)}" title="${esc(titleOf(h))}">${esc(badgeText(h))}</span>
+      <td class="c-name"><div class="asset"><span class="badge" style="${badgeStyle(h)}" title="${esc(titleOf(h))}">${esc(badgeText(h))}</span>
         <span class="t" title="${esc(h.name || h.symbol)}">${openBtn(titleOf(h))}<small>${esc(subOf(h))}</small></span></div></td>
       <td class="num">${closed ? L("geschlossen", "closed") : qtyS(h.quantity)}</td>
       <td class="num">${h.avg_price ? money(h.avg_price, h.avg_ccy) : "–"}</td>

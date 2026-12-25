@@ -23,7 +23,9 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - Gemeinden, die für ein neues Steuerjahr noch keinen Steuerfuss beschlossen haben, bleiben mit dem letzten
   bekannten Stand wählbar. Vorgewählt ist das laufende Jahr.
 - **Lesbarkeit:** Graue, rote und orange Texte haben mehr Kontrast und erreichen im hellen Design den empfohlenen
-  Wert von 4,5 : 1 (WCAG AA). Im dunklen Design sind graue Texte etwas heller.
+  Wert von 4,5 : 1 (WCAG AA). Im dunklen Design sind graue Texte etwas heller. Kürzel der Positionen, Etiketten
+  (*3a*, *Spar*), Links und rote Knöpfe sind in beiden Designs besser lesbar.
+- Minuszeichen sehen überall gleich aus, kleine Knöpfe (Portfolio schliessen, Schalter) sind leichter zu treffen.
 - **Rendite im Zeitraum:** Bei *Max* fehlte der erste Tag (z.B. Gebühren des ersten Kaufs), darum wich die Zahl von der
   Rendite seit Beginn in der Karte *Rendite & Erträge* ab. Beide stimmen jetzt überein.
 - **Tastatur und Screenreader:** Positionen und alle Datei-Uploads sind per Tastatur bedienbar, Meldungen am unteren
