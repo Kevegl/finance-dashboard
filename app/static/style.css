@@ -5,7 +5,7 @@
   --surface-2: #f2f1ed;
   --ink: #0b0b0b;
   --ink-2: #52514e;
-  --muted: #898781;
+  --muted: #6e6c67;
   --grid: #e1e0d9;
   --axis: #c3c2b7;
   --border: rgba(11, 11, 11, 0.08);
@@ -13,7 +13,8 @@
   --accent: #2a78d6;
   --accent-ink: #ffffff;
   --up: #006300;
-  --down: #d03b3b;
+  --down: #c83434;
+  --warn: #956000;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
   --radius: 18px;
@@ -28,7 +29,7 @@
   --surface-2: #242423;
   --ink: #f0efec;
   --ink-2: #c3c2b7;
-  --muted: #898781;
+  --muted: #918f89;
   --grid: #2c2c2a;
   --axis: #383835;
   --border: rgba(255, 255, 255, 0.08);
@@ -36,6 +37,7 @@
   --accent: #3987e5;
   --up: #0ca30c;
   --down: #e66767;
+  --warn: #b97800;
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
   --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
 }
@@ -283,7 +285,7 @@ div.ret { display: block; }
 .pot-moves .table { margin-top: 6px; }
 .pot-moves tr:hover .del { opacity: 1; }
 #potsCard .err { margin: 0 0 12px; }
-.warn { color: #b97800; }
+.warn { color: var(--warn); }
 .pill {
   display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px;
   background: var(--surface-2); color: var(--ink-2);

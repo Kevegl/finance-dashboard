@@ -10,6 +10,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Statistische Amt eine Spalte umbenannt hat.
 - Gemeinden, die für ein neues Steuerjahr noch keinen Steuerfuss beschlossen haben, bleiben mit dem letzten
   bekannten Stand wählbar. Vorgewählt ist das laufende Jahr.
+- **Lesbarkeit:** Graue, rote und orange Texte haben mehr Kontrast und erreichen im hellen Design den empfohlenen
+  Wert von 4,5 : 1 (WCAG AA). Im dunklen Design sind graue Texte etwas heller.
 
 ## 1.11.0
 
