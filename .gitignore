@@ -38,3 +38,8 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Impeccable (Design-Skill): Screenshots, Berichte und Caches können echte Werte zeigen
+**/.impeccable/*
+!**/.impeccable/config.json
+**/.impeccable/config.local.json
