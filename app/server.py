@@ -1117,7 +1117,10 @@ class Handler(BaseHTTPRequestHandler):
             kind = self._kind(con, pid)
         acc3a = self._clean_account(account) if kind == "3a" else ""
         for t in valid:          # Säule 3a: Name des Kontos (z.B. «Finpension 2»), leer = Konto nach Quelle
+            own_acc = t.pop("csv_account", None)      # eigener CSV-Export: Konto steht in jeder Zeile
             t["account"] = acc3a
+            if kind == "3a" and not acc3a and own_acc is not None:
+                t["account"], t["acct_group"] = self._clean_account(own_acc), ""
         groups = {}              # Säule 3a: jeder Report (Datei, ZIP mit Belegen) enthält genau ein Konto
         if kind == "3a":
             for t in valid:
@@ -1168,6 +1171,13 @@ class Handler(BaseHTTPRequestHandler):
                     assign.append((old, t["account"]))
             if assign:
                 res["assign"] = len(assign)
+            fixes, unclear = self._tax_reversals(con, pid, txs, existing)
+            for _, t in fixes:
+                t["duplicate"] = True
+            if fixes:
+                res["fixed"] = len(fixes)
+            if unclear:
+                res["tax_check"] = unclear
             same = self._same_account(con, pid, [t for t in txs if t.get("statement") and not t["duplicate"]])
             if same:
                 res["same_account"] = same
@@ -1182,15 +1192,47 @@ class Handler(BaseHTTPRequestHandler):
                                  t["fee"], t["total"], t["source"], t.get("note", ""), t["hash"], t["account"]))
                 for i, a in assign:
                     self._set_account(con, pid, i, a)
+                for i, t in fixes:
+                    con.execute("UPDATE transactions SET total=?, hash=? WHERE id=?", (t["total"], t["hash"], i))
                 # Assets für Dividenden ohne Kauf nicht anlegen; neue Kurse laden
                 spawn(refresh_prices)
-                return self._send(200, {"imported": len(new), "duplicates": len(txs) - len(new) - len(assign),
-                                        "assigned": len(assign),
+                return self._send(200, {"imported": len(new), "duplicates": len(txs) - len(new) - len(assign) - len(fixes),
+                                        "assigned": len(assign), "fixed": len(fixes),
                                         "skipped": len(res["skipped"]), "provider": res["provider"]})
         res["transactions"] = txs
         res["count_new"] = sum(1 for t in txs if not t["duplicate"])
-        res["count_dup"] = len(txs) - res["count_new"] - len(assign)
+        res["count_dup"] = len(txs) - res["count_new"] - len(assign) - len(fixes)
         return self._send(200, res)
+
+    @staticmethod
+    def _tax_reversals(con, pid, txs, existing):
+        """Bis 1.13.0 wurde die Rückbuchung einer IBKR-Quellensteuer (positiv) als weitere Belastung gespeichert.
+        Rückgabe: ([(id der alten Buchung, richtige Buchung)], [unklare Fälle für einen Hinweis]).
+
+        Gleich hohe Belastungen desselben Tages hatten die Hashes 0, 1, …; stehen n echte Belastungen in der Datei,
+        stammen die Nummern ab n von Rückbuchungen. Ohne echte Belastung in der Datei (n = 0) kann die gespeicherte
+        Buchung auch die ursprüngliche Steuer aus einem früheren Auszug sein – dann nichts ändern, nur hinweisen."""
+        negs, seen, fix, unclear = {}, {}, [], []
+        key = lambda t: tx_hash(dict(t, total=-abs(t["total"])), 0)  # noqa: E731
+        taxes = [t for t in txs if t["type"] == "tax" and t["source"] == "IBKR"]
+        for t in taxes:
+            if t["total"] < 0:
+                negs[key(t)] = negs.get(key(t), 0) + 1
+        for t in taxes:
+            if t["total"] <= 0:
+                continue
+            k = key(t)
+            i, n = seen.get(k, 0), negs.get(k, 0)
+            seen[k] = i + 1
+            if t["hash"] in existing:
+                continue
+            old = con.execute("SELECT id FROM transactions WHERE portfolio_id=? AND hash=? AND type='tax' AND total<0",
+                              (pid, tx_hash(dict(t, total=-t["total"]), n + i))).fetchone()
+            if old and n:
+                fix.append((old[0], t))
+            elif old:
+                unclear.append(dict(date=t["date"], asset=t["asset"], total=t["total"], currency=t["currency"]))
+        return fix, unclear
 
     @staticmethod
     def _kind(con, pid):
@@ -1291,9 +1333,11 @@ class Handler(BaseHTTPRequestHandler):
     def _edit_tx(self, tx_id, b):
         tx = normalize_tx(b, config.BASE)
         with db_tx() as con:
-            row = con.execute("SELECT portfolio_id, asset FROM transactions WHERE id=?", (tx_id,)).fetchone()
+            row = con.execute("SELECT portfolio_id, asset, type, total FROM transactions WHERE id=?", (tx_id,)).fetchone()
             if not row:
                 return self._send(404, {"error": "Transaktion nicht gefunden"})
+            if tx["type"] == row["type"] == "tax" and row["total"] > 0 and fnum(b.get("total")) > 0:
+                tx["total"] = abs(tx["total"])      # Rückbuchung einer Steuer bleibt positiv
             pid, old_asset = row[0], row[1]
             savings = self._kind(con, pid) == "savings"
             tx["asset_class"] = b.get("asset_class", "etf")
@@ -1318,12 +1362,12 @@ class Handler(BaseHTTPRequestHandler):
                  "transfer": "Transfer"}
         buf = io.StringIO()
         w = csv.writer(buf)
-        w.writerow(["Datum", "Typ", "Asset", "Menge", "Kurs", "Gebühr", "Betrag", "Währung", "Quelle", "Notiz"])
+        w.writerow([*importers.EXPORT_HEAD, importers.EXPORT_ACCOUNT])
         with db_tx() as con:
             for r in con.execute("SELECT * FROM transactions WHERE portfolio_id=? ORDER BY date, id", (pid,)):
                 w.writerow([r["date"], names.get(r["type"], r["type"]), csv_text(r["asset"]), f'{r["quantity"]:.10g}',
                             f'{r["price"]:.10g}', f'{r["fee"]:.10g}', f'{r["total"]:.10g}', r["currency"],
-                            csv_text(r["source"]), csv_text(r["note"])])
+                            csv_text(r["source"]), csv_text(r["note"]), csv_text(r["account"])])
             pname = (con.execute("SELECT name FROM portfolios WHERE id=?", (pid,)).fetchone() or ["portfolio"])[0]
         safe = re.sub(r"[^A-Za-z0-9_-]+", "-", pname).strip("-") or "portfolio"
         fname = f"transaktionen_{safe}_{date.today().isoformat()}.csv"

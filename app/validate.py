@@ -9,6 +9,7 @@ from config import TX_TYPES
 DATE_GLOB = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
 # Yahoo-Ticker eines Vergleichsindex, z.B. VT, CHSPI.SW, ^SSMI, BTC-USD
 BENCH_RX = re.compile(r"^[A-Za-z0-9^][A-Za-z0-9.^=\-]{0,23}$")
+MIN_DATE = "1950-01-01"       # früher = Tippfehler (z.B. Jahr 0025): der Verlauf hätte sonst Hunderttausende Tage
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -27,8 +28,8 @@ def csv_untext(v):
 
 
 def is_iso_date(s):
-    """True für ein existierendes Datum JJJJ-MM-TT (nicht nur das Format: 2024-13-45 ist ungültig)."""
-    if not isinstance(s, str) or not ISO_DATE.fullmatch(s):
+    """True für ein existierendes Datum JJJJ-MM-TT ab 1950 (nicht nur das Format: 2024-13-45 ist ungültig)."""
+    if not isinstance(s, str) or not ISO_DATE.fullmatch(s) or s < MIN_DATE:
         return False
     try:
         date.fromisoformat(s)

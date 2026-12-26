@@ -79,6 +79,17 @@ class ParseNum(unittest.TestCase):
         self.assertIsNone(importers.parse_num("1e999"))
         self.assertIsNone(importers.parse_num("-1e999"))
 
+    def test_swiss_notation_and_trailing_minus(self):
+        P = importers.parse_num
+        for txt, want in (("100.-", 100.0), ("1'234.--", 1234.0), ("CHF 50.\u2013", 50.0), ("100,-", 100.0),
+                          ("-20.-", -20.0), ("50.00-", -50.0), ("1'000.50-", -1000.5)):
+            self.assertEqual(P(txt), want, txt)
+        self.assertIsNone(P("2024-01"))
+        r = importers.parse("Buchungsdatum;Buchungstext;Betrag;Saldo\n01.02.2025;Einkauf;50.00-;100\n"
+                            "02.02.2025;Lohn;200.00;300\n03.02.2025;Defekt;1.2.3-4;300\n")
+        self.assertEqual([(t["type"], t["total"]) for t in r["transactions"]], [("withdrawal", -50.0), ("deposit", 200.0)])
+        self.assertEqual(r["skipped"], ["Zeile 4: Betrag unlesbar"])
+
     def test_currency_letters(self):
         P = importers.parse_num
         self.assertEqual(P("EUR 12.50"), 12.5)
@@ -111,6 +122,23 @@ class ExportRoundtrip(unittest.TestCase):
         got = [(t["type"], t["total"]) for t in r["transactions"]]
         self.assertEqual(got, [("buy", 1001.0), ("deposit", 500.0), ("interest", 1.2), ("fee", -3.0),
                                ("transfer", -200.0), ("withdrawal", -50.0), ("tax", -2.0), ("dividend", 8.0)])
+
+
+    def test_signs_and_accounts(self):
+        """Storno einer Dividende und Rückbuchung einer Steuer behalten im eigenen Export das Vorzeichen."""
+        rows = ("2024-01-08,Quellensteuer,VT,0,0,0,2,USD,IBKR,,\n2024-01-09,Dividende,X,0,0,0,-5,CHF,VIAC 3a,Storno,VIAC 1\n")
+        r = importers.parse("Datum,Typ,Asset,Menge,Kurs,Gebühr,Betrag,Währung,Quelle,Notiz,Konto\n" + rows)
+        self.assertEqual([(t["total"], t["csv_account"]) for t in r["transactions"]], [(2.0, ""), (-5.0, "VIAC 1")])
+
+
+class TaxReversal(unittest.TestCase):
+    def test_ibkr_reversal_keeps_sign(self):
+        text = ("Statement,Header,Field Name,Field Value\nWithholding Tax,Header,Currency,Date,Description,Amount\n"
+                + "".join(f"Withholding Tax,Data,USD,2025-03-20,VT(US9220427424) Cash Dividend - US Tax,{v}\n"
+                          for v in (-15, 15, -10)))
+        self.assertEqual([t["total"] for t in importers.parse(text)["transactions"]], [-15.0, 15.0, -10.0])
+        inc = portfolio.monthly_income([dict(type="tax", date="2025-03-20", total_base=v) for v in (-15, 15, -10)], "standard")
+        self.assertEqual(inc, [["2025-03", -10.0, 0.0]])
 
 
 class FinpensionInvest(unittest.TestCase):
@@ -305,6 +333,29 @@ class Change24h(unittest.TestCase):
         s = S([("2026-11-17", 100.0), ("2026-11-18", 102.0)])
         self.assertEqual(portfolio.day_prices(s, date(2026, 11, 20)), (100.0, 102.0))
         self.assertIsNone(portfolio.day_prices(S([("2026-11-18", 1.0)]), date(2026, 11, 20)))
+
+    def test_manual_price_has_no_day_change(self):
+        """Fester manueller Kurs: der Gewinn seit Kauf darf nicht als Tagesveränderung erscheinen."""
+        pid = new_portfolio("Manuell")
+        add(pid, "2025-01-02", "buy", "MANU", qty=10, price=100.0)
+        with store.db_tx() as con:
+            con.execute("UPDATE assets SET manual_price=130 WHERE symbol='MANU'")
+        k = portfolio.compute_summary(pid)["kpis"]
+        self.assertEqual((k["value"], k["day_change"], k["day_change_pct"]), (1300.0, 0.0, 0.0))
+
+    def test_year_typo(self):
+        """Jahr 0025 statt 2025: abgelehnt; ein Altbestand wird übersprungen und blockiert die Kurse nicht."""
+        self.assertFalse(validate.is_iso_date("0025-01-02"))
+        self.assertTrue(validate.is_iso_date("1950-01-01"))
+        pid = new_portfolio("Tippfehler")
+        add(pid, "0025-01-02", "buy", "TYPO", qty=1, price=1.0)
+        add(pid, "2025-01-02", "buy", "TYPO", qty=1, price=1.0)
+        s = portfolio.compute_summary(pid)
+        self.assertEqual((s["invalid_tx"], s["history"][0][0]), (1, "2025-01-02"))
+        with store.db_tx() as con:
+            con.execute("UPDATE assets SET ticker='TYPO.SW' WHERE symbol='TYPO'")
+            self.assertIn("TYPO.SW", prices.needed_tickers(con))
+            con.execute("DELETE FROM transactions WHERE portfolio_id=?", (pid,))
 
     def test_summary_day_change_3a(self):
         """Säule 3a: Fondskurs nur bis vorgestern bekannt – «zum Vortag» darf nicht 0 sein."""

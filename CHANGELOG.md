@@ -3,6 +3,25 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.13.1
+
+### Behoben
+- **IBKR, Quellensteuer:** Eine Rückbuchung (z.B. −15, +15, −10) wurde als weitere Belastung gezählt, die Erträge
+  waren dadurch zu tief. Wer den betroffenen Kontoauszug erneut importiert, bekommt falsch gespeicherte Buchungen
+  berichtigt. In unklaren Fällen ändert der Import nichts Bestehendes, sondern weist in der Vorschau darauf hin.
+- **Manueller Kurs:** Unter dem *Gesamtwert* stand jeden Tag der ganze Gewinn seit Kauf als Veränderung von «heute».
+- **Tippfehler beim Jahr** (z.B. 0025 statt 2025) wird abgelehnt; solche Buchungen bremsten das Dashboard und konnten
+  die Kursaktualisierung blockieren. Bereits gespeicherte werden übersprungen und als Hinweis gemeldet.
+- **Import:** Beträge wie «100.-», «1'234.--» und «50.00-» werden gelesen. Ist ein Betrag im Kontoauszug unlesbar, steht
+  die Zeile bei den übersprungenen, statt ohne Hinweis zu fehlen.
+- **CSV-Export:** Die neue Spalte *Konto* enthält das 3a-Konto, und der Wiederimport ordnet die Buchungen danach zu.
+  Stornierte Dividenden behalten beim Wiederimport ihr Vorzeichen.
+
+*English:* Fixed: reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
+bookings); a manual price no longer shows the whole gain as today's change; year typos such as 0025 are rejected;
+amounts like “100.-” and “50.00-” are read and unreadable ones reported; the CSV export includes the pillar 3a account
+and cancelled dividends keep their sign when re-imported.
+
 ## 1.13.0
 
 ### Neu

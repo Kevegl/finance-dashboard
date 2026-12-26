@@ -1141,10 +1141,13 @@ function renderPreview(r) {
       <span class="chip"><b>${r.count_new}</b> ${L("neu", "new")}</span>
       ${r.count_dup ? `<span class="chip"><b>${r.count_dup}</b> ${L("bereits vorhanden", "already present")}</span>` : ""}
       ${r.assign ? `<span class="chip"><b>${r.assign}</b> ${L(`bereits vorhanden, werden dem Konto „${esc($("#impAccount").value.trim())}“ zugeordnet`, `already present, will be assigned to the account “${esc($("#impAccount").value.trim())}”`)}</span>` : ""}
+      ${r.fixed ? `<span class="chip"><b>${r.fixed}</b> ${L(r.fixed === 1 ? "Steuerkorrektur berichtigt" : "Steuerkorrekturen berichtigt", r.fixed === 1 ? "tax correction repaired" : "tax corrections repaired")}</span>` : ""}
       ${r.skipped.length ? `<span class="chip"><b>${r.skipped.length}</b> ${L("übersprungen", "skipped")}</span>` : ""}
     </div>
     ${r.provider === "bank" && curKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
       "Tip: use a portfolio of type “Savings accounts with pots” for savings accounts – deposits and interest are then counted correctly and you can create pots.")}</p>` : ""}
+    ${r.tax_check ? `<p class="err">${L("Rückerstattete Quellensteuer: Unter demselben Datum und Betrag steht schon eine Belastung. Stammt sie aus einem Import vor Version 1.13.1 und gehört nicht zu einer echten Steuer, lösche sie nach dem Import: ",
+      "Refunded withholding tax: a charge with the same date and amount already exists. If it comes from an import before version 1.13.1 and is not a real tax, delete it after importing: ")}${r.tax_check.map((t) => `${dateCH(t.date)} ${esc(t.asset)} ${money(-t.total, t.currency)}`).join(", ")}</p>` : ""}
     ${a3FilesBlock(r)}
     ${r.same_account ? `<p class="err">${L(`${r.same_account.matches} von ${r.same_account.total} Buchungen stehen schon beim Konto „${esc(r.same_account.existing)}“. Ist es dasselbe Konto? Sonst würden sie doppelt gezählt.`,
       `${r.same_account.matches} of ${r.same_account.total} bookings already exist on the account “${esc(r.same_account.existing)}”. Is it the same account? Otherwise they would be counted twice.`)}
@@ -1158,9 +1161,9 @@ function renderPreview(r) {
   }
   const same = $("#impSameAcc");
   if (same) same.onclick = () => { $("#impAccount").value = r.same_account.existing; $("#impAccountField").hidden = false; preview(); };
-  $("#impCommit").disabled = !r.count_new && !r.assign;
+  $("#impCommit").disabled = !r.count_new && !r.assign && !r.fixed;
   $("#impCommit").textContent = r.count_new ? L(`${r.count_new} Transaktionen importieren`, `Import ${r.count_new} transactions`)
-    : r.assign ? L("Konto zuordnen", "Assign account") : L("Importieren", "Import");
+    : r.assign ? L("Konto zuordnen", "Assign account") : r.fixed ? L("Berichtigen", "Repair") : L("Importieren", "Import");
 }
 
 /* Säule 3a: jede Finpension-Datei ist ein ganzes Konto – erkanntes Konto anzeigen, sonst nachfragen */
@@ -1185,8 +1188,8 @@ async function commitImport() {
     const r = await api("/api/import/commit", { method: "POST",
       body: importBody({ provider: mapping ? "generic" : $("#impProvider").value, mapping, defaults }) });
     $("#dlgImport").close();
-    toast(L(`${r.imported} Transaktionen importiert${r.assigned ? ` · ${r.assigned} dem Konto zugeordnet` : ""}${r.duplicates ? ` · ${r.duplicates} Duplikate ignoriert` : ""}`,
-      `${r.imported} transactions imported${r.assigned ? ` · ${r.assigned} assigned to the account` : ""}${r.duplicates ? ` · ${r.duplicates} duplicates ignored` : ""}`));
+    toast(L(`${r.imported} Transaktionen importiert${r.assigned ? ` · ${r.assigned} dem Konto zugeordnet` : ""}${r.fixed ? ` · ${r.fixed} Steuerkorrekturen berichtigt` : ""}${r.duplicates ? ` · ${r.duplicates} Duplikate ignoriert` : ""}`,
+      `${r.imported} transactions imported${r.assigned ? ` · ${r.assigned} assigned to the account` : ""}${r.fixed ? ` · ${r.fixed} tax corrections repaired` : ""}${r.duplicates ? ` · ${r.duplicates} duplicates ignored` : ""}`));
     await load();
     setTimeout(load, 6000); // Kurse werden im Hintergrund geladen
   } catch (e) {

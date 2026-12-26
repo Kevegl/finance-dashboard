@@ -12,7 +12,7 @@ import config
 import importers
 import local_update
 from config import PRICE_TTL
-from validate import BENCH_RX, DATE_GLOB, is_iso_date
+from validate import BENCH_RX, DATE_GLOB, MIN_DATE, is_iso_date
 from store import current_db, db_tx, get_setting, set_setting
 REFRESH_LOCKS = {}                 # Datenbank -> Lock (jeder Benutzer hat eigene Kurse; pro Datenbank eine Aktualisierung)
 REFRESH_LOCKS_GUARD = threading.Lock()
@@ -364,7 +364,8 @@ def resolve_isin_tickers():
 def needed_tickers(con):
     """Alle Kurs- und Devisen-Ticker, die für das Portfolio gebraucht werden."""
     tickers = {}
-    first = con.execute("SELECT MIN(date) FROM transactions WHERE date GLOB ?", (DATE_GLOB,)).fetchone()[0]
+    first = con.execute("SELECT MIN(date) FROM transactions WHERE date GLOB ? AND date >= ?",
+                        (DATE_GLOB, MIN_DATE)).fetchone()[0]
     if not first or not is_iso_date(first):
         return {}
     start = datetime.strptime(first, "%Y-%m-%d").date() - timedelta(days=7)

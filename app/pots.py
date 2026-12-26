@@ -6,7 +6,7 @@ Datenmodell: pots (Topf mit optionalem Sparziel) und pot_moves (account, from_po
 zugeteilt). Der Betrag eines Topfs pro Konto ist die Summe der Zugänge minus der Abgänge."""
 import math
 
-from validate import fnum, valid_date
+from validate import fnum, is_iso_date, valid_date
 
 EPS = 0.005          # Rundungstoleranz (halber Rappen)
 MAX_POTS = 50
@@ -73,7 +73,7 @@ def _balances(con, pid):
     from prices import Series
     fx, bal = {}, {}
     for r in con.execute("SELECT date, type, asset, total, currency FROM transactions WHERE portfolio_id=?", (pid,)):
-        if not (isinstance(r["total"], (int, float)) and math.isfinite(r["total"])):
+        if not (isinstance(r["total"], (int, float)) and math.isfinite(r["total"]) and is_iso_date(r["date"])):
             continue
         rate, ccy = 1.0, r["currency"]
         if ccy and ccy != config.BASE:

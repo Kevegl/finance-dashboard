@@ -436,6 +436,7 @@ const EN_ERR = {
 };
 const EN_ERR_RX = [
   [/^Steuerfüsse konnten nicht geladen werden: /, "Tax rates could not be loaded: "],
+  [/^Zeile (\d+): Betrag unlesbar$/, "Row $1: unreadable amount"],
   [/^Zeile (\d+): Datum unlesbar$/, "Row $1: unreadable date"],
   [/^Zeile (\d+): unvollständig$/, "Row $1: incomplete"],
   [/^Zeile (\d+): geplante Buchung übersprungen$/, "Row $1: scheduled booking skipped"],

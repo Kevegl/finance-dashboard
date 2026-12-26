@@ -85,10 +85,8 @@ def monthly_income(txs, kind):
             continue
         m = by.setdefault(t["date"][:7], [0.0, 0.0])
         if t["type"] == "interest" or (t["type"] == "tax" and kind == "savings"):
-            m[1] += t["total_base"] if t["type"] == "interest" else -abs(t["total_base"])
-        elif t["type"] == "tax":
-            m[0] -= abs(t["total_base"])
-        else:
+            m[1] += t["total_base"]
+        else:                          # Steuer: negativ, eine Rückbuchung (Korrektur) positiv
             m[0] += t["total_base"]
     return [[k, round(v[0], 2), round(v[1], 2)] for k, v in sorted(by.items()) if abs(v[0]) >= 0.005 or abs(v[1]) >= 0.005]
 
@@ -274,6 +272,8 @@ def compute_summary(pid):
             if dp:
                 day_delta += p["qty"] * (dp[1] - dp[0]) * (rate if rate is not None else 1.0)
                 day_known = True
+        elif price_src == "manuell" and p["qty"] > 0:
+            day_known = True       # fester Kurs: keine Tagesveränderung (sonst stünde der ganze Gewinn als «heute» da)
         # Wunschanzahl: fehlende Menge und deren Kosten zum aktuellen Kurs (ohne Gebühren)
         tq = targets.get(sym)
         unit_base = price * (rate if rate is not None else 1.0) if price else None
@@ -315,7 +315,7 @@ def compute_summary(pid):
             elif t["type"] == "fee":
                 a["fees"] += abs(t["total_base"])
             elif t["type"] == "tax":           # Verrechnungssteuer auf Zinsen
-                a["taxes"] -= abs(t["total_base"])
+                a["taxes"] += t["total_base"]
         holdings = []
         for sym, a in accounts.items():
             meta_a = assets.get(sym, {})

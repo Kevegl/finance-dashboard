@@ -51,6 +51,9 @@ def parse_num(v):
     # e/E nur bei wissenschaftlicher Schreibweise behalten – sonst würde z.B. «EUR 12.50» zu «E12.50»
     s = s.replace(" ", "") if re.fullmatch(r"[-+]?\d+(?:\.\d+)?[eE][-+]?\d+", s.replace(" ", "")) \
         else re.sub(r"[^\d,.\-]", "", s)
+    s = re.sub(r"(?<=\d)[.,]-+$", "", s)       # Schweizer Schreibweise ohne Rappen: 100.- | 1'234.--
+    if re.fullmatch(r"[\d.,]*\d-", s):         # nachgestelltes Minus: 50.00-
+        s = "-" + s[:-1]
     if not s or s in {"-", "."}:
         return None
     if re.fullmatch(r"-?\d{1,3}(?:([.,])\d{3})(?:\1\d{3})+", s):
@@ -376,7 +379,7 @@ def parse_ibkr_statement(rows):
                 continue
             out.append(dict(date=d, type="tax" if kind == "wht" else "dividend", asset=m.group(1),
                             asset_class=asset_class(m.group(1)), quantity=0.0, price=0.0, currency=cur, fee=0.0,
-                            total=-abs(amt) if kind == "wht" else amt, source="IBKR", note=desc[:120]))
+                            total=amt, source="IBKR", note=desc[:120]))   # Rückbuchungen behalten ihr Vorzeichen
 
     # Gratis-Aktien von IBKR für Bareinzahlungen (Stock Grants), Kostenbasis 0.
     # Jede Zuteilung erscheint ein Jahr später nochmals als "Vesting" – das sind dieselben Aktien.
@@ -478,6 +481,8 @@ def parse_ibkr_flex(rows):
 FLOW_NAMES = {"zins": "interest", "interest": "interest", "gebühr": "fee", "fee": "fee",
               "einzahlung": "deposit", "deposit": "deposit", "auszahlung": "withdrawal", "withdrawal": "withdrawal",
               "transfer": "transfer"}
+EXPORT_HEAD = ["Datum", "Typ", "Asset", "Menge", "Kurs", "Gebühr", "Betrag", "Währung", "Quelle", "Notiz"]
+EXPORT_ACCOUNT = "Konto"        # 11. Spalte seit 1.13.1: 3a-Konto
 CRYPTO = {"BTC", "ETH", "SOL", "ADA", "XRP", "DOT", "LTC", "DOGE", "LINK", "XBT"}
 GENERIC_FIELDS = ["date", "type", "asset", "quantity", "price", "total", "fee", "currency"]
 
@@ -507,6 +512,11 @@ def parse_generic(rows, mapping, defaults):
         raise ImportErrorDetail("Bitte eine Asset-Spalte zuordnen oder ein festes Asset angeben.")
     pdate = date_parser_for([cell(r, idx["date"]) for r in rows[1:]])
     src = defaults.get("source") or "Import"
+    # Eigener CSV-Export: Vorzeichen sind schon richtig (Storno einer Dividende, Rückbuchung einer Steuer), und die
+    # Spalte «Konto» ordnet die Buchungen den 3a-Konten zu (leer = Konto nach Quelle)
+    own = headers[:len(EXPORT_HEAD)] == EXPORT_HEAD
+    i_acc = headers.index(EXPORT_ACCOUNT) if own and EXPORT_ACCOUNT in headers else None
+    has_acc = i_acc is not None and any(cell(r, i_acc) for r in rows[1:])
     out, skipped = [], []
     for n, r in enumerate(rows[1:], start=2):
         d = pdate(cell(r, idx["date"]))
@@ -544,7 +554,9 @@ def parse_generic(rows, mapping, defaults):
         if typ not in ("buy", "sell") and not total:
             skipped.append(f"Zeile {n}: Betrag fehlt")
             continue
-        if typ in ("tax", "fee", "withdrawal"):
+        if own and typ in ("tax", "dividend"):
+            pass
+        elif typ in ("tax", "fee", "withdrawal"):
             total = -abs(total or 0.0)
         elif typ != "transfer":          # Transfer behält das Vorzeichen (+ ein, − aus)
             total = abs(total or 0.0)
@@ -554,6 +566,8 @@ def parse_generic(rows, mapping, defaults):
                         else (defaults.get("asset_class") or "etf"), quantity=qty or 0.0, price=price or 0.0,
                         currency=(cell(r, idx.get("currency")) or defaults.get("currency") or "CHF").upper()[:3],
                         fee=fee, total=total, source=csv_untext(cell(r, idx.get("source"))) or src, note=""))
+        if has_acc:
+            out[-1]["csv_account"] = csv_untext(cell(r, i_acc))
     return out, skipped
 
 
@@ -1017,6 +1031,9 @@ def parse_bank_statement(rows, account=None):
             amt = parse_num(raw_amt)
         d = pdate(cell(r, ix["date"])) or (pdate(cell(r, ix["valuta"])) if ix["valuta"] is not None else None)
         if not amt:
+            if amt is None and any(re.search(r"\d", x) for x in (
+                    raw_amt, *(cell(r, ix[k]) if ix[k] is not None else "" for k in ("debit", "credit")))):
+                skipped.append(f"Zeile {n}: Betrag unlesbar")
             continue            # Fortsetzungs-, Detail- (Einzelbetrag), Summen-, Leer- und Fusszeilen
         if not d:
             skipped.append(f"Zeile {n}: Datum unlesbar")

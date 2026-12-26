@@ -87,6 +87,58 @@ def auth_flow(call, rc):
     print("✓ Anmeldeprotokoll, Zwei-Faktor, Wiederherstellungscode, Sperre, Sicherung ohne auth_*")
 
 
+def ibkr_tax(*amounts):
+    return ("Statement,Header,Field Name,Field Value\nWithholding Tax,Header,Currency,Date,Description,Amount\n"
+            + "".join(f"Withholding Tax,Data,USD,2025-03-20,VT(US9220427424) Cash Dividend - US Tax,{v}\n" for v in amounts))
+
+
+def tax_flow(call):
+    """Rückbuchung einer IBKR-Quellensteuer; falsch gespeicherte Buchungen aus Version ≤ 1.13.0 berichtigen."""
+    pid = call("/api/portfolios", {"name": "Steuer"})["id"]
+    txs = lambda: call(f"/api/transactions?p={pid}")  # noqa: E731
+    totals = lambda: sorted(t["total"] for t in txs())  # noqa: E731
+    # Stand wie von 1.13.0 importiert: −15, −15 (eigentlich +15), −10
+    assert call("/api/import/commit", {"text": ibkr_tax(-15, -15, -10), "portfolio": pid})["imported"] == 3
+    body = {"text": ibkr_tax(-15, 15, -10), "portfolio": pid}
+    p = call("/api/import/preview", body)
+    assert (p["count_new"], p["count_dup"], p["fixed"]) == (0, 2, 1), p
+    r = call("/api/import/commit", body)
+    assert (r["imported"], r["fixed"], r["duplicates"]) == (0, 1, 2) and totals() == [-15, -10, 15], (r, totals())
+    r = call("/api/import/commit", body)
+    assert (r["imported"], r["fixed"], r["duplicates"]) == (0, 0, 3), r
+    # Rückbuchung bleibt beim Bearbeiten positiv
+    t = next(x for x in txs() if x["total"] > 0)
+    call(f"/api/transactions/{t['id']}", dict(t, note="ok"), method="PUT")
+    assert totals() == [-15, -10, 15], totals()
+    # Korrektur in einem späteren Auszug: ursprüngliche Steuer bleibt, Hinweis statt stiller Änderung
+    call("/api/transactions/delete", {"ids": [x["id"] for x in txs()]})
+    call("/api/import/commit", {"text": ibkr_tax(-15), "portfolio": pid})
+    body = {"text": ibkr_tax(15, -10), "portfolio": pid}
+    p = call("/api/import/preview", body)
+    assert p["count_new"] == 2 and len(p["tax_check"]) == 1 and "fixed" not in p, p
+    call("/api/import/commit", body)
+    assert totals() == [-15, -10, 15], totals()
+    call("/api/portfolios/delete", {"id": pid})
+
+
+def export_accounts_flow(call, opener):
+    """Der CSV-Export enthält das 3a-Konto; der Re-Import ordnet wieder zu und erkennt vorhandene Buchungen."""
+    a, b = (call("/api/portfolios", {"name": n, "kind": "3a"})["id"] for n in ("3a A", "3a B"))
+    for acc, v in (("Konto 1", 100), ("Konto 2", 200), ("", 300)):
+        call("/api/transactions", {"date": "2025-01-02", "type": "deposit", "asset": "CASH", "total": v,
+                                   "account": acc, "portfolio": a, "source": "VIAC 3a"})
+    with opener.open(f"{BASE}/api/export.csv?p={a}", timeout=20) as r:
+        text = r.read().decode("utf-8-sig")
+    assert text.splitlines()[0].endswith(",Konto"), text
+    files = [{"name": "export.csv", "data": base64.b64encode(text.encode()).decode()}]
+    for src in ({"text": text}, {"files": files}):
+        assert call("/api/import/commit", dict(src, portfolio=b))["imported"] == (3 if "text" in src else 0)
+    got = {t["account"]: t["total"] for t in call(f"/api/transactions?p={b}")}
+    assert got == {"Konto 1": 100, "Konto 2": 200, "": 300}, got
+    for p in (a, b):
+        call("/api/portfolios/delete", {"id": p})
+
+
 def savings_flow(call):
     """Sparkonto-Portfolio mit Kontoauszug (erfundene Beispieldatei) und Töpfen über die API."""
     pid = call("/api/portfolios", {"name": "Sparen", "kind": "savings"})["id"]
@@ -327,6 +379,8 @@ def main():
         assert "'=Quelle" in text and "'+Notiz" in text, text
         assert call("/api/import/preview", {"text": text, "portfolio": pid})["transactions"][0]["source"] == "=Quelle"
         call("/api/portfolios/delete", {"id": pid})
+        tax_flow(call)
+        export_accounts_flow(call, opener)
         savings_flow(call)
         pillar3a_flow(call)
         auth_flow(call, rc)
