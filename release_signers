@@ -6,3 +6,4 @@
 # Schlüssel wechseln: neuen Schlüssel als zweite Zeile ergänzen und ein Release noch mit dem ALTEN Schlüssel
 # signieren; erst danach das Secret tauschen und die alte Zeile entfernen.
 # Beispiel:  release namespaces="git" ssh-ed25519 AAAA… finance-dashboard release
+release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJGCgMo8bAmeMiTPJvOGZERzu3qcMJb6xBfy2ux5XH/x finance-dashboard release
