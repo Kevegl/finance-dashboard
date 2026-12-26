@@ -48,9 +48,11 @@ const { chromium } = require("playwright");
       await p.setInputFiles("#impFile", csv); await settle(p);
       await p.locator("#dlgImport").screenshot({ path: `${out}/import.png` });
       await p.keyboard.press("Escape");
-      await p.setViewportSize({ width: 1280, height: 1150 });
+      await p.setViewportSize({ width: 1280, height: 980 });
       await p.goto(B + "/#/vorsorge"); await settle(p, 2500);
       await p.screenshot({ path: `${out}/spartipps.png` });
+      await p.click("#plTab-fire"); await settle(p, 600);
+      await p.screenshot({ path: `${out}/fire.png` });
       // Reiter «Gesamt»: Rendite & Erträge und Nettovermögen
       await p.goto(B + "/"); await settle(p, 800);
       await p.click("#pfTotal"); await settle(p);

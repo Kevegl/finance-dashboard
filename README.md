@@ -80,10 +80,12 @@ such as the world ETF `VT`, dividends and interest per month, and your net worth
 <img src="docs/screenshots/rendite.png" alt="Return per year with benchmark, income per month and net worth">
 
 **Savings tips & retirement** (*Retirement* button at the top) – deadlines for the coming months, how much 3a payments
-and pension-fund buy-ins save in taxes, municipality comparison, and a FIRE and pension calculator. The data in your
-profile is stored only in your own dashboard.
+and pension-fund buy-ins save in taxes, and how your municipality compares. The *FIRE & pension* tab answers one
+question: at what age can you stop working? The data in your profile is stored only in your own dashboard.
 
-<img src="docs/screenshots/spartipps.png" alt="Savings tips & retirement view with deadlines, tax savings and profile">
+<img src="docs/screenshots/spartipps.png" alt="Savings tips & retirement view with pillar 3a status, deadlines, taxes and municipality comparison">
+
+<img src="docs/screenshots/fire.png" alt="FIRE & pension: slider for the exit age and wealth by age">
 
 **Settings → Program and updates** – shows the version and data folder, checks daily for new versions and installs
 them with one click. If a new version does not start, the dashboard automatically returns to the previous one.
@@ -489,25 +491,28 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
 
 ## Savings tips & retirement
 
-The *Retirement* button at the top (or `#/vorsorge`) opens a dedicated view, split into tabs in narrow windows:
+The *Retirement* button at the top (or `#/vorsorge`) opens a dedicated view with the tabs *Overview*,
+*FIRE & pension*, *Tips* and *Profile*. Details are collapsed below each chart.
 
-- **Up next:** upcoming deadlines by date (health insurance 30 Nov, 3a / pension-fund buy-in until year end, tax
-  return …) and how much you can still pay into pillar 3a this year – the payments in your 3a portfolios are counted.
-- **Save taxes:** estimate of income tax, marginal rate and savings from a 3a payment, a 3a catch-up payment and a
-  pension-fund buy-in (one-off vs. staggered). You can enter the marginal rate from your own tax bill directly.
+- **Pillar 3a and deadlines:** a timeline of the next 12 months (health insurance 30 Nov, 3a / pension-fund buy-in until year end, tax
+  return …) and a ring showing how much you have already paid into pillar 3a this year – the payments in your 3a portfolios are counted.
+- **Your taxes:** estimate of income tax, marginal rate and savings from a 3a payment, a 3a catch-up payment and a
+  pension-fund buy-in (one-off vs. staggered). You can enter the marginal rate from your own tax bill under *Profile → More settings*.
 - **Municipal tax rates:** for the canton of Zurich the server fetches the current rates automatically (at most once a
   day) from the open data of the Statistical Office (`www.web.statistik.zh.ch`, dataset «Steuerfüsse der Zürcher
   Gemeinden» on opendata.swiss). New years appear as soon as the canton publishes them; in the profile the fetch can
   be triggered or switched off. Alternatively upload the CSV manually (the year is read from the file name; uploaded
   tables are not overwritten by the fetch). Then choose your municipality and denomination; municipalities with
-  several rates (school/church municipalities) offer a choice of variants. There is also a comparison with the
-  cheapest and most expensive municipalities.
+  several rates (school/church municipalities) offer a choice of variants. A chart shows where your
+  municipality ranks among all municipalities of the canton.
 - **Multiple 3a accounts:** e.g. show or compare your own and your partner's account separately; per account you can
   set pension-fund affiliation, earned income and taxable income.
-- **FIRE & retirement:** FIRE number, earliest exit age, bridge to 65 including AHV contributions as a non-employed
-  person, and pension gap. Wealth is taken from your portfolios (can be overridden).
+- **FIRE & pension:** use the slider to pick the age you stop working and see at once whether your money lasts to 95,
+  along with wealth by age (saving, bridge, pension), progress to your FIRE number, the earliest exit age and what you
+  live on in retirement. AHV contributions as a non-employed person and the pension gap are under *All figures*. Wealth is taken from your portfolios (can be overridden).
 - **Tips & tricks:** about 45 tips on taxes, retirement provision, investing, everyday life, FIRE, retirement and
-  upcoming law changes – with personal figures from your profile, to expand and tick off.
+  upcoming law changes – with personal figures from your profile, to expand and tick off; the
+  six with the biggest impact come first.
 
 **New year:** 3a payments and deadlines always refer to the current year. Annual tips (3a, health insurance,
 deductions …) reopen on 1 January, one-off ones stay done; time-limited tips disappear after their year of validity.

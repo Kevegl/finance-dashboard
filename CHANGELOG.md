@@ -14,8 +14,12 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **Handy-Ansicht:** Positionen und Transaktionen erscheinen als Liste mit Name, Wert und Gewinn statt als breite
   Tabelle; die übrigen Zahlen einer Position stehen beim Antippen. Die Kennzahlen oben sind kompakter, der Verlauf
   rückt nach oben.
-- **Spartipps & Vorsorge:** In schmalen Fenstern in Reiter gegliedert (*Übersicht*, *Profil*, *FIRE*, *Tipps*). Die
-  Tipps sind eingeklappt und zeigen Titel und persönliche Zahlen; ein Klick öffnet die Erklärung.
+- **Spartipps & Vorsorge aufgeräumt:** Vier Reiter (*Übersicht*, *FIRE & Pension*, *Tipps*, *Profil*) statt einer langen
+  Seite. Grafiken statt Tabellen: Ring für die Säule 3a, Zeitstrahl für die Fristen, Balken für Steuern und Ersparnis,
+  Diagramm für den Gemeindevergleich. Details, seltene Angaben und Steuerfuss-Daten sind eingeklappt, von den Tipps
+  erscheinen zuerst die sechs mit der grössten Wirkung.
+- **FIRE & Pension auf einen Blick:** Oben steht die Antwort, ob das Geld beim gewählten Ausstiegsalter reicht. Das Alter
+  lässt sich mit einem Regler verschieben, der Vermögensverlauf passt sich sofort an.
 
 ### Behoben
 - **Steuerfüsse:** Der automatische Abruf schlug mit «Unerwartetes Format der Steuerfuss-Daten» fehl, weil das

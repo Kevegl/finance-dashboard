@@ -94,7 +94,7 @@ const PLAN_DEFAULTS = {
 };
 
 const plan = { openTips: new Set(), sec: "next", P: null, dash: null, rates: {}, muni: {}, saveT: null, loading: false, open3a: new Set(), muniLoaded: false,
-  ageSet: false };
+  ageSet: false, openDet: new Set(), allTips: false, chartRO: null };
 
 /* ---------- Hilfen ---------- */
 const chf = (v) => (state.hide ? `CHF ${HIDDEN}` : money(Math.round(v || 0), "CHF", { dec: 0 }));
@@ -222,7 +222,7 @@ function simulate(fireAge) {
 }
 function earliestFire() {
   const a0 = Math.round(nv(plan.P.age, 35));
-  for (let fa = a0; fa <= 70; fa++) if (simulate(fa).ok) return fa;
+  for (let fa = a0; fa <= Math.max(70, a0); fa++) if (simulate(fa).ok) return fa;
   return null;
 }
 
@@ -499,12 +499,11 @@ function yearBanner() {
     </form>` : ""}</div>`;
 }
 
-/* Gemeinde aus hochgeladener Steuerfuss-Tabelle oder manuelle Steuerfüsse */
+/* Gemeinde aus hochgeladener Steuerfuss-Tabelle oder manuelle Steuerfüsse (Herkunft der Daten: muniData) */
 function muniFields(c) {
   const P = plan.P, t = muniTable(), vs = muniVariants(), r = rates();
   let h = "";
   if (t) {
-    if (t.years.length > 1) h += field("taxYear", L("Steuerjahr der Steuerfüsse", "Tax year of the rates"), { select: t.years.map((y) => [y, y]) });
     h += `<label class="field">${L("Wohngemeinde", "Municipality")}<select data-k="gemeinde">
       <option value="">${L("– manuell eingeben –", "– enter manually –")}</option>
       ${Object.keys(t.rows).sort((a, b) => a.localeCompare(b, "de")).map((n) => `<option ${n === P.gemeinde ? "selected" : ""}>${esc(n)}</option>`).join("")}
@@ -516,9 +515,16 @@ function muniFields(c) {
         hint: L("je nach Schul- oder Kirchgemeinde – siehe Steuerrechnung", "depends on school or parish district – see tax bill") });
     }
   }
-  if (t && t.carried) h += `<p class="hint">${L(`Für ${t.year} haben ${t.carried} Gemeinden noch keinen Steuerfuss gemeldet – für sie gilt der letzte bekannte Stand.`, `${t.carried} municipalities have not reported a ${t.year} rate yet – their last known rate applies.`)}</p>`;
   if (!vs) h += field("muni", L("Gemeindesteuerfuss (%)", "Municipal tax rate (%)"), { hint: L(`Stadt Zürich: ${c.muni} %`, `City of Zurich: ${c.muni} %`) })
     + field("church", L("Kirchensteuerfuss (%)", "Church tax rate (%)"), { hint: L("0 = keine Kirchensteuer", "0 = no church tax") });
+  return h;
+}
+/* Steuerjahr, automatischer Abruf und CSV-Upload der Steuerfüsse */
+function muniData() {
+  const P = plan.P, t = muniTable();
+  let h = "";
+  if (t && t.years.length > 1) h += field("taxYear", L("Steuerjahr der Steuerfüsse", "Tax year of the rates"), { select: t.years.map((y) => [y, y]) });
+  if (t && t.carried) h += `<p class="hint">${L(`Für ${t.year} haben ${t.carried} Gemeinden noch keinen Steuerfuss gemeldet – für sie gilt der letzte bekannte Stand.`, `${t.carried} municipalities have not reported a ${t.year} rate yet – their last known rate applies.`)}</p>`;
   const all = (plan.rates || {})[P.canton] || {}, cm = ((plan.muni || {}).meta || {})[P.canton] || {}, ym = cm.years || {};
   const auto = (plan.muni.sources || []).includes(P.canton), fmtD = (ts) => new Date(ts * 1000).toLocaleDateString(LOCALE);
   const newest = Object.keys(all).sort().pop();
@@ -600,16 +606,38 @@ function a3MaxField() {
     <input type="number" inputmode="decimal" step="any" class="amt" id="plA3Max" data-key="${key}" value="${own[key] > 0 ? own[key] : ""}" placeholder="${num(a3Official(key), 0)}">
     <span class="hint">${L("leer = amtlicher Wert; eintragen, wenn sich der Betrag ändert und noch kein Update da ist", "empty = official value; enter it if the amount changes before an update arrives")}</span></label>`;
 }
-/* Bereiche der Ansicht: in schmalen Fenstern als Reiter (CSS blendet die übrigen aus), sonst alles nebeneinander */
-const PLAN_SECS = [["next", "Übersicht", "Overview"], ["profile", "Profil", "Profile"], ["fire", "FIRE", "FIRE"], ["tips", "Tipps", "Tips"]];
+/* Reiter der Ansicht: immer nur ein Thema auf einmal */
+const PLAN_SECS = [["next", "Übersicht", "Overview"], ["fire", "FIRE & Pension", "FIRE & pension"], ["tips", "Tipps", "Tips"], ["profile", "Profil", "Profile"]];
 function showPlanSec(k) {
   plan.sec = PLAN_SECS.some((x) => x[0] === k) ? k : "next";
-  $("#planView").dataset.sec = plan.sec;
+  for (const el of document.querySelectorAll("#planView [data-psec]")) el.hidden = el.dataset.psec !== plan.sec;
   for (const b of document.querySelectorAll("#planTabs [data-sec]")) {
     const on = b.dataset.sec === plan.sec;
     b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1;
     if (on && b.offsetWidth) b.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
+}
+/* Aufklappbare Details; der Zustand bleibt beim Neuzeichnen erhalten (plan.openDet) */
+function more(key, label, body) {
+  return `<details class="plan-more" data-det="${key}" ${plan.openDet.has(key) ? "open" : ""}><summary>${label}${CHEVRON}</summary><div class="plan-more-body">${body}</div></details>`;
+}
+/* Ring: Anteil 0–100 % mit Text in der Mitte */
+function ring(p, label) {
+  const v = Math.max(0, Math.min(100, p || 0));
+  return `<div class="plan-ring" role="img" aria-label="${label}: ${pctS(v, 0)}"><svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="trk" cx="50" cy="50" r="42"/>${v > 0 ? `<circle class="val" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${v.toFixed(1)} 100" transform="rotate(-90 50 50)"/>` : ""}</svg>
+    <b>${pctS(v, 0)}</b></div>`;
+}
+/* Ein Ganzes in Teilen: Balken plus Legende. parts: [Name, Wert, CSS-Farbe] */
+function splitBar(parts, unit = "") {
+  const ps = parts.filter((x) => x[1] > 0);
+  return `<div class="plan-split" aria-hidden="true">${ps.map(([, v, col]) => `<i style="flex-grow:${Math.round(v)};background:var(${col})"></i>`).join("")}</div>
+    <ul class="plan-key">${ps.map(([n, v, col]) => `<li><i style="background:var(${col})"></i><span>${n}</span><b>${chf(v)}${unit}</b></li>`).join("")}</ul>`;
+}
+/* Waagrechte Balken mit gemeinsamer Skala. rows: [Name, Wert] */
+function barList(rows) {
+  const max = Math.max(1, ...rows.map((r) => r[1]));
+  return `<ul class="plan-bars">${rows.map(([n, v]) => `<li><span>${n}</span><b>${chf(v)}</b><i style="width:${(Math.max(0, v) / max * 100).toFixed(1)}%"></i></li>`).join("")}</ul>`;
 }
 function renderPlan() {
   const root = $("#planView");
@@ -623,74 +651,94 @@ function renderPlan() {
       <h2>${L("Spartipps & Vorsorge", "Savings tips & retirement")}</h2>
       <p class="hint">${L(`Steuern, Vorsorge, FIRE und Pensionierung · Kanton ${c.name[0]} · Werte ${CHV.src === "official" ? CHV.year : CHV.baseYear}`, `Taxes, pensions, FIRE and retirement · Canton of ${c.name[1]} · values ${CHV.src === "official" ? CHV.year : CHV.baseYear}`)}</p>
     </div>
-    <label class="field plan-canton">${L("Kanton", "Canton")}<select data-k="canton">${Object.entries(CANTONS).map(([k, x]) =>
-      `<option value="${k}" ${k === P.canton ? "selected" : ""}>${L(x.name[0], x.name[1])}</option>`).join("")}
-      <option disabled>${L("weitere folgen …", "more to come …")}</option></select></label>
   </div>
-  <p class="plan-note">${L("Alle Berechnungen sind Näherungen mit vereinfachten Tarifen und ersetzen keine Steuer- oder Anlageberatung. Massgebend sind die Veranlagung und die Reglemente deiner Vorsorgeeinrichtungen.",
-    "All calculations are estimates using simplified tariffs and are no substitute for tax or investment advice. The tax assessment and your pension funds' rules are what count.")}</p>
   ${yearBanner()}
 
   <div class="set-tabs plan-tabs" id="planTabs" role="tablist" aria-label="${L("Bereiche", "Sections")}">${PLAN_SECS.map(([k, de, en]) =>
-    `<button type="button" class="set-tab" role="tab" data-sec="${k}">${L(de, en)}</button>`).join("")}</div>
-  <section class="plan-grid">
-    <div class="plan-col">
-    <article class="card" data-psec="next">
-      <div class="card-head"><h2>${L("Als Nächstes", "Coming up")}</h2></div>
-      <div id="plA3"></div>
-      <ul class="plan-dl" id="plDeadlines"></ul>
-    </article>
-    <article class="card" data-psec="next">
-      <div class="card-head"><h2>${L("Steuern sparen", "Save taxes")}</h2></div>
-      <div id="plTax"></div>
-    </article>
-    </div>
-    <div class="plan-col">
-    <article class="card" data-psec="profile">
-      <div class="card-head"><h2>${L("Dein Profil", "Your profile")}</h2><span class="hint">${L("wird automatisch gespeichert", "saved automatically")}</span></div>
-      <form class="plan-form" id="planForm" novalidate>
-        <h3>${L("Steuern", "Taxes")}</h3>
-        ${field("civil", L("Zivilstand", "Marital status"), { select: [["single", L("Alleinstehend", "Single")], ["married", L("Verheiratet", "Married")], ["parent", L("Alleinerziehend", "Single parent")]] })}
-        ${field("kids", L("Kinder", "Children"))}
-        ${field("income", L("Steuerbares Einkommen (CHF)", "Taxable income (CHF)"), { amt: true, hint: L("nach Abzügen – steht auf der letzten Steuerrechnung", "after deductions – see your last tax bill") })}
-        ${muniFields(c)}
-        ${field("marg", L("Eigener Grenzsteuersatz (%)", "Own marginal tax rate (%)"), { ph: L("automatisch", "automatic"), hint: L("optional, überschreibt die Schätzung", "optional, overrides the estimate") })}
-        <h3>${L("Vorsorge", "Pension")}</h3>
-        ${field("age", L("Alter", "Age"))}
-        ${field("buyIn", L("Geplanter PK-Einkauf (CHF)", "Planned pension buy-in (CHF)"), { amt: true })}
-        ${field("buyYears", L("Einkauf verteilt auf Jahre", "Buy-in spread over years"))}
-        ${field("earned", L("Erwerbseinkommen (CHF)", "Earned income (CHF)"), { amt: true, hint: L("nur ohne PK relevant (3a: 20 %)", "only relevant without pension fund (3a: 20 %)") })}
-        ${field("pk", L("In einer Pensionskasse versichert", "Insured in a pension fund"), { check: true })}
-        ${a3MaxField()}
-        <h3>${L("FIRE & Pensionierung", "FIRE & retirement")}</h3>
-        ${field("spend", L("Ausgaben pro Jahr (CHF)", "Expenses per year (CHF)"), { amt: true })}
-        ${field("save", L("Sparrate pro Jahr ohne 3a (CHF)", "Savings per year excl. 3a (CHF)"), { amt: true })}
-        ${field("ret", L("Erwartete Rendite real (% p.a.)", "Expected real return (% p.a.)"), { hint: L("nach Teuerung und Kosten", "after inflation and costs") })}
-        ${field("swr", L("Entnahmerate (%)", "Withdrawal rate (%)"))}
-        ${field("fireAge", L("Wunschalter für den Ausstieg", "Target age to stop working"))}
-        ${field("ahv", L("Erwartete AHV-Rente pro Jahr (CHF)", "Expected AHV pension per year (CHF)"), { amt: true, hint: L(`Maximum Einzelperson ca. ${num(CHV.ahvMax, 0)}`, `Maximum single about ${num(CHV.ahvMax, 0)}`) })}
-        ${field("pkRente", L("Erwartete PK-Rente pro Jahr (CHF)", "Expected pension fund annuity (CHF)"), { amt: true, hint: L("laut Vorsorgeausweis; bei frühem Ausstieg tiefer", "per pension certificate; lower if you quit early") })}
-        ${field("wealthFree", L("Freies Vermögen (CHF)", "Free assets (CHF)"), { amt: true, ph: L("aus Dashboard", "from dashboard"), hint: L("leer = Summe der normalen Portfolios", "empty = sum of standard portfolios") })}
-        ${field("wealth3a", L("Säule-3a-Guthaben (CHF)", "Pillar 3a balance (CHF)"), { amt: true, ph: L("aus Dashboard", "from dashboard"), hint: L("leer = gewähltes 3a-Portfolio (beim Vergleich die Summe)", "empty = selected 3a portfolio (sum when comparing)") })}
-        ${field("a3full", L("Bis zum Ausstieg jedes Jahr 3a voll einzahlen", "Max out 3a every year until quitting"), { check: true })}
-      </form>
-    </article>
-    <article class="card" data-psec="fire">
-      <div class="card-head"><h2>${L("FIRE & Pensionierung", "FIRE & retirement")}</h2></div>
-      <div id="plFire"></div>
-    </article>
-    </div>
+    `<button type="button" class="set-tab" role="tab" id="plTab-${k}" aria-controls="plSec-${k}" data-sec="${k}">${esc(L(de, en))}</button>`).join("")}</div>
+
+  <section class="plan-grid" data-psec="next" id="plSec-next" role="tabpanel" aria-labelledby="plTab-next">
+    <article class="card"><div class="card-head"><h2>${L("Säule 3a dieses Jahr", "Pillar 3a this year")}</h2></div><div id="plA3"></div></article>
+    <article class="card"><div class="card-head"><h2>${L("Nächste Fristen", "Upcoming deadlines")}</h2></div><div id="plDeadlines"></div></article>
+    <article class="card"><div class="card-head"><h2>${L("Deine Steuern", "Your taxes")}</h2></div><div id="plTax"></div></article>
+    <article class="card"><div class="card-head"><h2>${L("Deine Gemeinde im Vergleich", "Your municipality compared")}</h2></div><div id="plMuni"></div></article>
   </section>
 
-  <article class="card" data-psec="tips">
+  <section class="plan-col" data-psec="fire" id="plSec-fire" role="tabpanel" aria-labelledby="plTab-fire">
+    <article class="card">
+      <p class="hint" id="plFireEmpty" hidden>${L("Gib im Profil deine jährlichen Ausgaben ein.", "Enter your annual expenses in the profile.")}</p>
+      <div id="plFire">
+        <div id="plFireTop" aria-live="polite"></div>
+        <label class="plan-slider"><span>${L("Aufhören zu arbeiten mit", "Stop working at")}</span><output id="plFireAgeOut"></output>
+          <input type="range" id="plFireAge" step="1"></label>
+        <div class="plan-chart" id="plFireChart"></div>
+      </div>
+    </article>
+    <div class="plan-tiles" id="plFireTiles"></div>
+    <article class="card" id="plFireMore"></article>
+  </section>
+
+  <article class="card" data-psec="tips" id="plSec-tips" role="tabpanel" aria-labelledby="plTab-tips">
     <div class="card-head">
-      <h2>${L("Tipps & Tricks", "Tips & tricks")}</h2>
+      <div><h2>${L("Tipps & Tricks", "Tips & tricks")}</h2><p class="hint" id="plTipCount"></p></div>
       <label class="check"><input type="checkbox" id="plHideDone" ${P.hideDone ? "checked" : ""}> <span>${L("Erledigte ausblenden", "Hide done")}</span></label>
     </div>
     <div class="plan-chips" id="plCats" role="tablist" aria-label="${L("Kategorien", "Categories")}"></div>
     <div class="plan-tips" id="plTips"></div>
-  </article>`;
+  </article>
+
+  <article class="card" data-psec="profile" id="plSec-profile" role="tabpanel" aria-labelledby="plTab-profile">
+    <div class="card-head"><h2>${L("Dein Profil", "Your profile")}</h2><span class="hint">${L("wird automatisch gespeichert", "saved automatically")}</span></div>
+    <form id="planForm" novalidate>
+      <div class="plan-forms">
+      <div class="plan-form"><h3>${L("Steuern", "Taxes")}</h3>
+        ${field("civil", L("Zivilstand", "Marital status"), { select: [["single", L("Alleinstehend", "Single")], ["married", L("Verheiratet", "Married")], ["parent", L("Alleinerziehend", "Single parent")]] })}
+        ${field("kids", L("Kinder", "Children"))}
+        ${field("income", L("Steuerbares Einkommen (CHF)", "Taxable income (CHF)"), { amt: true, hint: L("steht auf der letzten Steuerrechnung", "see your last tax bill") })}
+        ${muniFields(c)}
+      </div>
+      <div class="plan-form"><h3>${L("Heute", "Today")}</h3>
+        ${field("age", L("Alter", "Age"))}
+        ${field("spend", L("Ausgaben pro Jahr (CHF)", "Expenses per year (CHF)"), { amt: true })}
+        ${field("save", L("Sparen pro Jahr ohne 3a (CHF)", "Savings per year excl. 3a (CHF)"), { amt: true })}
+        ${P.pk ? "" : field("earned", L("Erwerbseinkommen (CHF)", "Earned income (CHF)"), { amt: true, hint: L("3a-Maximum = 20 % davon", "3a maximum = 20 % of it") })}
+        ${field("pk", L("In einer Pensionskasse versichert", "Insured in a pension fund"), { check: true })}
+        ${field("a3full", L("Bis zum Ausstieg jedes Jahr 3a voll einzahlen", "Max out 3a every year until quitting"), { check: true })}
+      </div>
+      <div class="plan-form"><h3>${L("Renten ab 65", "Pensions from 65")}</h3>
+        ${field("ahv", L("AHV-Rente pro Jahr (CHF)", "AHV pension per year (CHF)"), { amt: true, hint: L(`Maximum Einzelperson ca. ${num(CHV.ahvMax, 0)}`, `Maximum single about ${num(CHV.ahvMax, 0)}`) })}
+        ${field("pkRente", L("PK-Rente pro Jahr (CHF)", "Pension fund annuity per year (CHF)"), { amt: true, hint: L("laut Vorsorgeausweis; bei frühem Ausstieg tiefer", "per pension certificate; lower if you quit early") })}
+      </div>
+      </div>
+      ${more("pf-more", L("Weitere Angaben", "More settings"), `<div class="plan-forms">
+        <div class="plan-form"><h3>${L("Steuern & 3a", "Taxes & 3a")}</h3>
+          <label class="field">${L("Kanton", "Canton")}<select data-k="canton">${Object.entries(CANTONS).map(([k, x]) =>
+            `<option value="${k}" ${k === P.canton ? "selected" : ""}>${L(x.name[0], x.name[1])}</option>`).join("")}
+            <option disabled>${L("weitere folgen …", "more to come …")}</option></select></label>
+          ${field("marg", L("Eigener Grenzsteuersatz (%)", "Own marginal tax rate (%)"), { ph: L("automatisch", "automatic"), hint: L("optional, überschreibt die Schätzung", "optional, overrides the estimate") })}
+          ${a3MaxField()}
+        </div>
+        <div class="plan-form"><h3>${L("PK-Einkauf", "Pension fund buy-in")}</h3>
+          ${field("buyIn", L("Geplanter PK-Einkauf (CHF)", "Planned pension buy-in (CHF)"), { amt: true })}
+          ${field("buyYears", L("Einkauf verteilt auf Jahre", "Buy-in spread over years"))}
+        </div>
+        <div class="plan-form"><h3>${L("Annahmen für FIRE", "FIRE assumptions")}</h3>
+          ${field("ret", L("Erwartete Rendite real (% p.a.)", "Expected real return (% p.a.)"), { hint: L("nach Teuerung und Kosten", "after inflation and costs") })}
+          ${field("swr", L("Entnahmerate (%)", "Withdrawal rate (%)"))}
+          ${field("wealthFree", L("Freies Vermögen (CHF)", "Free assets (CHF)"), { amt: true, ph: L("aus Dashboard", "from dashboard"), hint: L("leer = Summe der normalen Portfolios", "empty = sum of standard portfolios") })}
+          ${field("wealth3a", L("Säule-3a-Guthaben (CHF)", "Pillar 3a balance (CHF)"), { amt: true, ph: L("aus Dashboard", "from dashboard"), hint: L("leer = gewähltes 3a-Portfolio (beim Vergleich die Summe)", "empty = selected 3a portfolio (sum when comparing)") })}
+        </div></div>`)}
+      ${more("pf-muni", L("Steuerfuss-Daten", "Tax rate data"), `<div class="plan-form">${muniData()}</div>`)}
+    </form>
+  </article>
+  <p class="hint plan-note">${L("Alle Berechnungen sind vereinfachte Näherungen und ersetzen keine Steuer- oder Anlageberatung.",
+    "All calculations are simplified estimates and are no substitute for tax or investment advice.")}</p>`;
   root.classList.toggle("hide-amts", !!state.hide);
+  if (!root.dataset.det) {   // «toggle» steigt nicht auf, darum in der Capture-Phase
+    root.dataset.det = "1";
+    root.addEventListener("toggle", (e) => { const k = e.target.dataset && e.target.dataset.det; if (k) plan.openDet[e.target.open ? "add" : "delete"](k); }, true);
+    root.addEventListener("click", (e) => { const b = e.target.closest("[data-goto]"); if (b) { showPlanSec(b.dataset.goto); window.scrollTo(0, 0); } });
+  }
   showPlanSec(plan.sec);
   const tabs = [...root.querySelectorAll("#planTabs [data-sec]")];
   tabs.forEach((b, i) => {
@@ -754,6 +802,11 @@ function renderPlan() {
     if (v != null && !(v >= 1000 && v <= 100000)) { toast(L("Bitte einen Betrag zwischen 1'000 und 100'000 CHF eingeben.", "Please enter an amount between CHF 1,000 and 100,000.")); return; }
     setA3Max(mx.dataset.key, v); savePlan(); renderPlan();
   };
+  $("#plFireAge").oninput = (e) => { plan.P.fireAge = Number(e.target.value); renderFire(planCtx()); savePlan(); };
+  // zeichnet auch, wenn der Reiter erst sichtbar wird
+  if (plan.chartRO) plan.chartRO.disconnect();
+  plan.chartRO = new ResizeObserver(() => drawFireChart());
+  plan.chartRO.observe($("#plFireChart"));
   $("#plHideDone").onchange = (e) => { plan.P.hideDone = e.target.checked; renderTips(); savePlan(); };
   renderPlanResults();
 }
@@ -776,10 +829,10 @@ function renderPlanResults() {
   if (!$("#plTax")) return;
   setYearValues();
   const c = planCtx();
-  renderDeadlines(c); renderTax(c); renderFire(c); renderTips(c);
+  render3aYear(); renderDeadlines(); renderTax(c); renderMuni(c); renderFire(c); renderTips(c);
 }
 
-function renderDeadlines(c) {
+function render3aYear() {
   const d = plan.dash, box = $("#plA3"), list = (d && d.pf3a) || [];
   if (list.length) {
     const year = new Date().getFullYear(), cmp = list.length > 1 && sel3a().length > 1;
@@ -791,25 +844,20 @@ function renderDeadlines(c) {
     const row = (x) => {
       const cf = cfg3a(x.id), lim = a3Limit(cf), pct = lim ? Math.min(100, x.dep / lim * 100) : 0;
       const rest = Math.max(0, lim - x.dep), over = x.dep - lim, open = plan.open3a.has(String(x.id));
-      return `<div class="plan-a3">
-        <div class="plan-a3-head"><b>${esc(x.name)} · ${year}</b><span>${chf(x.dep)} / ${chf(lim)}</span></div>
-        <div class="plan-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-        ${a3GoalLine(x)}
-        <p class="hint">${L(`Guthaben ${chf(x.value)}`, `Balance ${chf(x.value)}`)} · ${rest > 0
-          ? L(`noch ${chf(rest)} einzahlbar – spart ca. ${chf(save3aFor(x.id, rest))} Steuern.`, `${chf(rest)} still possible – saves about ${chf(save3aFor(x.id, rest))} in tax.`)
-          : over > 1 ? L(`${chf(over)} über dem Maximum – Einzahlungen prüfen (Nachzahlung für Lückenjahre oder Fondswechsel als Einzahlung erfasst?).`, `${chf(over)} above the maximum – check deposits (catch-up for gap years or a fund switch recorded as deposit?).`)
-          : L("Maximum erreicht – allenfalls Lücken aus Vorjahren nachzahlen.", "Maximum reached – consider catching up on earlier gaps.")}</p>
-        <details class="plan-a3-cfg" data-cfg="${x.id}" ${open ? "open" : ""}><summary>${L("Einstellungen für dieses Konto", "Settings for this account")}
-          <span class="hint">${cf.pk ? L("mit PK", "with pension fund") : L("ohne PK", "no pension fund")} · ${cf.income === "" ? L("Einkommen aus Profil", "income from profile") : L(`Einkommen ${chf(nv(cf.income))}`, `income ${chf(nv(cf.income))}`)}</span></summary>
+      return `<div class="plan-a3"><div class="plan-ringrow">${ring(pct, `${esc(x.name)} ${year}`)}
+        <div><span class="plan-lbl">${esc(x.name)}</span>
+        <p class="plan-big">${rest > 0 ? L(`Noch ${chf(rest)} möglich`, `${chf(rest)} still possible`) : over > 1 ? L(`${chf(over)} zu viel`, `${chf(over)} too much`) : L("Maximum erreicht ✓", "Maximum reached ✓")}</p>
+        <p class="hint">${L(`${chf(x.dep)} von ${chf(lim)} einbezahlt`, `${chf(x.dep)} of ${chf(lim)} paid in`)}</p>
+        ${rest > 0 ? `<p class="plan-win">${L(`Spart ca. ${chf(save3aFor(x.id, rest))} Steuern`, `Saves about ${chf(save3aFor(x.id, rest))} in tax`)}</p>`
+          : over > 1 ? `<p class="hint">${L("Einzahlungen prüfen – Nachzahlung oder Fondswechsel als Einzahlung erfasst?", "Check deposits – catch-up or fund switch recorded as deposit?")}</p>` : ""}</div></div>
+        <details class="plan-a3-cfg" data-cfg="${x.id}" ${open ? "open" : ""}><summary>${L("Einstellungen für dieses Konto", "Settings for this account")}</summary>
           <div class="plan-form">
             <label class="check full"><input type="checkbox" data-c3="pk" ${cf.pk ? "checked" : ""}> <span>${L("Inhaber/in ist in einer Pensionskasse versichert", "Holder is insured in a pension fund")}</span></label>
             <label class="field">${L("Erwerbseinkommen (CHF)", "Earned income (CHF)")}<input type="number" inputmode="decimal" step="any" class="amt" data-c3="earned" value="${esc(cf.earned)}" ${cf.pk ? "disabled" : ""}><span class="hint">${L("ohne PK: 3a-Maximum = 20 %", "no pension fund: 3a max = 20 %")}</span></label>
             <label class="field">${L("Steuerbares Einkommen (CHF)", "Taxable income (CHF)")}<input type="number" inputmode="decimal" step="any" class="amt" data-c3="income" value="${esc(cf.income)}" placeholder="${L("aus Profil", "from profile")}"><span class="hint">${L("Verheiratete: leer lassen (gemeinsame Veranlagung)", "Married: leave empty (joint assessment)")}</span></label>
           </div></details></div>`;
     };
-    box.innerHTML = tabs + sel3a().map(row).join("") + (cmp ? `<p class="hint plan-a3">${L(
-      `Jedes Konto wird einzeln gegen sein eigenes Maximum gerechnet. Für den FIRE-Rechner zählt hier die Summe von ${chf(sel3a().reduce((a, x) => a + x.value, 0))}.`,
-      `Each account is checked separately against its own maximum. The FIRE calculator uses the total of ${chf(sel3a().reduce((a, x) => a + x.value, 0))}.`)}</p>` : "");
+    box.innerHTML = tabs + sel3a().map(row).join("");
     box.querySelectorAll("details[data-cfg]").forEach((dt) => {
       const id = dt.dataset.cfg;
       dt.ontoggle = () => { if (dt.open) plan.open3a.add(id); else plan.open3a.delete(id); };
@@ -823,90 +871,177 @@ function renderDeadlines(c) {
     box.querySelectorAll("[data-pf3a]").forEach((b) => (b.onclick = () => { plan.P.pf3a = b.dataset.pf3a; renderPlanResults(); savePlan(); }));
   } else box.innerHTML = d ? `<p class="hint plan-a3">${L("Lege ein Portfolio vom Typ „Säule 3a“ an und importiere die Einzahlungen, dann siehst du hier, wie viel du dieses Jahr noch einzahlen kannst.",
     "Create a portfolio of type “Pillar 3a” and import the deposits to see how much you can still pay in this year.")}</p>` : "";
-  $("#plDeadlines").innerHTML = nextDeadlines().map((x) => `<li class="${x.days <= 30 ? "soon" : ""}">
-    <div class="plan-dl-date"><b>${x.dt.getDate()}.</b><span>${x.dt.toLocaleDateString(LOCALE, { month: "short" })}</span></div>
-    <div><b>${L(x.de, x.en)}</b> <span class="plan-days">${x.days === 0 ? L("heute", "today") : L(`in ${x.days} Tagen`, `in ${x.days} days`)}</span>
-    <p class="hint">${L(x.tde, x.ten)}</p></div></li>`).join("");
 }
 
-function kv(label, value, sub = "") {
-  return `<div class="plan-kv"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ""}</div>`;
+/* Fristen: Zeitstrahl der nächsten 12 Monate, darunter die nächsten zwei; die Erklärung steht beim Aufklappen */
+function renderDeadlines() {
+  const list = nextDeadlines(), now = new Date();
+  const inDays = (x) => (x.days === 0 ? L("heute", "today") : x.days === 1 ? L("morgen", "tomorrow") : L(`in ${x.days} Tagen`, `in ${x.days} days`));
+  const pos = (d) => Math.min(100, d / 366 * 100).toFixed(1);
+  const months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + 1 + i, 1));
+  const row = (x) => `<details class="plan-dl ${x.days <= 30 ? "soon" : ""}" data-det="dl-${x.m}-${x.d}" ${plan.openDet.has(`dl-${x.m}-${x.d}`) ? "open" : ""}><summary>
+    <span class="plan-dl-date"><b>${x.dt.getDate()}.</b><small>${x.dt.toLocaleDateString(LOCALE, { month: "short" })}</small></span>
+    <span><b>${L(x.de, x.en)}</b><small class="plan-days">${inDays(x)}</small></span>${CHEVRON}</summary><p class="hint">${L(x.tde, x.ten)}</p></details>`;
+  $("#plDeadlines").innerHTML = `<div class="plan-line" aria-hidden="true"><div class="plan-line-bar">
+      ${list.map((x, i) => `<i class="${i === 0 ? "first" : ""}" style="left:${pos(x.days)}%" title="${esc(L(x.de, x.en))} · ${inDays(x)}"></i>`).join("")}</div>
+      <div class="plan-line-m">${months.map((m) => `<span style="left:${pos((m - now) / 864e5)}%">${m.toLocaleDateString(LOCALE, { month: "narrow" })}</span>`).join("")}</div></div>
+    ${list.slice(0, 2).map(row).join("")}
+    ${more("dl-all", L(`${list.length - 2} weitere Fristen`, `${list.length - 2} more deadlines`), list.slice(2).map(row).join(""))}`;
 }
-/* Gemeindevergleich mit der hochgeladenen Tabelle (gleiche Konfession, jeweils erster Steuerfuss) */
-function muniCompare(c) {
-  const t = muniTable();
-  if (!t) return `<p class="hint">${L("Tipp: Lade die CSV der Gemeindesteuerfüsse hoch (Profil → Steuern), dann rechnet das Dashboard mit deiner Gemeinde und vergleicht alle Gemeinden.",
-    "Tip: upload the municipal tax rate CSV (profile → taxes) to calculate with your municipality and compare all municipalities.")}</p>`;
-  const list = Object.keys(t.rows).map((n) => { const r = rates(plan.P, n, 0); return { n, total: r.muni + r.church }; })
-    .sort((a, b) => a.total - b.total || a.n.localeCompare(b.n, "de"));
-  const mine = c.r.muni + c.r.church, unit = c.t.simple / 100, rank = list.filter((x) => x.total < mine).length + 1;
-  const diff = (x) => (mine - x.total) * unit;
-  const pick = [...list.slice(0, 3), ...list.slice(-1)];
-  return `<h3 class="plan-sub">${L(`Gemeindevergleich ${t.year}`, `Municipality comparison ${t.year}`)}</h3>
-    <p class="hint">${plan.P.gemeinde && c.r.csv ? L(`${esc(plan.P.gemeinde)}: ${num(mine, 0)} % – Platz ${rank} von ${list.length} (1 = am günstigsten).`, `${esc(plan.P.gemeinde)}: ${num(mine, 0)} % – rank ${rank} of ${list.length} (1 = cheapest).`)
-      : L(`Dein Steuerfuss ${num(mine, 0)} % – Platz ${rank} von ${list.length}.`, `Your rate ${num(mine, 0)} % – rank ${rank} of ${list.length}.`)}</p>
-    <table class="table plan-table"><tbody>${pick.map((x) => `<tr><td>${esc(x.n)} <span class="hint">${num(x.total, 0)} %</span></td>
-      <td class="num ${diff(x) > 0 ? "up" : diff(x) < 0 ? "down" : ""}">${diff(x) > 0 ? L(`${chf(diff(x))} weniger`, `${chf(diff(x))} less`) : diff(x) < 0 ? L(`${chf(-diff(x))} mehr`, `${chf(-diff(x))} more`) : "–"}</td></tr>`).join("")}</tbody></table>`;
-}
+
 function renderTax(c) {
   const box = $("#plTax");
-  if (!c.inc) { box.innerHTML = `<p class="hint">${L("Gib im Profil dein steuerbares Einkommen ein.", "Enter your taxable income in the profile.")}</p>`; return; }
+  if (!c.inc) { box.innerHTML = `<p class="hint">${L("Gib im Profil dein steuerbares Einkommen ein.", "Enter your taxable income in the profile.")}</p>
+    <button type="button" class="btn ghost small" data-goto="profile">${L("Zum Profil", "Go to profile")}</button>`; return; }
   const own = plan.P.marg !== "" && isFinite(Number(plan.P.marg));
   const rows = [
-    [L(`3a-Einzahlung ${chf(c.a3)}`, `3a contribution ${chf(c.a3)}`), c.save3a],
-    [L(`3a-Nachzahlung ${chf(CHV.a3Small)} (Lückenjahr)`, `3a catch-up ${chf(CHV.a3Small)} (gap year)`), c.saveBack],
+    [L("3a voll einzahlen", "Max out pillar 3a"), c.save3a],
+    [L("3a-Lücke nachzahlen", "Catch up a 3a gap"), c.saveBack],
   ];
   if (c.buy > 0) {
     rows.push([L(`PK-Einkauf ${chf(c.buy)} auf einmal`, `Buy-in ${chf(c.buy)} at once`), c.buyOnce]);
     if (c.years > 1) rows.push([L(`… verteilt auf ${c.years} Jahre`, `… spread over ${c.years} years`), c.buySplit]);
   }
-  box.innerHTML = `<div class="plan-kvs">
-      ${kv(L("Einkommenssteuer total", "Total income tax"), chf(c.t.total), L(`${pctS(c.t.total / c.inc * 100)} im Schnitt`, `${pctS(c.t.total / c.inc * 100)} on average`))}
-      ${kv(L("Grenzsteuersatz", "Marginal tax rate"), pctS(c.marg * 100), own ? L("eigener Wert", "own value") : L("auf die nächsten 1'000 CHF", "on the next CHF 1,000"))}
-      ${kv(L("Kanton & Gemeinde", "Canton & municipality"), chf(c.t.cant), L(`Steuerfuss ${num(cantonRate() + c.r.muni + c.r.church, 0)} %`, `Rate ${num(cantonRate() + c.r.muni + c.r.church, 0)} %`))}
-      ${kv(L("Direkte Bundessteuer", "Federal income tax"), chf(c.t.fed))}
-    </div>
-    <table class="table plan-table"><thead><tr><th>${L("Massnahme", "Measure")}</th><th class="num">${L("Ersparnis pro Jahr", "Saving per year")}</th></tr></thead>
-    <tbody>${rows.map(([l, v]) => `<tr><td>${l}</td><td class="num up">${chf(v)}</td></tr>`).join("")}</tbody></table>
-    ${c.buy > 0 && c.years > 1 && c.buySplit > c.buyOnce + 50 ? `<p class="plan-win">${L(`Verteilt sparst du ca. ${chf(c.buySplit - c.buyOnce)} mehr als mit einem einmaligen Einkauf.`, `Spreading saves about ${chf(c.buySplit - c.buyOnce)} more than a single buy-in.`)}</p>` : ""}
-    ${muniCompare(c)}
-    <p class="hint">${L("Bundessteuer nach amtlichem Tarif 2026, Staatssteuer mit vereinfachtem Tarif; ohne Vermögens- und Personalsteuer. Abweichungen zur Steuerrechnung von einigen Prozent sind möglich.",
-      "Federal tax per the official 2026 tariff, cantonal tax with a simplified tariff; excludes wealth and poll tax. Deviations of a few percent from your tax bill are possible.")}</p>`;
+  const line = (l, v) => `<tr><td>${l}</td><td class="num">${v}</td></tr>`;
+  box.innerHTML = `<p class="plan-big">${chf(c.t.total)} <small>${L(`pro Jahr · ${pctS(c.t.total / c.inc * 100)} des Einkommens`, `per year · ${pctS(c.t.total / c.inc * 100)} of income`)}</small></p>
+    ${splitBar([[L("Kanton & Gemeinde", "Canton & municipality"), c.t.cant, "--s1"], [L("Bund", "Federal"), c.t.fed, "--s2"]])}
+    <h3 class="plan-sub">${L("So viel kannst du sparen", "How much you can save")}</h3>
+    ${barList(rows)}
+    ${more("tax", L("Wie wird gerechnet?", "How is this calculated?"), `<table class="table plan-table"><tbody>
+      ${line(L("Grenzsteuersatz", "Marginal tax rate") + (own ? L(" (eigener Wert)", " (own value)") : ""), pctS(c.marg * 100))}
+      ${line(L("Steuerfuss Kanton + Gemeinde", "Canton + municipal tax rate") + (c.r.church ? L(" + Kirche", " + church") : ""), `${num(cantonRate() + c.r.muni + c.r.church, 0)} %`)}
+      ${line(L("3a-Einzahlung", "3a contribution"), chf(c.a3))}
+      ${line(L("3a-Nachzahlung für ein Lückenjahr", "3a catch-up for one gap year"), chf(CHV.a3Small))}
+      </tbody></table>
+      <p class="hint">${L(`Bundessteuer nach amtlichem Tarif ${CHV.fedYear}, Staatssteuer vereinfacht; ohne Vermögens- und Personalsteuer. Abweichungen von einigen Prozent sind möglich.`,
+        `Federal tax per the official ${CHV.fedYear} tariff, cantonal tax simplified; excludes wealth and poll tax. Deviations of a few percent are possible.`)}</p>`)}`;
 }
 
+/* Gemeindevergleich (gleiche Konfession, jeweils erster Steuerfuss): wie viele Gemeinden haben welchen Steuerfuss? */
+function renderMuni(c) {
+  const box = $("#plMuni"), t = muniTable();
+  if (!t) { box.innerHTML = `<p class="hint">${L("Für den Vergleich braucht es die Steuerfüsse aller Gemeinden (Profil → Steuerfuss-Daten).", "The comparison needs the tax rates of all municipalities (profile → tax rate data).")}</p>
+    <button type="button" class="btn ghost small" data-goto="profile">${L("Zum Profil", "Go to profile")}</button>`; return; }
+  const list = Object.keys(t.rows).map((n) => { const r = rates(plan.P, n, 0); return { n, total: r.muni + r.church }; })
+    .sort((a, b) => a.total - b.total || a.n.localeCompare(b.n, "de"));
+  const mine = c.r.muni + c.r.church, unit = c.t.simple / 100, rank = list.filter((x) => x.total < mine).length + 1;
+  const diff = (x) => (mine - x.total) * unit, B = 5, low = list[0], high = list[list.length - 1];
+  const b0 = Math.floor(Math.min(low.total, mine) / B), b1 = Math.floor(Math.max(high.total, mine) / B);
+  const bins = Array.from({ length: b1 - b0 + 1 }, (_, i) => ({ from: (b0 + i) * B, n: 0, me: Math.floor(mine / B) === b0 + i }));
+  for (const x of list) bins[Math.floor(x.total / B) - b0].n++;
+  const top = Math.max(...bins.map((b) => b.n));
+  const name = plan.P.gemeinde && c.r.csv ? esc(plan.P.gemeinde) : L("Dein Steuerfuss", "Your rate");
+  const tip = (b) => L(`${b.from}–${b.from + B - 1} %: ${b.n} Gemeinden`, `${b.from}–${b.from + B - 1} %: ${b.n} municipalities`);
+  box.innerHTML = `<p class="plan-big">${num(mine, 0)} % <small>${name} · ${L(`Platz ${rank} von ${list.length}`, `rank ${rank} of ${list.length}`)}</small></p>
+    <div class="plan-hist" role="img" aria-label="${L(`Verteilung der Steuerfüsse, ${name} liegt auf Platz ${rank} von ${list.length}, 1 ist am günstigsten`, `Distribution of tax rates, ${name} ranks ${rank} of ${list.length}, 1 is cheapest`)}">
+      ${bins.map((b) => `<div class="${b.me ? "me" : ""}" title="${tip(b)}">${b.me ? `<span>${L("Du", "You")}</span>` : ""}<i style="height:${(b.n / top * 100).toFixed(1)}%"></i></div>`).join("")}</div>
+    <div class="plan-ends"><span>${L("günstig", "cheap")} · ${num(low.total, 0)} %</span><span>${num(high.total, 0)} % · ${L("teuer", "expensive")}</span></div>
+    ${diff(low) > 1 && c.inc ? `<p class="plan-win">${L(`In ${esc(low.n)} wären es ${chf(diff(low))} weniger pro Jahr`, `In ${esc(low.n)} it would be ${chf(diff(low))} less per year`)}</p>` : ""}
+    ${more("muni", L("Günstigste und teuerste Gemeinden", "Cheapest and most expensive"), `<table class="table plan-table"><tbody>${[...list.slice(0, 3), high].map((x) => `<tr><td>${esc(x.n)} <span class="hint">${num(x.total, 0)} %</span></td>
+      <td class="num ${diff(x) > 0 ? "up" : diff(x) < 0 ? "down" : ""}">${diff(x) > 0 ? L(`${chf(diff(x))} weniger`, `${chf(diff(x))} less`) : diff(x) < 0 ? L(`${chf(-diff(x))} mehr`, `${chf(-diff(x))} more`) : "–"}</td></tr>`).join("")}</tbody></table>
+      <p class="hint">${L(`Steuerjahr ${t.year}. Balken: Anzahl Gemeinden je 5 Steuerprozente.`, `Tax year ${t.year}. Bars: number of municipalities per 5 percentage points.`)}</p>`)}`;
+}
+
+/* FIRE & Pensionierung: eine Antwort, ein Regler, ein Verlauf – der Rest steht unter «Alle Zahlen» */
+function fireAges() {
+  const a0 = Math.round(nv(plan.P.age, 35));
+  return { a0, fa: Math.max(a0, Math.round(nv(plan.P.fireAge, 65))) };
+}
 function renderFire(c) {
-  const box = $("#plFire"), P = plan.P;
-  if (!c.spend) { box.innerHTML = `<p class="hint">${L("Gib im Profil deine jährlichen Ausgaben ein.", "Enter your annual expenses in the profile.")}</p>`; return; }
-  const a0 = Math.round(nv(P.age, 35)), fa = Math.max(a0, Math.round(nv(P.fireAge, 65)));
-  const sim = simulate(fa), sim65 = simulate(Math.max(a0, CHV.refAge)), early = earliestFire();
-  const prog = Math.min(100, c.wealth / c.fireNum * 100);
-  const gap = Math.max(0, c.spend - nv(P.ahv) - nv(P.pkRente));
-  const ahvAvg = sim.ahvCost.length ? sim.ahvCost.reduce((a, b) => a + b, 0) / sim.ahvCost.length : 0;
+  const P = plan.P, { a0, fa } = fireAges(), ref = CHV.refAge;
+  $("#plFireEmpty").hidden = !!c.spend;
+  for (const id of ["#plFire", "#plFireTiles", "#plFireMore"]) $(id).hidden = !c.spend;
+  if (!c.spend) return;
+  const sim = simulate(fa), early = earliestFire(), sl = $("#plFireAge");
+  sl.min = a0; sl.max = Math.max(70, fa); sl.value = fa;
+  $("#plFireAgeOut").textContent = fa;
+  sl.setAttribute("aria-valuetext", L(`${fa} Jahre`, `${fa} years`));
+  $("#plFireTop").innerHTML = `<div class="plan-verdict ${sim.ok ? "ok" : "no"}"><span aria-hidden="true">${sim.ok ? "✓" : "✕"}</span><div>
+      <h2>${sim.ok ? L(`Ja, mit ${fa} kannst du aufhören zu arbeiten`, `Yes, you can stop working at ${fa}`) : L(`Mit ${fa} reicht es noch nicht`, `Stopping at ${fa} is not enough yet`)}</h2>
+      <p>${sim.ok ? L("Dein Geld reicht bis mindestens 95.", "Your money lasts to at least 95.")
+        : L(`Dein Geld wäre mit ${sim.broke} aufgebraucht. `, `Your money would run out at ${sim.broke}. `)
+          + (early != null ? L(`Frühestens klappt es mit ${early}.`, `The earliest age that works is ${early}.`) : L("Weniger ausgeben oder mehr sparen hilft.", "Spending less or saving more helps."))}</p></div></div>`;
+  drawFireChart();
+
+  const prog = c.fireNum ? Math.min(100, c.wealth / c.fireNum * 100) : 0;
+  const ahv = nv(P.ahv), pk = nv(P.pkRente), gap = Math.max(0, c.spend - ahv - pk), from = Math.max(fa, ref);
+  $("#plFireTiles").innerHTML = `
+    <article class="card"><h3>${L("So weit bist du", "How far you are")}</h3>
+      <div class="plan-ringrow">${ring(prog, L("Fortschritt zur FIRE-Zahl", "Progress to FIRE number"))}<div>
+        <p class="plan-big">${chf(c.wealth)}</p><p class="hint">${L(`von ${chf(c.fireNum)} – so viel brauchst du, um allein vom Vermögen zu leben (FIRE-Zahl).`, `of ${chf(c.fireNum)} – what you need to live off your wealth alone (FIRE number).`)}</p></div></div></article>
+    <article class="card"><h3>${L("Frühestens aufhören", "Earliest exit")}</h3>
+      <p class="plan-hero">${early != null ? L(`mit ${early}`, `at ${early}`) : a0 < 70 ? L("nach 70", "after 70") : L("reicht nicht", "not enough")}</p>
+      ${a0 < 70 ? `<div class="plan-scale" aria-hidden="true"><i style="width:${early != null && early > a0 ? ((early - a0) / Math.max(1, 70 - a0) * 100).toFixed(1) : early != null ? 0 : 100}%"></i></div>
+      <div class="plan-ends"><span>${L("heute", "today")} ${a0}</span><span>70</span></div>` : ""}
+      <p class="hint">${early == null ? "" : early > a0 ? L(`in ${early - a0} Jahren`, `in ${early - a0} years`) : L("schon heute möglich", "possible today")}</p></article>
+    <article class="card"><h3>${L(`Wovon du ab ${from} lebst`, `What you live on from ${from}`)}</h3>
+      <p class="plan-big">${chf(c.spend / 12)} <small>${L("Ausgaben pro Monat", "expenses per month")}</small></p>
+      ${splitBar([["AHV", ahv / 12, "--s1"], [L("Pensionskasse", "Pension fund"), pk / 12, "--s2"], [L("aus deinem Vermögen", "from your wealth"), gap / 12, "--s3"]])}
+      ${gap ? "" : `<p class="hint">${L("Die Renten decken deine Ausgaben.", "Your pensions cover your expenses.")}</p>`}</article>`;
+
+  const sim65 = simulate(Math.max(a0, ref)), avg = sim.ahvCost.length ? sim.ahvCost.reduce((a, b) => a + b, 0) / sim.ahvCost.length : 0;
   const ages = [...new Set([a0, fa, 60, 65, 75, 85, 95])].filter((x) => x >= a0 && x <= 95).sort((a, b) => a - b);
-  const status = (s) => (s.ok ? `<span class="up">${L("reicht bis 95 ✓", "lasts to 95 ✓")}</span>` : `<span class="down">${L(`aufgebraucht mit ${s.broke}`, `depleted at ${s.broke}`)}</span>`);
-  box.innerHTML = `<div class="plan-kvs">
-      ${kv(L("FIRE-Zahl", "FIRE number"), chf(c.fireNum), L(`Ausgaben ÷ ${pctS(c.swr)}`, `expenses ÷ ${pctS(c.swr)}`))}
-      ${kv(L("Frühestes Ausstiegsalter", "Earliest exit age"), early != null ? String(early) : L("über 70", "over 70"), L("Vermögen reicht bis 95", "wealth lasts to 95"))}
-    </div>
-    <div class="plan-a3-head"><span>${L("Fortschritt", "Progress")} ${chf(c.wealth)}</span><b>${pctS(prog, 0)}</b></div>
-    <div class="plan-bar"><i style="width:${prog.toFixed(1)}%"></i></div>
-    <table class="table plan-table"><tbody>
-      <tr><td>${L(`Ausstieg mit ${fa}`, `Stop at ${fa}`)}</td><td class="num">${status(sim)}</td></tr>
-      <tr><td>${L("Normale Pensionierung mit 65", "Regular retirement at 65")}</td><td class="num">${status(sim65)}</td></tr>
-      ${fa < CHV.refAge ? `<tr><td>${L(`Brücke bis 65: ${CHV.refAge - fa} Jahre, AHV-Beiträge als Nichterwerbstätige`, `Bridge to 65: ${CHV.refAge - fa} years, AHV contributions as non-employed`)}</td><td class="num">${L(`ca. ${chf(ahvAvg)}/J.`, `≈ ${chf(ahvAvg)}/yr`)}</td></tr>` : ""}
-      <tr><td>${L("Rentenlücke ab 65 (Ausgaben − AHV − PK)", "Pension gap from 65 (expenses − AHV − pension fund)")}</td><td class="num">${chf(gap)}${L("/J.", "/yr")}</td></tr>
-      <tr><td>${L("Dafür nötiges Kapital mit 65", "Capital needed at 65 for that")}</td><td class="num">${chf(gap / (c.swr / 100 || 0.035))}</td></tr>
-    </tbody></table>
-    <h3 class="plan-sub">${L(`Vermögensverlauf bei Ausstieg mit ${fa}`, `Wealth path when stopping at ${fa}`)}</h3>
-    <div class="plan-path">${ages.map((a) => {
-      const v = sim.marks[a];
-      return `<div><span>${L("Alter", "Age")} ${a}</span><b>${v == null ? "–" : chf(v)}</b></div>`;
-    }).join("")}</div>
-    <p class="hint">${L("Reale Werte in heutiger Kaufkraft. Vereinfachungen: 3a-Bezug mit 60, Steuern auf Erträge und Bezüge sowie AHV-Kürzungen durch Beitragslücken nicht berücksichtigt.",
-      "Real values in today's purchasing power. Simplifications: 3a withdrawn at 60; taxes on returns and withdrawals and AHV reductions from contribution gaps not included.")}</p>`;
+  const line = (l, v) => `<tr><td>${l}</td><td class="num">${v}</td></tr>`;
+  $("#plFireMore").innerHTML = `<p class="hint plan-basis">${L("Gerechnet mit", "Based on")}: ${[L(`Ausgaben ${chf(c.spend)}`, `expenses ${chf(c.spend)}`), L(`Sparen ${chf(nv(P.save))}`, `savings ${chf(nv(P.save))}`) + (P.a3full ? " + 3a" : ""),
+      L(`${pctS(nv(P.ret))} Rendite`, `${pctS(nv(P.ret))} return`)].join(" · ")} <button type="button" class="btn ghost small" data-goto="profile">${L("Anpassen", "Adjust")}</button></p>
+    ${more("fire", L("Alle Zahlen", "All figures"), `<table class="table plan-table"><tbody>
+      ${ages.map((a) => line(L(`Vermögen mit ${a}`, `Wealth at ${a}`), sim.marks[a] == null ? L("aufgebraucht", "depleted") : chf(sim.marks[a]))).join("")}
+      ${line(L("Normale Pensionierung mit 65", "Regular retirement at 65"), sim65.ok ? L("reicht bis 95 ✓", "lasts to 95 ✓") : L(`aufgebraucht mit ${sim65.broke}`, `depleted at ${sim65.broke}`))}
+      ${fa < ref ? line(L(`AHV-Beiträge ohne Erwerb, ${ref - fa} Jahre`, `AHV contributions while not employed, ${ref - fa} years`), L(`ca. ${chf(avg)}/J.`, `≈ ${chf(avg)}/yr`)) : ""}
+      ${line(L("Rentenlücke ab 65", "Pension gap from 65"), chf(gap) + L("/J.", "/yr"))}
+      ${line(L("Dafür nötiges Kapital mit 65", "Capital needed at 65 for that"), chf(gap / (c.swr / 100 || 0.035)))}
+      </tbody></table>
+      <p class="hint">${L("In heutiger Kaufkraft. Vereinfacht: 3a-Bezug mit 60; Steuern auf Erträge und Bezüge sowie AHV-Kürzungen durch Beitragslücken sind nicht berücksichtigt.",
+        "In today's purchasing power. Simplified: 3a withdrawn at 60; taxes on returns and withdrawals and AHV reductions from contribution gaps are not included.")}</p>`)}`;
+}
+/* Vermögen nach Alter mit den Phasen Sparen, Überbrücken und Rente */
+function drawFireChart() {
+  const el = $("#plFireChart");
+  if (el && el.firstChild) $("#tip").hidden = true;   // beim Neuzeichnen oder Reiterwechsel kommt kein «pointerleave»
+  if (!el || !el.clientWidth || !nv(plan.P.spend)) return;
+  const { a0, fa } = fireAges(), sim = simulate(fa), ref = CHV.refAge, END = 95;
+  const data = [];
+  for (let a = a0; a <= END; a++) data.push([a, sim.marks[a] ?? 0]);
+  const W = el.clientWidth, H = 260, m = { l: 58, r: 14, t: 30, b: 26 };
+  const ticks = niceTicks(0, Math.max(1, ...data.map((p) => p[1])), 3), y1 = ticks[ticks.length - 1];
+  const X = (a) => m.l + (a - a0) / Math.max(1, END - a0) * (W - m.l - m.r), Y = (v) => m.t + (1 - v / y1) * (H - m.t - m.b);
+  // Das Geld geht im Laufe des Jahres «broke» aus: Null in der Mitte dieses Lebensjahres einzeichnen
+  const zero = sim.ok ? null : Math.min(END, sim.broke + 0.5);
+  const pts = zero == null ? data : [...data.filter((p) => p[0] < zero), [zero, 0], [END, 0]];
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const phases = [[a0, fa, L("Sparen", "Saving")], [fa, Math.max(fa, ref), L("Überbrücken", "Bridge")], [Math.max(fa, ref), END, L("Rente", "Pension")]].filter((p) => p[1] > p[0]);
+  // wichtige Alter zuerst, dann auffüllen, solange Platz ist
+  const xt = [];
+  for (const a of [fa, a0, END, ref, 85, 75, 55, 45]) if (a >= a0 && a <= END && xt.every((b) => Math.abs(X(a) - X(b)) > 30)) xt.push(a);
+  const phaseAt = (a) => (phases.find((p) => a < p[1]) || phases[phases.length - 1] || [0, 0, ""])[2];
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L(`Vermögen nach Alter bei Ausstieg mit ${fa}`, `Wealth by age when stopping at ${fa}`)}">
+    ${phases.map(([a, b, t], i) => `<rect class="ph${i % 2 ? " alt" : ""}" x="${X(a)}" y="0" width="${X(b) - X(a)}" height="${H - m.b}"/>${X(b) - X(a) > t.length * 7 + 8 ? `<text class="ph-t" x="${(X(a) + X(b)) / 2}" y="18" text-anchor="middle">${t}</text>` : ""}`).join("")}
+    ${ticks.map((t) => `<line class="gl" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/>${state.hide ? "" : `<text class="ax" x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${compact(t)}</text>`}`).join("")}
+    <path class="ar" d="${path}L${X(END)},${Y(0)}L${X(a0)},${Y(0)}Z"/><path class="ln" d="${path}"/>
+    <line class="ex" x1="${X(fa)}" x2="${X(fa)}" y1="${m.t - 4}" y2="${H - m.b}"/><circle class="pt" cx="${X(fa)}" cy="${Y(sim.marks[fa] ?? 0)}" r="5"/>
+    ${sim.ok ? "" : `<circle class="pt bad" cx="${X(zero)}" cy="${Y(0)}" r="5"/>`}
+    ${xt.map((a) => `<text class="ax${a === fa ? " me" : ""}" x="${X(a)}" y="${H - 7}" text-anchor="${a === END ? "end" : "middle"}">${a}</text>`).join("")}
+    <g class="hv" style="display:none"><line class="gl hx" y1="${m.t}" y2="${H - m.b}"/><circle class="pt" r="5"/></g>
+    <rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg>`;
+  const g = $(".hv", el), hit = $(".hit", el), tip = $("#tip");
+  const move = (ev) => {
+    const box = el.getBoundingClientRect(), k = (ev.clientX - box.left - m.l) / (W - m.l - m.r);
+    const [a, v] = data[Math.max(0, Math.min(data.length - 1, Math.round(k * (END - a0))))];
+    g.style.display = "";
+    $("line", g).setAttribute("x1", X(a)); $("line", g).setAttribute("x2", X(a));
+    $("circle", g).setAttribute("cx", X(a)); $("circle", g).setAttribute("cy", Y(v));
+    tip.innerHTML = `<div class="d">${L("Alter", "Age")} ${a} · ${phaseAt(a)}</div><div class="r"><span>${L("Vermögen", "Wealth")}</span><b>${chf(v)}</b></div>`;
+    tip.hidden = false;
+    const sx = box.left + X(a), tw = tip.offsetWidth;
+    tip.style.left = `${sx + 16 + tw > window.innerWidth ? Math.max(8, sx - tw - 16) : sx + 16}px`;
+    tip.style.top = `${Math.max(8, ev.clientY - 40)}px`;
+  };
+  hit.onpointermove = hit.onpointerdown = move;
+  hit.onpointerleave = () => { g.style.display = "none"; tip.hidden = true; };
 }
 
 const CHEVRON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const TIPS_SHOWN = 6;
 function renderTips(c = planCtx()) {
   const P = plan.P, cats = $("#plCats");
   if (!cats) return;
@@ -916,9 +1051,12 @@ function renderTips(c = planCtx()) {
     ne0: num(CHV.ahvNe[0][1], 0), ne1: num(CHV.ahvNe[1][1], 0), y: String(y) })[k]);
   const counts = {}; for (const t of list) counts[t.cat] = (counts[t.cat] || 0) + 1;
   cats.innerHTML = TIP_CATS.map(([k, de, en]) => `<button role="tab" data-cat="${k}" class="${P.cat === k ? "on" : ""}" aria-selected="${P.cat === k}">${L(de, en)}<small>${k === "all" ? list.length : counts[k] || 0}</small></button>`).join("");
-  cats.querySelectorAll("button").forEach((b) => (b.onclick = () => { P.cat = b.dataset.cat; renderTips(); savePlan(); }));
-  const shown = list.filter((t) => (P.cat === "all" || t.cat === P.cat) && !(P.hideDone && isDone(t)))
+  cats.querySelectorAll("button").forEach((b) => (b.onclick = () => { P.cat = b.dataset.cat; plan.allTips = false; renderTips(); savePlan(); }));
+  const doneN = list.filter(isDone).length;
+  $("#plTipCount").textContent = L(`${doneN} von ${list.length} erledigt · grösste Wirkung zuerst`, `${doneN} of ${list.length} done · biggest impact first`);
+  const hits = list.filter((t) => (P.cat === "all" || t.cat === P.cat) && !(P.hideDone && isDone(t)))
     .sort((a, b) => (isDone(a) - isDone(b)) || b.impact - a.impact);
+  const shown = plan.allTips ? hits : hits.slice(0, TIPS_SHOWN);
   const catName = (k) => { const x = TIP_CATS.find((y) => y[0] === k); return L(x[1], x[2]); };
   const imp = (n) => [L("klein", "small"), L("mittel", "medium"), L("gross", "high")][n - 1];
   $("#plTips").innerHTML = shown.length ? shown.map((t) => {
@@ -928,10 +1066,14 @@ function renderTips(c = planCtx()) {
       <label class="plan-tip-check" title="${doneLbl}"><input type="checkbox" data-done="${t.id}" ${done ? "checked" : ""} aria-label="${doneLbl}: ${esc(title)}"></label>
       <div class="plan-tip-body"><details data-tip="${t.id}" ${plan.openTips.has(t.id) ? "open" : ""}><summary><b>${esc(title)}</b>${CHEVRON}</summary>
         <p>${esc(text)}</p></details>
-        ${extra ? `<p class="plan-win">${extra}</p>` : ""}
-        <div class="plan-tip-tags"><span class="plan-tag imp${t.impact}">${L("Wirkung", "Impact")}: ${imp(t.impact)}</span>
-        <span class="plan-tag">${catName(t.cat)}</span>${t.yearly ? `<span class="plan-tag" title="${L("Häkchen gilt nur für das laufende Jahr", "Tick applies to the current year only")}">${L("jährlich", "yearly")}</span>` : ""}${t.canton ? `<span class="plan-tag">${t.canton}</span>` : ""}</div></div></article>`;
+        ${extra ? `<p class="plan-tip-own">${extra}</p>` : ""}
+        <div class="plan-tip-tags"><span class="plan-imp" role="img" aria-label="${L("Wirkung", "Impact")}: ${imp(t.impact)}" title="${L("Wirkung", "Impact")}: ${imp(t.impact)}">${[1, 2, 3].map((n) => `<i class="${n <= t.impact ? "on" : ""}"></i>`).join("")}</span>
+        <span>${catName(t.cat)}${t.yearly ? ` · ${L("jährlich", "yearly")}` : ""}${t.canton ? ` · ${t.canton}` : ""}</span></div></div></article>`;
   }).join("") : `<p class="hint">${L("Alles erledigt in dieser Kategorie 🎉", "All done in this category 🎉")}</p>`;
+  if (hits.length > TIPS_SHOWN) {
+    $("#plTips").insertAdjacentHTML("beforeend", `<button type="button" class="btn ghost" id="plTipsAll">${plan.allTips ? L("Weniger anzeigen", "Show fewer") : L(`Alle ${hits.length} Tipps anzeigen`, `Show all ${hits.length} tips`)}</button>`);
+    $("#plTipsAll").onclick = () => { plan.allTips = !plan.allTips; renderTips(); };
+  }
   $("#plTips").querySelectorAll("[data-tip]").forEach((el) => (el.ontoggle = () => { plan.openTips[el.open ? "add" : "delete"](el.dataset.tip); }));
   $("#plTips").querySelectorAll("[data-done]").forEach((el) => (el.onchange = () => {
     const t = TIPS.find((x) => x.id === el.dataset.done);
@@ -1027,13 +1169,6 @@ function a3Plan(pid, accounts, paid) {
   return { ...out, T, fin: best.fin, base, first: best.first, done: W[0] <= a0,
     over: slots.map((x, i) => i).filter((i) => best.fin[i] > T * 1.03),
     under: slots.map((x, i) => i).filter((i) => best.fin[i] < T * 0.97) };
-}
-
-/* Kurzfassung für «Spartipps & Vorsorge» */
-function a3GoalLine(x) {
-  if (!plan.P || !x.acc || !x.acc.length) return "";
-  const g = a3Goal(x.id), n = x.acc.filter((a) => !a.closed).length;
-  return `<p class="hint">${L(`${n} von ${g.n} Konten · Ziel: gleich gross beim gestaffelten Bezug ab ${g.age}`, `${n} of ${g.n} accounts · goal: equal size at staggered withdrawal from ${g.age}`)}</p>`;
 }
 
 /* Karte im Dashboard eines 3a-Portfolios */

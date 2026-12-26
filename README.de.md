@@ -78,10 +78,13 @@ und Hypothek. [Mehr dazu](#rendite-erträge-und-vergleichsindex)
 <img src="docs/screenshots/rendite.png" alt="Rendite pro Jahr mit Vergleichsindex, Erträge pro Monat und Nettovermögen">
 
 **Spartipps & Vorsorge** (Knopf *Vorsorge* oben) – Fristen der nächsten Monate, wie viel 3a-Einzahlungen und
-PK-Einkäufe an Steuern sparen, Gemeindevergleich sowie ein FIRE- und Pensionsrechner. Die Angaben im Profil
-werden nur in deinem Dashboard gespeichert.
+PK-Einkäufe an Steuern sparen und wie deine Gemeinde im Vergleich steht. Der Reiter *FIRE & Pension* beantwortet eine
+Frage: Mit welchem Alter kannst du aufhören zu arbeiten? Die Angaben im Profil werden nur in deinem Dashboard
+gespeichert.
 
-<img src="docs/screenshots/spartipps.png" alt="Ansicht Spartipps & Vorsorge mit Fristen, Steuerersparnis und Profil">
+<img src="docs/screenshots/spartipps.png" alt="Ansicht Spartipps & Vorsorge mit 3a-Stand, Fristen, Steuern und Gemeindevergleich">
+
+<img src="docs/screenshots/fire.png" alt="FIRE & Pension: Regler für das Ausstiegsalter und Vermögensverlauf nach Alter">
 
 **Einstellungen → Programm und Updates** – zeigt Version und Datenordner, prüft täglich auf neue Versionen und
 installiert sie per Klick. Startet eine neue Version nicht, kehrt das Dashboard automatisch zur bisherigen zurück.
@@ -483,28 +486,30 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
 
 ## Spartipps & Vorsorge
 
-Über den Knopf *Vorsorge* oben (oder `#/vorsorge`) öffnet sich eine eigene Ansicht, in schmalen Fenstern in Reiter
-gegliedert:
+Über den Knopf *Vorsorge* oben (oder `#/vorsorge`) öffnet sich eine eigene Ansicht mit den Reitern *Übersicht*,
+*FIRE & Pension*, *Tipps* und *Profil*. Details stehen jeweils eingeklappt darunter.
 
-- **Als Nächstes:** kommende Fristen nach Datum (Krankenkasse 30.11., 3a/PK-Einkauf bis Jahresende,
-  Steuererklärung …) und wie viel du dieses Jahr noch in die Säule 3a einzahlen kannst – gezählt werden die
+- **Säule 3a und Fristen:** ein Zeitstrahl der nächsten 12 Monate (Krankenkasse 30.11., 3a/PK-Einkauf bis Jahresende,
+  Steuererklärung …) und ein Ring, wie viel du dieses Jahr schon in die Säule 3a einbezahlt hast – gezählt werden die
   Einzahlungen in deinen 3a-Portfolios.
-- **Steuern sparen:** Schätzung von Einkommenssteuer, Grenzsteuersatz und Ersparnis durch 3a-Einzahlung,
+- **Deine Steuern:** Schätzung von Einkommenssteuer, Grenzsteuersatz und Ersparnis durch 3a-Einzahlung,
   3a-Nachzahlung und PK-Einkauf (einmalig vs. gestaffelt). Den Grenzsteuersatz aus der eigenen Steuerrechnung kannst du
-  direkt eintragen.
+  unter *Profil → Weitere Angaben* eintragen.
 - **Gemeindesteuerfüsse:** Für den Kanton Zürich holt der Server die aktuellen Steuerfüsse automatisch (höchstens
   einmal täglich) aus den offenen Daten des Statistischen Amts (`www.web.statistik.zh.ch`, Datensatz «Steuerfüsse der
   Zürcher Gemeinden» auf opendata.swiss). Neue Jahre erscheinen, sobald der Kanton sie publiziert; im Profil lässt sich
   der Abruf auslösen oder abschalten. Alternativ die CSV manuell hochladen (das Jahr wird aus dem Dateinamen gelesen,
   hochgeladene Tabellen werden vom Abruf nicht überschrieben). Danach Wohngemeinde und
   Konfession wählen; Gemeinden mit mehreren Steuerfüssen (Schul-/Kirchgemeinden) bieten eine Variantenauswahl.
-  Zusätzlich gibt es einen Vergleich mit den günstigsten und teuersten Gemeinden.
+  Ein Diagramm zeigt, wo deine Gemeinde unter allen Gemeinden des Kantons liegt.
 - **Mehrere 3a-Konten:** z.B. eigenes und Partner-Konto einzeln anzeigen oder vergleichen; pro Konto lassen sich
   PK-Anschluss, Erwerbseinkommen und steuerbares Einkommen festlegen.
-- **FIRE & Pensionierung:** FIRE-Zahl, frühestes Ausstiegsalter, Brücke bis 65 inkl. AHV-Beiträgen als
-  Nichterwerbstätige und Rentenlücke. Das Vermögen wird aus den Portfolios übernommen (überschreibbar).
+- **FIRE & Pension:** Mit dem Regler wählst du das Alter für den Ausstieg und siehst sofort, ob dein Geld bis 95 reicht,
+  dazu den Vermögensverlauf (Sparen, Überbrücken, Rente), den Fortschritt zur FIRE-Zahl, das früheste Ausstiegsalter und
+  wovon du im Alter lebst. AHV-Beiträge als Nichterwerbstätige und Rentenlücke stehen unter *Alle Zahlen*. Das Vermögen wird aus den Portfolios übernommen (überschreibbar).
 - **Tipps & Tricks:** rund 45 Tipps zu Steuern, Vorsorge, Anlegen, Alltag, FIRE, Pensionierung und anstehenden
-  Gesetzesänderungen – mit persönlichen Zahlen aus dem Profil, zum Aufklappen und Abhaken.
+  Gesetzesänderungen – mit persönlichen Zahlen aus dem Profil, zum Aufklappen und Abhaken; zuerst
+  erscheinen die sechs mit der grössten Wirkung.
 
 **Jahreswechsel:** 3a-Einzahlungen und Fristen beziehen sich immer auf das laufende Jahr. Jährliche Tipps
 (3a, Krankenkasse, Abzüge …) sind am 1. Januar wieder offen, einmalige bleiben erledigt; befristete Tipps verschwinden
