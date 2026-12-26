@@ -688,7 +688,8 @@ Startskripte und des Docker-Images.
    Alternativ im Terminal: `git tag -a v1.1.0 -m "Änderungen …" && git push origin v1.1.0`. Die Tag-Nachricht
    wird zu den Release-Notizen, das Release legt der Workflow selbst an. Sind [signierte Updates](#signierte-updates)
    eingerichtet, signiert der Workflow *Release signieren* die Version; mit *Required reviewers* zuerst unter *Actions* freigeben
-   (*Review deployments*). Vorher installiert der Update-Dienst sie nicht.
+   (*Review deployments*). Bis dahin `.github/workflows` auf `main` nicht ändern, sonst lehnt GitHub das Tag ab.
+   Vorher installiert der Update-Dienst sie nicht.
 3. Der Workflow `.github/workflows/release.yml` baut dann automatisch:
    - das Docker-Image `ghcr.io/kevegl/finance-dashboard:1.1.0` bzw. `:latest`,
    - die Windows-`.exe` und die Mac-App, testet beide und hängt sie ans Release.

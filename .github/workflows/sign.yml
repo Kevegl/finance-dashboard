@@ -1,0 +1,62 @@
+# Signiert jedes Release: Begleit-Tag signed/v1.2.3 auf denselben Commit wie v1.2.3. Damit installiert der
+# Update-Dienst (Proxmox) nur echte Releases (Schlüssel in release_signers, siehe README → «Signierte Updates»).
+# Eigener Workflow, damit die Signatur nicht auf die Builds in release.yml wartet. Auslöser ist nur der Tag-Push;
+# den gibt es auch, wenn das Release samt Tag in der GitHub-Oberfläche angelegt wird.
+name: Release signieren
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write    # Begleit-Tag pushen
+
+jobs:
+  # Bewusst ohne fremde Aktionen ausser checkout: Nur dieser Job sieht den privaten Schlüssel. Umgebung
+  # «release-signing»: dort liegt das Secret; mit «Required reviewers» wartet jede Signatur auf eine Freigabe.
+  sign:
+    name: Release signieren
+    runs-on: ubuntu-latest
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@v4
+      - name: Begleit-Tag signieren und pushen
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION=$(tr -d '[:space:]' < app/VERSION)
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::Tag $TAG passt nicht zu app/VERSION ($VERSION) – wird nicht signiert."
+            exit 1
+          fi
+          if ! grep -qE '^[^#[:space:]]' release_signers; then
+            echo "::notice::Kein Schlüssel in release_signers – Release bleibt unsigniert (siehe README, Signierte Updates)."
+            exit 0
+          fi
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::Secret RELEASE_SIGNING_KEY fehlt (Umgebung release-signing) – installierte Dashboards lehnen dieses Release ab."
+            exit 1
+          fi
+          SIGNED="signed/$TAG"
+          COMMIT=$(git rev-parse 'HEAD^{commit}')
+          git config gpg.format ssh
+          git config gpg.ssh.allowedSignersFile "$PWD/release_signers"
+          if git fetch --quiet --force origin "refs/tags/$SIGNED:refs/tags/$SIGNED" 2>/dev/null; then
+            git verify-tag "$SIGNED"
+            [ "$(git rev-parse "$SIGNED^{commit}")" = "$COMMIT" ] || { echo "::error::$SIGNED zeigt auf einen anderen Commit."; exit 1; }
+            echo "$SIGNED ist bereits vorhanden und gültig."
+            exit 0
+          fi
+          umask 077
+          DIR=$(mktemp -d); trap 'rm -rf "$DIR"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$DIR/key"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              -c user.signingkey="$DIR/key" tag -s "$SIGNED" -m "Signatur für $TAG" "$COMMIT"
+          git verify-tag "$SIGNED"     # passt das Secret zu release_signers?
+          # GitHub lehnt das Tag ab, wenn die Workflow-Dateien auf main inzwischen anders sind als an diesem Commit
+          git push origin "refs/tags/$SIGNED" || {
+            echo "::error::$SIGNED konnte nicht gesetzt werden. Wurde .github/workflows auf main seit diesem Release geändert? Dann diese Änderung zurücknehmen und den Job neu starten."
+            exit 1
+          }
