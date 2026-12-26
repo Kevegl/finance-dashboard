@@ -3,7 +3,8 @@
 # Es entstehen automatisch:
 #   - Docker-Image ghcr.io/<owner>/finance-dashboard:<version> und :latest (amd64 + arm64)
 #   - FinanzDashboard-<version>-windows-x64.zip (.exe) und -macos-arm64.zip (.app) als Release-Dateien
-# Signiert wird das Release in einem eigenen Workflow (sign.yml), der nicht auf die Builds wartet.
+#   - Signatur: Begleit-Tag signed/v1.2.3 auf denselben Commit (Secret RELEASE_SIGNING_KEY, Schlüssel in
+#     release_signers) – damit installiert der Update-Dienst (Proxmox) nur echte Releases
 # Von Hand gestartet (workflow_dispatch) wird nur gebaut und getestet, nichts veröffentlicht.
 name: Release
 
@@ -58,6 +59,51 @@ jobs:
           else
             gh release create "$TAG" --verify-tag --notes-from-tag --title "Finanz-Dashboard ${TAG#v}"
           fi
+
+  # Bewusst eigener Job ohne fremde Aktionen ausser checkout: Nur er sieht den privaten Schlüssel. Umgebung
+  # «release-signing»: dort liegt das Secret; mit «Required reviewers» wartet jede Signatur auf eine Freigabe.
+  # Nur beim Tag-Push (den gibt es auch bei einem Release in der GitHub-Oberfläche), sonst liefe der Job doppelt.
+  sign:
+    needs: verify
+    name: Release signieren
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: release-signing
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Begleit-Tag signieren und pushen
+        env:
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! grep -qE '^[^#[:space:]]' release_signers; then
+            echo "::notice::Kein Schlüssel in release_signers – Release bleibt unsigniert (siehe README, Signierte Updates)."
+            exit 0
+          fi
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::Secret RELEASE_SIGNING_KEY fehlt (Umgebung release-signing) – installierte Dashboards lehnen dieses Release ab."
+            exit 1
+          fi
+          SIGNED="signed/$TAG"
+          COMMIT=$(git rev-parse 'HEAD^{commit}')
+          git config gpg.format ssh
+          git config gpg.ssh.allowedSignersFile "$PWD/release_signers"
+          if git fetch --quiet --force origin "refs/tags/$SIGNED:refs/tags/$SIGNED" 2>/dev/null; then
+            git verify-tag "$SIGNED"
+            [ "$(git rev-parse "$SIGNED^{commit}")" = "$COMMIT" ] || { echo "::error::$SIGNED zeigt auf einen anderen Commit."; exit 1; }
+            echo "$SIGNED ist bereits vorhanden und gültig."
+            exit 0
+          fi
+          umask 077
+          DIR=$(mktemp -d); trap 'rm -rf "$DIR"' EXIT
+          printf '%s\n' "$SIGNING_KEY" | tr -d '\r' > "$DIR/key"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              -c user.signingkey="$DIR/key" tag -s "$SIGNED" -m "Signatur für $TAG" "$COMMIT"
+          git verify-tag "$SIGNED"     # passt das Secret zu release_signers?
+          git push origin "refs/tags/$SIGNED"
 
   docker:
     needs: verify
