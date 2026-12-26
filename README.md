@@ -410,6 +410,10 @@ Below the chart, the **Returns & income** card (in every portfolio and in the *T
 With less than a year of history the return since the start is shown instead of an annual figure. Above the chart the
 time-weighted return of the selected period (1M … Max) is shown as well.
 
+**Reading the chart:** hover to see value, gain and money invested on that day. Drag with the mouse button held (two
+fingers on a phone) to measure gain and return between two days, excluding deposits and withdrawals. With the keyboard:
+arrow keys for the day, together with Shift for a period.
+
 **Benchmark:** enter a Yahoo ticker under *Settings → General*, e.g. `VT` (Vanguard Total World), `URTH` (MSCI World)
 or `CHSPI.SW` (SPI). The chart then shows a third line: what you would have if you had invested (and withdrawn) the
 same amounts on the same days in this index – converted into your base currency. The returns card shows the index

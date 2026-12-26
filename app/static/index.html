@@ -119,14 +119,15 @@
   <section class="grid">
     <article class="card chart-card">
       <div class="card-head">
-        <div>
+        <div class="chart-head" id="chartHead">
           <h2>Wertentwicklung</h2>
-          <div class="legend">
+          <div class="chart-idle"><div class="legend">
             <span><i class="sw sw-value"></i>Wert</span>
             <span><i class="sw sw-cost"></i><span id="legCost">Investiert</span></span>
             <span id="legBench" hidden><i class="sw sw-bench"></i><span id="legBenchName">Index</span></span>
           </div>
-          <div class="range-ret" id="rangeRet"></div>
+          <div class="range-ret" id="rangeRet"></div></div>
+          <div class="chart-read" id="chartRead" aria-hidden="true"></div>
         </div>
         <div class="seg" id="rangeSeg" role="group" aria-label="Zeitraum">
           <button data-r="1M" aria-pressed="false">1M</button><button data-r="3M" aria-pressed="false">3M</button><button data-r="6M" aria-pressed="false">6M</button>

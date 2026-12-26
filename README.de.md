@@ -398,6 +398,10 @@ Unter dem Verlauf zeigt die Karte **Rendite & Erträge** (in jedem Portfolio und
 Unter einem Jahr Laufzeit wird nicht auf ein Jahr hochgerechnet, sondern die Rendite seit Beginn gezeigt. Über dem
 Verlauf steht zudem die zeitgewichtete Rendite des gewählten Zeitraums (1M … Max).
 
+**Verlauf ablesen:** Beim Überfahren zeigt die Karte Wert, Gewinn und investiertes Geld des Tages. Ziehen mit gedrückter
+Maustaste (am Handy zwei Finger) misst Gewinn und Rendite zwischen zwei Tagen, ohne Ein- und Auszahlungen. Mit der
+Tastatur: Pfeiltasten für den Tag, zusammen mit der Umschalttaste für einen Zeitraum.
+
 **Vergleichsindex:** Unter *Einstellungen → Allgemein* einen Yahoo-Ticker eintragen, z.B. `VT` (Vanguard Total World),
 `URTH` (MSCI World) oder `CHSPI.SW` (SPI). Der Verlauf zeigt dann eine dritte Linie: was du hättest, wenn du dieselben
 Beträge an denselben Tagen in diesen Index investiert (und wieder entnommen) hättest – umgerechnet in deine

@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm"), assert = r
 const ctx = { Date, Math, Number, String, Object, Array, Set, Map, JSON, isFinite, Infinity, console };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", "static", "perf.js"), "utf8")
-  + "\n;globalThis.T = { dayNum, xirr, annualize, perfOf, incomeBuckets, benchLookup, rangeTwr };", ctx);
+  + "\n;globalThis.T = { dayNum, xirr, annualize, perfOf, incomeBuckets, benchLookup, rangeTwr, rangeGain };", ctx);
 const X = ctx.T;
 
 let n = 0;
@@ -15,6 +15,14 @@ const near = (a, b, tol, msg) => { n++; assert.ok(a != null && Math.abs(a - b) <
 const eq = (a, b, msg) => { n++; assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, msg); };   // Arrays aus dem vm-Kontext
 const iso = (d0, k) => new Date(Date.UTC(...d0) + k * 864e5).toISOString().slice(0, 10);
 
+// --- Gewinn eines Ausschnitts: Einzahlungen zählen nicht, der erste Tag des Verlaufs nur, wenn er am Anfang steht
+{
+  const h = [["2025-01-01", 990, 1000, 1000], ["2025-01-02", 1010, 1000, 0], ["2025-01-03", 1530, 1500, 500], ["2025-01-04", 1500, 1500, 0]];
+  near(X.rangeGain(h, "2025-01-01", "2025-01-04"), 0, 1e-9, "Gewinn ab dem ersten Tag = Wert − Einzahlungen");
+  near(X.rangeGain(h, "2025-01-02", "2025-01-03"), 20, 1e-9, "Einzahlung ist kein Gewinn");
+  near(X.rangeGain(h, "2025-01-03", "2025-01-04"), -30, 1e-9, "Verlust");
+  near(X.rangeGain(h, "2025-01-03", "2025-01-03"), 0, 1e-9, "derselbe Tag");
+}
 // --- XIRR: einfache Fälle
 near(X.xirr([[0, -1000], [365, 1100]]), 0.10, 1e-6, "XIRR 10 % in einem Jahr");
 near(X.xirr([[0, -1000], [730, 1210]]), 0.10, 1e-6, "XIRR 10 % über zwei Jahre");

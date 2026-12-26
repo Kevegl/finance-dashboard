@@ -406,6 +406,8 @@ function renderChart(intro = false) {
   const W = el.clientWidth || 700, H = el.clientHeight || 300;
   const m = { t: 10, r: 12, b: 26, l: 56 };
   if (data.length < 2) {
+    if (ttStop) ttStop();
+    $("#chartRead").textContent = "";
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text class="empty-msg" x="${W / 2}" y="${H / 2}" text-anchor="middle">${L("Zu wenig Daten für einen Verlauf", "Not enough data for a chart")}</text></svg>`;
     return;
   }
@@ -434,55 +436,237 @@ function renderChart(intro = false) {
     xl.push(`<text class="axis-label" x="${X(new Date(t)).toFixed(1)}" y="${H - 6}" text-anchor="${anchor}">${new Date(t).toLocaleDateString(LOCALE, fmt)}</text>`);
   }
   const s1 = cssVar("--s1");
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("Wertentwicklung des Portfolios", "Portfolio performance")}">
+  const gap = path(1) + [...data].reverse().map((p) => `L${X(p[0]).toFixed(1)},${Y(p[2]).toFixed(1)}`).join("") + "Z";   // zwischen Wert und Investiert
+  const pill = `<g class="pill"><rect y="${H - m.b + 3}" height="21" rx="10.5"/><text y="${H - m.b + 17.5}" text-anchor="middle"></text></g>`;
+  el.innerHTML = `<svg class="tt-svg" viewBox="0 0 ${W} ${H}" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="${data.length - 1}" aria-valuenow="${data.length - 1}"
+    aria-label="${L("Wertentwicklung des Portfolios: Pfeiltasten wählen den Tag, mit Umschalttaste einen Zeitraum", "Portfolio performance: arrow keys select the day, with Shift a period")}">
     <defs><linearGradient id="gradValue" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0" stop-color="${s1}" stop-opacity=".16"/><stop offset="1" stop-color="${s1}" stop-opacity="0"/>
-    </linearGradient></defs>
+    </linearGradient>
+      <clipPath id="ttClip"><rect id="ttRect" x="${m.l}" y="0" width="0" height="${H - m.b}"/></clipPath>
+      <clipPath id="ttAbove"><path d="${path(2)}L${W - m.r},0L${m.l},0Z"/></clipPath>
+      <clipPath id="ttBelow"><path d="${path(2)}L${W - m.r},${H}L${m.l},${H}Z"/></clipPath></defs>
     ${ticks.map((t) => `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/>
       <text class="axis-label" x="${m.l - 10}" y="${Y(t) + 4}" text-anchor="end">${state.hide ? "" : compact(t)}</text>`).join("")}
     ${xl.join("")}
     <g class="plot${intro ? " intro" : ""}">
       <path class="area" d="${area}"/>
+      <g class="tt-fill" clip-path="url(#ttClip)">
+        <g class="tt-gap"><path class="gain" clip-path="url(#ttAbove)" d="${gap}"/><path class="lossy" clip-path="url(#ttBelow)" d="${gap}"/></g>
+        <path class="tt-span" d="${area}"/>
+      </g>
       <path class="l-cost" d="${path(2)}"/>
       ${bPath ? `<path class="l-bench" d="${bPath}"/>` : ""}
       <path class="l-value" d="${path(1)}"/>
     </g>
-    <g id="hover" style="display:none">
-      <line class="xhair" y1="${m.t}" y2="${H - m.b}"/>
-      <circle class="dot" r="5" fill="${s1}" id="dotV"/>
-      <circle class="dot" r="4.5" fill="${cssVar("--ink-2")}" id="dotC"/>
+    <rect class="fog" id="fogL" y="${m.t - 6}" height="${H - m.t - m.b + 6}" x="${m.l}" width="0"/>
+    <rect class="fog" id="fogR" y="${m.t - 6}" height="${H - m.t - m.b + 6}" x="${W - m.r}" width="0"/>
+    <g class="tt">
+      <g class="tt-a"><line class="xhair" y1="${m.t}" y2="${H - m.b}"/><circle class="dot" r="4.5" fill="${s1}"/>${pill}</g>
+      <g class="tt-b"><line class="xhair" y1="${m.t}" y2="${H - m.b}"/>
+        <circle class="dot dot-c" r="4" fill="${cssVar("--ink-2")}"/>${hasB ? `<circle class="dot dot-i" r="4" fill="${cssVar("--s7")}"/>` : ""}
+        <circle class="halo" r="12" fill="${s1}"/><circle class="dot dot-v" r="5.5" fill="${s1}"/>${pill}</g>
     </g>
     <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" id="hit"/>
   </svg>`;
+  timeTravel(el, { data, W, H, m, X, Y });
+}
 
-  const hit = $("#hit", el), g = $("#hover", el), tip = $("#tip");
-  const xs = data.map((p) => X(p[0]));
-  const move = (ev) => {
-    const rect = el.getBoundingClientRect();
-    const px = ((ev.clientX - rect.left) / rect.width) * W;
-    let lo = 0, hi = xs.length - 1;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; xs[mid] < px ? (lo = mid) : (hi = mid); }
-    const i = Math.abs(xs[lo] - px) < Math.abs(xs[hi] - px) ? lo : hi;
-    const p = data[i];
-    g.style.display = "";
-    $(".xhair", g).setAttribute("x1", xs[i]); $(".xhair", g).setAttribute("x2", xs[i]);
-    $("#dotV", g).setAttribute("cx", xs[i]); $("#dotV", g).setAttribute("cy", Y(p[1]));
-    $("#dotC", g).setAttribute("cx", xs[i]); $("#dotC", g).setAttribute("cy", Y(p[2]));
-    const gain = p[1] - p[2];
-    tip.innerHTML = `<div class="d">${dateCH(p[0])}</div>
-      <div class="r"><span><i class="sw"></i>${L("Wert", "Value")}</span><b>${amt(p[1])}</b></div>
-      <div class="r"><span><i class="sw sw-cost"></i>${state.summary.kpis.flows ? L("Einbezahlt", "Paid in") : L("Investiert", "Invested")}</span><b>${amt(p[2])}</b></div>
-      <div class="r"><span>${L("G/V", "P/L")}</span><b class="${gain >= 0 ? "up" : "down"}">${signed(gain)}</b></div>`
-      + (p[4] != null ? `<div class="r"><span><i class="sw sw-bench"></i>${L("Index", "Index")} ${esc(benchName())}</span><b>${amt(p[4])}</b></div>` : "");
-    tip.hidden = false;
-    const sx = rect.left + (xs[i] / W) * rect.width;
-    const tw = tip.offsetWidth;
-    tip.style.left = (sx + 16 + tw > window.innerWidth ? sx - tw - 16 : sx + 16) + "px";
-    tip.style.top = Math.max(8, ev.clientY - 40) + "px";
+/* ---------- Zeitreise im Verlauf ----------
+   Der Punkt gleitet federnd der Kurve entlang, alles danach (bzw. ausserhalb der Messung) verblasst. Die Zahlen stehen
+   an einem festen Platz im Kartenkopf und gehören immer zu einem echten Tag, nur die Bewegung wird interpoliert.
+   Maus: überfahren, ziehen = messen. Touch: ein Finger = Tag, zwei Finger = messen. Tastatur: Pfeile, mit Umschalt messen. */
+let ttStop = null;
+/* Betrag mit rollenden Ziffern: Stellen von rechts zugeordnet, damit Einer Einer bleiben */
+function rollTo(el, text) {
+  if (el._txt === text) return;
+  el._txt = text;
+  const chars = [...text], shape = chars.map((c) => (/\d/.test(c) ? "0" : c)).join("");
+  if (el._shape !== shape) {
+    const old = [...el.querySelectorAll(".reel")].map((r) => r._d).reverse();
+    el.textContent = "";
+    const reels = [];
+    for (const c of chars) {
+      if (!/\d/.test(c)) { el.append(c); continue; }
+      const r = document.createElement("span"), i = document.createElement("i");
+      const z = document.createElement("u");
+      r.className = "reel"; z.textContent = "0"; i.textContent = "0\n1\n2\n3\n4\n5\n6\n7\n8\n9";
+      r.append(z, i); el.append(r);   // die unsichtbare 0 gibt Breite und Grundlinie vor
+      reels.push(r);
+    }
+    reels.reverse().forEach((r, k) => { r._d = old[k] ?? 0; r.lastChild.style.transform = `translateY(${-10 * r._d}%)`; });
+    void el.offsetWidth;   // Ausgangslage übernehmen, damit neue Stellen mitrollen
+    el._shape = shape;
+  }
+  const d = chars.filter((c) => /\d/.test(c));
+  el.querySelectorAll(".reel").forEach((r, k) => { r._d = +d[k]; r.lastChild.style.transform = `translateY(${-10 * r._d}%)`; });
+}
+function timeTravel(el, { data, W, H, m, X, Y }) {
+  if (ttStop) ttStop();
+  const svg = $("svg", el), hit = $("#hit", el), head = $("#chartHead"), read = $("#chartRead");
+  const xs = data.map((p) => X(p[0])), last = xs.length - 1, right = W - m.r;
+  const ga = $(".tt-a", el), gb = $(".tt-b", el), clip = $("#ttRect", el), fogL = $("#fogL", el), fogR = $("#fogR", el);
+  const hasB = data.some((p) => p[4] != null), flows = !!state.summary.kpis.flows;
+  const sum = (v) => amt(v).replace(/&nbsp;/g, "\u00a0");
+
+  /* Anzeige im Kartenkopf */
+  read.innerHTML = `<div class="rd-main"><b class="rd-val"></b> <span class="rd-gain"></span></div>
+    <div class="rd-sub"><span class="rd-date"></span><span><i class="sw sw-cost"></i><span class="rd-l"></span> <b class="rd-cost"></b></span>${
+      hasB ? `<span><i class="sw sw-bench"></i>${esc(benchName())} <b class="rd-bench"></b></span>` : ""}<span class="rd-tip"></span></div>`;
+  const R = (c) => $(".rd-" + c, read);
+  const costLabel = flows ? L("Einbezahlt", "Paid in") : L("Investiert", "Invested");
+  const cls = (n, v) => { n.classList.toggle("up", v >= 0); n.classList.toggle("down", v < 0); };
+  let tip = "";
+  try { if (!localStorage.getItem("fd-measured")) tip = matchMedia("(hover: hover)").matches ? L("Ziehen misst einen Zeitraum", "Drag to measure a period") : L("Zwei Finger messen einen Zeitraum", "Two fingers measure a period"); } catch {}
+  function showDay(i) {
+    const p = data[i], gain = p[1] - p[2];
+    rollTo(R("val"), sum(p[1])); R("val").className = "rd-val";
+    rollTo(R("gain"), signed(gain).replace(/^([+−]?)[^\d•]+/, "$1") + (p[2] > 0 ? ` (${pct((gain / p[2]) * 100)})` : "")); cls(R("gain"), gain);
+    R("date").textContent = dateCH(p[0]); R("l").textContent = costLabel; rollTo(R("cost"), sum(p[2]));
+    read.classList.remove("measure");
+    if (hasB) rollTo(R("bench"), p[4] == null ? "–" : sum(p[4]));
+    R("tip").textContent = tip;
+    return `${dateCH(p[0])}: ${L("Wert", "Value")} ${sum(p[1])}, ${costLabel} ${sum(p[2])}, ${L("G/V", "P/L")} ${signed(gain)}`;
+  }
+  function showSpan(i, j) {
+    const a = data[i][0], b = data[j][0], gain = rangeGain(state.summary.history, a, b), rr = rangeReturn(a, b), days = dayNum(b) - dayNum(a);
+    rollTo(R("val"), signed(gain)); R("val").className = "rd-val"; cls(R("val"), gain);
+    rollTo(R("gain"), rr ? pct(rr.twr * 100) : ""); if (rr) cls(R("gain"), rr.twr);
+    R("date").textContent = `${dateCH(a)} – ${dateCH(b)} · ${days} ${days === 1 ? L("Tag", "day") : L("Tage", "days")}`;
+    read.classList.add("measure");
+    if (hasB) rollTo(R("bench"), rr && rr.bench != null ? pct(rr.bench * 100) : "–");
+    R("tip").textContent = L("ohne Ein- und Auszahlungen", "excluding deposits and withdrawals");
+    svg.classList.toggle("loss", gain < 0);
+    return `${R("date").textContent}: ${L("Gewinn", "Gain")} ${signed(gain)}${rr ? `, ${L("Rendite", "Return")} ${pct(rr.twr * 100)}` : ""}`;
+  }
+
+  /* Federn: b = gelesener Tag, a = Anfang der Messung */
+  const spring = (x) => ({ x, v: 0, to: x });
+  const A = spring(m.l), B = spring(right);
+  let raf = 0, t0 = 0, on = false, i0 = null, i1 = last, dead = false;
+  const step = (s, dt) => { s.v += (300 * (s.to - s.x) - 28 * s.v) * dt; s.x += s.v * dt; return Math.abs(s.to - s.x) < 0.05 && Math.abs(s.v) < 2; };
+  const seg = (x) => { let lo = 0, hi = last; while (hi - lo > 1) { const k = (lo + hi) >> 1; xs[k] <= x ? (lo = k) : (hi = k); } return lo; };
+  const yAt = (x, c) => {
+    const k = seg(x), p = data[k][c], q = data[k + 1][c];
+    if (p == null || q == null) return p ?? q;
+    return p + (q - p) * Math.min(1, Math.max(0, (x - xs[k]) / (xs[k + 1] - xs[k] || 1)));
   };
-  hit.addEventListener("pointermove", move);
-  hit.addEventListener("pointerdown", move);
-  hit.addEventListener("pointerleave", () => { g.style.display = "none"; tip.hidden = true; });
+  const place = (c, y) => { c.style.visibility = y == null ? "hidden" : ""; if (y != null) c.setAttribute("cy", Y(y).toFixed(2)); };
+  const pillAt = (g, x) => {   // Datum an der Achse, innerhalb des Diagramms gehalten
+    const n = $(".pill", g), w = n._w || 74;
+    n.setAttribute("transform", `translate(${(Math.min(W - w / 2, Math.max(w / 2, x)) - x).toFixed(1)},0)`);
+  };
+  const setPill = (g, i) => {
+    const n = $(".pill", g), t = $("text", n);
+    t.textContent = dateCH(data[i][0]);
+    n._w = Math.ceil(t.getComputedTextLength()) + 16;
+    const r = $("rect", n); r.setAttribute("width", n._w); r.setAttribute("x", -n._w / 2);
+  };
+  function draw() {
+    const clamp = (x) => Math.min(xs[last], Math.max(xs[0], x)), a = clamp(A.x), b = clamp(B.x), two = i0 != null;
+    const l = two ? Math.min(a, b) : xs[0], r = two ? Math.max(a, b) : b;
+    clip.setAttribute("x", (l - (two ? 0 : 2)).toFixed(2)); clip.setAttribute("width", Math.max(0, r - l + (two ? 0 : 2)).toFixed(2));
+    fogL.setAttribute("width", Math.max(0, l - m.l).toFixed(2));
+    fogR.setAttribute("x", r.toFixed(2)); fogR.setAttribute("width", Math.max(0, right + 8 - r).toFixed(2));
+    gb.setAttribute("transform", `translate(${b.toFixed(2)},0)`); pillAt(gb, b);
+    place($(".dot-v", gb), yAt(b, 1)); place($(".halo", gb), yAt(b, 1)); place($(".dot-c", gb), yAt(b, 2));
+    if (hasB) place($(".dot-i", gb), yAt(b, 4));
+    if (two) { ga.setAttribute("transform", `translate(${a.toFixed(2)},0)`); pillAt(ga, a); place($(".dot", ga), yAt(a, 1)); }
+  }
+  function frame(now) {
+    raf = 0;
+    if (dead) return;
+    let dt = Math.min(0.05, Math.max(0.004, (now - t0) / 1000)), rest = true;   // der erste Zeitstempel kann vor t0 liegen
+    t0 = now;
+    while (dt > 0) { const h = Math.min(dt, 0.004); rest = step(A, h) & step(B, h); dt -= h; }
+    if (rest) { A.x = A.to; B.x = B.to; A.v = B.v = 0; }
+    draw();
+    if (!rest) raf = requestAnimationFrame(frame);
+  }
+  const run = () => {
+    if (reduceMotion()) { A.x = A.to; B.x = B.to; return draw(); }
+    if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(frame); }
+  };
+  let shown = "";
+  function update(jump) {
+    B.to = xs[i1]; if (i0 != null) A.to = xs[i0];
+    if (jump) { B.x = B.to; B.v = 0; }
+    if (!on) { on = true; svg.classList.add("on"); head.classList.add("reading"); }
+    const two = i0 != null && i0 !== i1, key = (two ? i0 : "") + "/" + i1;
+    svg.classList.toggle("two", two);
+    if (shown !== key) {
+      shown = key;
+      setPill(gb, i1); if (two) setPill(ga, i0);
+      svg.setAttribute("aria-valuenow", i1);
+      svg.setAttribute("aria-valuetext", two ? showSpan(Math.min(i0, i1), Math.max(i0, i1)) : showDay(i1));
+      if (two && tip) { tip = ""; try { localStorage.setItem("fd-measured", "1"); } catch {} }
+    }
+    run();
+  }
+  function start(i) { i0 = i; A.to = A.x = xs[i]; A.v = 0; }
+  function leave() {
+    if (!on) return;
+    on = false; i0 = null; shown = "";
+    svg.classList.remove("on", "two", "loss"); head.classList.remove("reading");
+    B.to = right; run();   // zurück in die Gegenwart, während alles ausblendet
+  }
+  ttStop = () => { dead = true; cancelAnimationFrame(raf); head.classList.remove("reading"); };
+
+  /* Zeiger */
+  const fingers = new Map();
+  let drag = null, held = false;
+  const near = (ev) => {
+    const rect = svg.getBoundingClientRect(), px = ((ev.clientX - rect.left) / rect.width) * W, k = seg(px);
+    return Math.abs(xs[k] - px) <= Math.abs(xs[k + 1] - px) ? k : k + 1;
+  };
+  hit.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "mouse" && ev.button) return;
+    const i = near(ev), jump = !on && !raf;
+    fingers.set(ev.pointerId, i); held = false;
+    if (ev.pointerType === "touch") {
+      const f = [...fingers.values()];
+      if (f.length === 2) start(f[0]); else if (f.length === 1) i0 = null;
+    } else { hit.setPointerCapture(ev.pointerId); i0 = null; drag = { i, x: ev.clientX }; }
+    i1 = i; update(jump);
+  });
+  hit.addEventListener("pointermove", (ev) => {
+    const i = near(ev), jump = !on && !raf;
+    if (ev.pointerType === "touch") {
+      if (!fingers.has(ev.pointerId)) return;
+      fingers.set(ev.pointerId, i);
+      const f = [...fingers.values()];
+      if (f.length >= 2) { i0 = f[0]; i1 = f[1]; } else i1 = i;
+    } else {
+      if (held) return;   // Messung bleibt stehen, bis die Maus das Diagramm verlässt oder klickt
+      if (drag && i0 == null && Math.abs(ev.clientX - drag.x) > 4) start(drag.i);
+      i1 = i;
+    }
+    update(jump);
+  });
+  const up = (ev) => {
+    fingers.delete(ev.pointerId);
+    if (ev.pointerType === "touch") { if (!fingers.size) leave(); else { i0 = null; i1 = [...fingers.values()][0]; update(); } return; }
+    held = !!drag && i0 != null && i0 !== i1; if (!held) i0 = null;
+    drag = null;
+    if (ev.type === "pointercancel") leave();
+  };
+  hit.addEventListener("pointerup", up);
+  hit.addEventListener("pointercancel", up);
+  hit.addEventListener("pointerleave", (ev) => { if (ev.pointerType !== "touch" && !drag) { held = false; leave(); } });
+
+  /* Tastatur */
+  svg.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && on) { held = false; drag = null; leave(); return; }
+    const big = Math.max(1, Math.round(last / 12));
+    const to = { ArrowLeft: i1 - 1, ArrowRight: i1 + 1, ArrowDown: i1 - 1, ArrowUp: i1 + 1, PageDown: i1 - big, PageUp: i1 + big, Home: 0, End: last }[ev.key];
+    if (to == null || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    ev.preventDefault();
+    const jump = !on && !raf;
+    if (ev.shiftKey) { if (i0 == null) start(i1); } else i0 = null;
+    held = false; i1 = Math.max(0, Math.min(last, to)); update(jump);
+  });
+  svg.addEventListener("blur", () => { if (!drag && !hit.matches(":hover")) leave(); });
+  svg.setAttribute("aria-valuetext", showDay(last));   // füllt die Anzeige, damit ihr Platz reserviert ist
 }
 
 /* ---------- Gesamtübersicht über alle Portfolios ---------- */
@@ -1611,7 +1795,9 @@ $("#btnRefresh").onclick = async () => {
   } catch (e) { toast(e.message); }
   b.classList.remove("loading"); b.disabled = false;
 };
-let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (state.summary) renderChart(); tabIndPos = null; placeTabInd(); }, 120); });
+let rz, rzW = innerWidth; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
+  if (state.summary && innerWidth !== rzW) renderChart();   // nur Höhe geändert (Adressleiste am Handy): nichts neu zeichnen
+  rzW = innerWidth; tabIndPos = null; placeTabInd(); }, 120); });
 
 /* ---------- Anmeldung ---------- */
 let authMode = "login", authNeedCode = false, authSetupCode = false, authRegOpen = false, appShown = false;

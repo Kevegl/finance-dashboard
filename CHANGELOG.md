@@ -3,7 +3,14 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
-## 1.13.1
+## 1.14.0
+
+### Neu
+- **Zeitreise in der Wertentwicklung:** Beim Überfahren gleitet der Punkt der Kurve entlang, alles danach verblasst, und
+  der Gewinn bis zu diesem Tag erscheint als grüne oder rote Fläche. Wert, Gewinn und investiertes Geld rollen oben in der
+  Karte mit, statt in einem Fenster neben der Maus zu springen.
+- **Zeitraum messen:** Mit gedrückter Maustaste ziehen (am Handy zwei Finger) zeigt Gewinn und Rendite zwischen zwei
+  Tagen, ohne Ein- und Auszahlungen. Mit der Tastatur: Pfeiltasten für den Tag, mit Umschalttaste für den Zeitraum.
 
 ### Behoben
 - **IBKR, Quellensteuer:** Eine Rückbuchung (z.B. −15, +15, −10) wurde als weitere Belastung gezählt, die Erträge
@@ -17,7 +24,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **CSV-Export:** Die neue Spalte *Konto* enthält das 3a-Konto, und der Wiederimport ordnet die Buchungen danach zu.
   Stornierte Dividenden behalten beim Wiederimport ihr Vorzeichen.
 
-*English:* Fixed: reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
+*English:* New: hovering the performance chart glides along the curve with rolling figures; drag (or use two fingers) to
+measure gain and return between two days. Fixed: reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
 bookings); a manual price no longer shows the whole gain as today's change; year typos such as 0025 are rejected;
 amounts like “100.-” and “50.00-” are read and unreadable ones reported; the CSV export includes the pillar 3a account
 and cancelled dividends keep their sign when re-imported.

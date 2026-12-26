@@ -88,6 +88,12 @@ function rangeTwr(h, daily, from, to) {
   h.forEach((p, i) => { if ((p[0] > from || (i === 0 && p[0] === from)) && p[0] <= to) g *= 1 + daily[i]; });
   return g - 1;
 }
+/* Gewinn desselben Ausschnitts in Franken: Wertveränderung ohne Ein- und Auszahlungen (Tage wie bei rangeTwr) */
+function rangeGain(h, from, to) {
+  let g = 0;
+  h.forEach((p, i) => { if ((p[0] > from || (i === 0 && p[0] === from)) && p[0] <= to) g += p[1] - (i ? h[i - 1][1] : 0) - (p[3] || 0); });
+  return g;
+}
 function incomeBuckets(inc, g, now = new Date()) {
   if (!inc.length) return [];
   const map = new Map();
