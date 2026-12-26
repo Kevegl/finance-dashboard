@@ -297,10 +297,11 @@ repository contains a public key:
 
 **One-time setup** (only for the owner of the repository, also for your own fork):
 
-1. Create a key without a passphrase on your own computer:
+1. Create a key on your own computer and just press Enter twice when asked for a passphrase (the workflow cannot type
+   one):
 
    ```bash
-   ssh-keygen -t ed25519 -N "" -C "finance-dashboard release" -f finance_release
+   ssh-keygen -t ed25519 -C "finance-dashboard release" -f finance_release
    ```
 
 2. On GitHub under *Settings → Environments* create the environment `release-signing`. Switch on *Required reviewers*

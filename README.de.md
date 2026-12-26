@@ -290,10 +290,11 @@ Repository ein öffentlicher Schlüssel steht:
 
 **Einmalige Einrichtung** (nur für den Betreiber des Repositorys, auch bei einem eigenen Fork):
 
-1. Auf dem eigenen Computer einen Schlüssel ohne Passwort erzeugen:
+1. Auf dem eigenen Computer einen Schlüssel erzeugen und bei der Frage nach der Passphrase zweimal nur Enter drücken
+   (der Workflow kann kein Passwort eingeben):
 
    ```bash
-   ssh-keygen -t ed25519 -N "" -C "finance-dashboard release" -f finance_release
+   ssh-keygen -t ed25519 -C "finance-dashboard release" -f finance_release
    ```
 
 2. Auf GitHub unter *Settings → Environments* die Umgebung `release-signing` anlegen. *Required reviewers* einschalten
