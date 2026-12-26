@@ -252,6 +252,7 @@ const EN = {
   "Installierte Version": "Installed version",
   "Jetzt aktualisieren": "Update now",
   "Nach Updates suchen": "Check for updates",
+  "Update-Kanal": "Update channel",
   "Vorherige Version wiederherstellen": "Restore previous version",
   "Protokoll des letzten Laufs": "Log of the last run",
   // Rendite & Erträge, Vergleichsindex
@@ -338,6 +339,8 @@ const EN_ERR = {
   "Keine Steuerfüsse gefunden": "No tax rates found",
   "Unerwartetes Format der Steuerfuss-Daten": "Unexpected format of the tax rate data",
   "Unbekannte Aktion": "Unknown action",
+  "Der Update-Kanal lässt sich nur bei der Proxmox-Installation umstellen.": "The update channel can only be changed on the Proxmox installation.",
+  "Für den Kanal «Releases» gibt es noch keine Version (Tag v…) auf GitHub.": "There is no version (tag v…) on GitHub yet for the “Releases” channel.",
   "Updates über das Dashboard sind bei dieser Installation nicht verfügbar.": "Updates via the dashboard are not available for this installation.",
   "Der letzte Lauf wurde unterbrochen.": "The last run was interrupted.",
   "Es läuft bereits ein Update-Vorgang.": "An update is already running.",

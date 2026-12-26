@@ -3,6 +3,13 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
+## 1.13.0
+
+### Neu
+- **Update-Kanal im Dashboard umstellen (Proxmox):** *Einstellungen → Updates* zeigt den Kanal und wechselt per Knopf
+  zwischen *Releases* (nur veröffentlichte, signierte Versionen) und *main* (jede Änderung sofort, ohne automatische
+  Signaturprüfung). Nur für Administratoren, mit Rückfrage.
+
 ## 1.12.0
 
 ### Neu

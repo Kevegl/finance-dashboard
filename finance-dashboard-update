@@ -4,14 +4,15 @@
   finance-dashboard-update check      -> auf neue Commits prüfen (täglich per Timer)
   finance-dashboard-update update     -> neue Version holen, installieren, prüfen (bei Fehler zurück)
   finance-dashboard-update rollback   -> zur Version vor dem letzten Update zurück
+  finance-dashboard-update channel-release | channel-main -> Update-Kanal umstellen (und gleich prüfen)
   finance-dashboard-update request    -> Auftrag aus dem Dashboard ausführen (systemd .path-Unit)
 
 Das Dashboard selbst läuft als eingeschränkter Benutzer und kann nur eine Auftragsdatei
 (FD_DATA_DIR/update-request) schreiben. Dieser Dienst liest daraus ausschliesslich die Wörter
-check/update/rollback – alles andere wird verworfen. Status und Log landen in einem
+check/update/rollback/channel-release/channel-main – alles andere wird verworfen. Status und Log landen in einem
 Verzeichnis, das nur root beschreiben kann.
 
-Kanal (FD_UPDATE_CHANNEL in /etc/finance-dashboard.env):
+Kanal (FD_UPDATE_CHANNEL in /etc/finance-dashboard.env, umstellbar im Dashboard unter Einstellungen → Updates):
   main     -> jeder neue Commit auf dem Branch ist ein Update (Standard bei bestehenden Installationen)
   release  -> nur veröffentlichte Versionen (Git-Tags v1.2.3); Standard bei Neuinstallationen
 
@@ -42,7 +43,7 @@ from pathlib import Path
 ENV_FILE = Path(os.environ.get("FD_ENV_FILE", "/etc/finance-dashboard.env"))
 STATE_DIR = Path(os.environ.get("FD_UPDATE_DIR", "/var/lib/finance-dashboard-update"))
 SERVICE = os.environ.get("FD_SERVICE", "finance-dashboard")
-ACTIONS = ("check", "update", "rollback")
+ACTIONS = ("check", "update", "rollback", "channel-release", "channel-main")
 LOG_KEEP = 200          # Zeilen im Status-Log
 HEALTH_WAIT = 45        # Sekunden, die das Dashboard nach dem Update zum Starten hat
 DEFAULT_SIGNERS = "/etc/finance-dashboard/allowed_signers"
@@ -333,12 +334,42 @@ class Updater:
         self.log(f"✓ Zurückgesetzt auf {info['current']['short']}: {info['current']['subject']}")
         return info, "Vorherige Version wiederhergestellt."
 
+    def set_channel(self, channel):
+        """Stellt den Kanal um. Geschrieben wird erst, wenn die Prüfung auf dem neuen Kanal geklappt hat."""
+        self.env["FD_UPDATE_CHANNEL"] = channel
+        info = self.inspect()
+        self.write_env("FD_UPDATE_CHANNEL", channel)
+        self.log(f"✓ Update-Kanal: {channel}")
+        if not info["signature"]["required"]:
+            self.log("Hinweis: Auf diesem Kanal werden Updates ohne Signaturprüfung installiert.")
+        return info, f"Update-Kanal umgestellt: {channel}."
+
+    def do_channel_release(self):
+        return self.set_channel("release")
+
+    def do_channel_main(self):
+        return self.set_channel("main")
+
+    @staticmethod
+    def write_env(key, value):
+        """Ersetzt genau eine Einstellung in der Env-Datei; alle anderen Zeilen und die Rechte bleiben."""
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.is_file() else []
+        lines = [ln for ln in lines if not re.match(rf"^\s*{key}=", ln)] + [f"{key}={value}"]
+        fd, tmp = tempfile.mkstemp(dir=ENV_FILE.parent, prefix=".finance-dashboard-env-")   # mkstemp: nur root (0600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            os.replace(tmp, ENV_FILE)
+        except BaseException:
+            os.unlink(tmp)
+            raise
+
     def run(self, action, request_id=None):
         self.log_lines = []
-        busy = {"check": "checking", "update": "updating", "rollback": "rolling_back"}[action]
+        busy = {"check": "checking", "update": "updating", "rollback": "rolling_back"}.get(action, "checking")
         self.save_status(state=busy, action=action, request_id=request_id, message="", started_at=now(), log=[])
         try:
-            info, msg = getattr(self, "do_" + action)()
+            info, msg = getattr(self, "do_" + action.replace("-", "_"))()
             self.save_status(state="ok", message=msg, finished_at=now(), error=None, **info)
         except Exception as e:  # noqa: BLE001
             self.log(f"✗ {e}")
@@ -366,7 +397,7 @@ class Updater:
                 os.unlink(req)
             except OSError:
                 pass
-        m = re.fullmatch(r"\s*(check|update|rollback)(?:\s+([0-9a-f]{8,32}))?\s*", raw)
+        m = re.fullmatch(r"\s*(check|update|rollback|channel-release|channel-main)(?:\s+([0-9a-f]{8,32}))?\s*", raw)
         return (m.group(1), m.group(2)) if m else None
 
 

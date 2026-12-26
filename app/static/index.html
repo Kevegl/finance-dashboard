@@ -465,6 +465,7 @@
         <div class="upd-grid">
           <div class="field"><span>Installierte Version</span><div class="readonly" id="updCurrent">–</div></div>
           <div class="field"><span>Status</span><div class="readonly" id="updState">–</div></div>
+          <div class="field" id="updChannelBox" hidden><span>Update-Kanal</span><div class="readonly" id="updChannel">–</div></div>
         </div>
         <ul class="upd-commits" id="updCommits" hidden></ul>
         <p class="hint" id="updDocker" hidden data-i18n-html="updDocker">Im Docker-Betrieb wird das Dashboard über ein neues Image aktualisiert: <code>docker compose pull &amp;&amp; docker compose up -d</code> (oder automatisch mit Watchtower). Deine Daten im Volume bleiben erhalten.</p>
@@ -472,6 +473,7 @@
         <div class="form-actions left">
           <button class="btn primary" id="btnUpdInstall" hidden>Jetzt aktualisieren</button>
           <button class="btn ghost" id="btnUpdCheck">Nach Updates suchen</button>
+          <button class="btn ghost" id="btnUpdChannel" hidden></button>
           <button class="btn ghost" id="btnUpdRollback" hidden>Vorherige Version wiederherstellen</button>
         </div>
         <details id="updLogBox" hidden><summary>Protokoll des letzten Laufs</summary><pre class="upd-log" id="updLog"></pre></details>

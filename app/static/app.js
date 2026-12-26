@@ -2565,7 +2565,8 @@ function renderUpdate() {
     : `<code>${esc(cur.short)}</code> ${esc(cur.subject)}${curMeta}`;
   const waiting = updWaiting(), busy = waiting || st.busy;
   const busyText = { check: L("Suche nach Updates …", "Checking for updates …"), update: L("Update wird installiert – das Dashboard startet gleich neu …", "Installing update – the dashboard will restart shortly …"),
-    rollback: L("Vorherige Version wird wiederhergestellt …", "Restoring previous version …") }[upd.action || st.action] || L("Bitte warten …", "Please wait …");
+    rollback: L("Vorherige Version wird wiederhergestellt …", "Restoring previous version …"),
+    "channel-release": L("Kanal wird umgestellt …", "Switching channel …"), "channel-main": L("Kanal wird umgestellt …", "Switching channel …") }[upd.action || st.action] || L("Bitte warten …", "Please wait …");
   let html, cls = "";
   if (busy) html = `<span class="spin"></span>${esc(busyText)}`;
   else if (st.state === "error") { cls = "err"; html = esc(L("Fehler: ", "Error: ") + trErr(st.message || "")); }
@@ -2583,13 +2584,24 @@ function renderUpdate() {
         + (sig.error ? ` (${trErr(sig.error)})` : ""))}</small>`;
   } else if (!busy && sig.required) html += `<small>${esc(L("Signaturprüfung aktiv", "Signature check active"))}</small>`;
   else if (!busy && sig.required === false && st.mode !== "docker" && st.mode !== "release") {
-    html += `<small>${esc(L("Ohne Signaturprüfung: Was auf GitHub liegt, wird mit root-Rechten installiert. GitHub-Konto mit Zwei-Faktor schützen oder signierte Updates einrichten (siehe README).",
-      "No signature check: whatever is on GitHub gets installed with root rights. Protect your GitHub account with two-factor sign-in or set up signed updates (see README)."))}</small>`;
+    html += `<small>${esc(L("Ohne Signaturprüfung: Was auf GitHub liegt, wird mit root-Rechten installiert. GitHub-Konto mit Zwei-Faktor schützen oder auf den Kanal «Releases» wechseln.",
+      "No signature check: whatever is on GitHub gets installed with root rights. Protect your GitHub account with two-factor sign-in or switch to the “Releases” channel."))}</small>`;
   }
   const el = $("#updState"); el.innerHTML = html; el.className = "readonly upd-state " + cls;
   const commits = st.behind > 0 ? (st.commits || []) : [];
   $("#updCommits").hidden = !commits.length;
   $("#updCommits").innerHTML = commits.map((c) => `<li>${esc(c.subject)} <small>${esc(updDate(c.date))} · <code>${esc(c.short)}</code></small></li>`).join("");
+  // Kanal: nur Installationen mit Update-Dienst (Proxmox) kennen st.channel
+  const ch = st.mode ? null : st.channel;
+  $("#updChannelBox").hidden = $("#btnUpdChannel").hidden = !ch;
+  if (ch) {
+    const rel = ch === "release";
+    $("#updChannel").innerHTML = esc(rel ? L("Releases", "Releases") : "main") + `<small>${esc(rel
+      ? L("Nur veröffentlichte Versionen", "Published versions only")
+      : L("Jede Änderung sofort, auch unveröffentlichte", "Every change right away, including unpublished ones"))}</small>`;
+    $("#btnUpdChannel").textContent = rel ? L("Auf Kanal «main» wechseln", "Switch to “main” channel") : L("Auf Kanal «Releases» wechseln", "Switch to “Releases” channel");
+    $("#btnUpdChannel").disabled = busy;
+  }
   const docker = st.mode === "docker";
   $("#updDocker").hidden = !docker; $("#updHint").hidden = docker;
   $("#btnUpdInstall").hidden = docker || !(st.behind > 0);
@@ -2614,6 +2626,7 @@ async function updPoll() {
   renderUpdate();
   if (st.state === "error") return toast(trErr(st.message || "") || L("Fehlgeschlagen", "Failed"), 8000);
   if (action === "check") return toast(st.behind > 0 ? L("Neue Version verfügbar", "New version available") : L("Das Dashboard ist auf dem neuesten Stand", "The dashboard is up to date"));
+  if (action.startsWith("channel-")) return toast(action === "channel-release" ? L("Update-Kanal: Releases", "Update channel: Releases") : L("Update-Kanal: main", "Update channel: main"));
   toast(action === "update" ? L("Update installiert – Seite wird neu geladen …", "Update installed – reloading …") : L("Vorherige Version wiederhergestellt – Seite wird neu geladen …", "Previous version restored – reloading …"), 4000);
   setTimeout(() => location.reload(), 1500);
 }
@@ -2634,6 +2647,16 @@ $("#btnUpdInstall").onclick = async () => {
         "The dashboard will be briefly unavailable during the update (usually under a minute). Your data stays unchanged."),
     L("Aktualisieren", "Update"), false))) return;
   updRequest("update");
+};
+$("#btnUpdChannel").onclick = async () => {
+  const toRel = (upd.st || {}).channel !== "release";
+  if (!(await confirmDialog(toRel ? L("Auf Kanal «Releases» wechseln?", "Switch to the “Releases” channel?") : L("Auf Kanal «main» wechseln?", "Switch to the “main” channel?"),
+    toRel ? L("Du erhältst nur noch veröffentlichte Versionen. Ihre Signatur wird vor der Installation geprüft, sofern ein Schlüssel hinterlegt ist. Die installierte Version bleibt; ist sie neuer als das letzte Release, kommt das nächste Update erst mit dem nächsten Release.",
+      "You will only receive published versions. Their signature is checked before installation if a key is stored. The installed version stays; if it is newer than the latest release, the next update arrives with the next release.")
+      : L("Du erhältst jede Änderung sofort, auch unveröffentlichte und weniger getestete. Die automatische Signaturprüfung gilt auf diesem Kanal nicht: Was auf GitHub im Branch main liegt, wird beim Update mit root-Rechten installiert.",
+        "You will receive every change right away, including unpublished and less tested ones. The automatic signature check does not apply on this channel: whatever is in the main branch on GitHub gets installed with root rights during an update."),
+    L("Wechseln", "Switch"), !toRel))) return;
+  updRequest(toRel ? "channel-release" : "channel-main");
 };
 $("#btnUpdRollback").onclick = async () => {
   const p = (upd.st || {}).previous || {};

@@ -268,11 +268,12 @@ If the dashboard was installed via `git clone`, `install.sh` also sets up a smal
 install it with one click. A dot on the gear icon shows that an update is available.
 
 - **Daily check:** A systemd timer checks once a day whether a new version exists. Installation only happens on click.
-- **Channel** (`FD_UPDATE_CHANNEL` in `/etc/finance-dashboard.env`): `release` offers only published versions (git
+- **Channel:** change it under *Settings → Updates* (administrator) or via `FD_UPDATE_CHANNEL` in
+  `/etc/finance-dashboard.env`. `release` offers only published versions (git
   tags `v1.2.3`). This is the default for new installations. With `main` every new commit is an update. Without an
   entry `main` applies, so existing installations behave as before.
 - **Security:** The dashboard runs as a restricted user and only writes a job file when you click. The job is executed
-  by the root service `finance-dashboard-update`, which accepts only `check`, `update` and `rollback`, only fetches
+  by the root service `finance-dashboard-update`, which accepts only `check`, `update`, `rollback` and the channel switch, only fetches
   fast-forward updates from its own repository and never overwrites local changes.
 - **Signature check (recommended):** Because `install.sh` runs as root during an update, a foreign push to GitHub
   (stolen account or token) could execute code in the container. On the `release` channel the service
@@ -280,7 +281,7 @@ install it with one click. A dot on the gear icon shows that an update is availa
   Without a key only your GitHub account protects you: switch on two-factor authentication there.
 - **Automatic rollback:** If the dashboard does not respond after the update, the previous version is restored.
   There is also a *Restore previous version* button.
-- By hand in the container: `finance-dashboard-update check | update | rollback`, status in
+- By hand in the container: `finance-dashboard-update check | update | rollback | channel-release | channel-main`, status in
   `/var/lib/finance-dashboard-update/status.json`, timer: `systemctl list-timers finance-dashboard-update-check.timer`.
 
 ### Signed updates
@@ -325,11 +326,11 @@ or use your own list (below) with a key that is never stored on GitHub.
 Only then replace the secret and remove the old line. Anyone who skips this intermediate release has to update by hand
 once (`git pull && bash install.sh`).
 
-**`main` channel:** the bundled list does not apply here because single commits are not signed. Switch to the `release`
-channel (in the container):
+**`main` channel:** the bundled list does not apply here because single commits are not signed. Switch to the
+«Releases» channel under *Settings → Updates*, or in the container:
 
 ```bash
-sed -i '/^FD_UPDATE_CHANNEL=/d' /etc/finance-dashboard.env && echo 'FD_UPDATE_CHANNEL=release' >> /etc/finance-dashboard.env
+finance-dashboard-update channel-release
 ```
 
 **Your own key list (stricter, optional):** If `/etc/finance-dashboard/allowed_signers` contains a key, only this list

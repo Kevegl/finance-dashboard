@@ -119,6 +119,8 @@ def update_status():
 def request_update(action):
     if action not in UPDATE_ACTIONS:
         raise ValueError("Unbekannte Aktion")
+    if action.startswith("channel-") and (LOCAL or DOCKER):
+        raise ValueError("Der Update-Kanal lässt sich nur bei der Proxmox-Installation umstellen.")
     if DOCKER and action != "check":
         raise ValueError("Im Docker-Betrieb wird über ein neues Image aktualisiert (docker compose pull).")
     if LOCAL or DOCKER:

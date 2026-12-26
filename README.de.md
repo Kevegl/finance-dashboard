@@ -261,19 +261,20 @@ Unter *Einstellungen → Updates* siehst du dann die installierte Version, ob es
 und kannst sie per Klick installieren. Ein Punkt am Zahnrad zeigt an, dass ein Update bereitliegt.
 
 - **Tägliche Prüfung:** Ein systemd-Timer prüft einmal am Tag, ob es eine neue Version gibt. Installiert wird nur auf Klick.
-- **Kanal** (`FD_UPDATE_CHANNEL` in `/etc/finance-dashboard.env`): Mit `release` gibt es nur veröffentlichte
+- **Kanal:** Umstellen unter *Einstellungen → Updates* (Administrator) oder über `FD_UPDATE_CHANNEL` in
+  `/etc/finance-dashboard.env`. Mit `release` gibt es nur veröffentlichte
   Versionen (Git-Tags `v1.2.3`). Das ist der Standard bei Neuinstallationen. Mit `main` ist jeder neue Commit ein
   Update. Ohne Eintrag gilt `main`, so verhalten sich bestehende Installationen wie bisher.
 - **Sicherheit:** Das Dashboard läuft als eingeschränkter Benutzer und schreibt beim Klick nur eine Auftragsdatei.
-  Ausgeführt wird sie vom root-Dienst `finance-dashboard-update`, der ausschliesslich `check`, `update` und `rollback`
-  akzeptiert, nur Fast-Forward-Updates aus dem eigenen Repository holt und lokale Änderungen nie überschreibt.
+  Ausgeführt wird sie vom root-Dienst `finance-dashboard-update`, der ausschliesslich `check`, `update`, `rollback` und den
+  Kanalwechsel akzeptiert, nur Fast-Forward-Updates aus dem eigenen Repository holt und lokale Änderungen nie überschreibt.
 - **Signaturprüfung (empfohlen):** Weil `install.sh` beim Update als root läuft, könnte ein fremder Push auf GitHub
   (gestohlenes Konto oder Token) Code im Container ausführen. Auf dem Kanal `release` installiert der
   Dienst darum nur signierte Versionen, sobald ein Schlüssel hinterlegt ist – siehe [Signierte Updates](#signierte-updates).
   Ohne Schlüssel schützt nur dein GitHub-Konto: Schalte dort die Zwei-Faktor-Anmeldung ein.
 - **Automatischer Rollback:** Antwortet das Dashboard nach dem Update nicht, wird die vorherige Version wiederhergestellt.
   Zusätzlich gibt es den Button *Vorherige Version wiederherstellen*.
-- Im Container von Hand: `finance-dashboard-update check | update | rollback`, Status in
+- Im Container von Hand: `finance-dashboard-update check | update | rollback | channel-release | channel-main`, Status in
   `/var/lib/finance-dashboard-update/status.json`, Timer: `systemctl list-timers finance-dashboard-update-check.timer`.
 
 ### Signierte Updates
@@ -318,11 +319,11 @@ Zwei-Faktor-Anmeldung einschalten oder die eigene Liste unten mit einem Schlüss
 Schlüssel signieren. Erst danach das Secret tauschen und die alte Zeile entfernen. Wer dieses Zwischen-Release
 überspringt, muss einmal von Hand aktualisieren (`git pull && bash install.sh`).
 
-**Kanal `main`:** Die mitgelieferte Liste gilt hier nicht, weil einzelne Commits nicht signiert werden. Auf den Kanal
-`release` wechseln (im Container):
+**Kanal `main`:** Die mitgelieferte Liste gilt hier nicht, weil einzelne Commits nicht signiert werden. Unter
+*Einstellungen → Updates* auf den Kanal «Releases» wechseln, oder im Container:
 
 ```bash
-sed -i '/^FD_UPDATE_CHANNEL=/d' /etc/finance-dashboard.env && echo 'FD_UPDATE_CHANNEL=release' >> /etc/finance-dashboard.env
+finance-dashboard-update channel-release
 ```
 
 **Eigene Schlüsselliste (strenger, optional):** Steht in `/etc/finance-dashboard/allowed_signers` ein Schlüssel, gilt nur

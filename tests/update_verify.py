@@ -152,6 +152,32 @@ def main():
     companion("v1.0.4", "good")
     sig = release_sig()
     assert sig["required"] and sig["ok"] and sig["signer"], sig
+    # 8) Kanal umstellen: nur die eine Einstellung ändert sich, bei einem Fehler gar nichts
+    envf = tmp / "fd.env"
+    envf.write_text(f"FD_PORT=8080\nFD_REPO_DIR={inst2}\nFD_UPDATE_CHANNEL=main\n# Notiz\nFD_DATA_DIR={tmp}\n")
+    mod.ENV_FILE, mod.STATE_DIR = envf, tmp / "status"
+    os.environ["FD_UPDATE_SIGNERS"] = str(tmp / "fehlt")
+
+    def request(text):
+        (tmp / "update-request").write_text(text)
+        u = mod.Updater()
+        req = u.take_request()
+        return req and (u.run(*req), u.load_status())
+
+    rc, st = request("channel-release 0123456789abcdef\n")
+    assert rc == 0 and st["channel"] == "release" and st["signature"]["ok"] and st["request_id"], st
+    assert envf.read_text().splitlines() == ["FD_PORT=8080", f"FD_REPO_DIR={inst2}", "# Notiz", f"FD_DATA_DIR={tmp}",
+                                             "FD_UPDATE_CHANNEL=release"], envf.read_text()
+    assert envf.stat().st_mode & 0o777 == 0o600
+    rc, st = request("channel-main\n")
+    assert rc == 0 and st["channel"] == "main" and not st["signature"]["required"], st
+    assert "FD_UPDATE_CHANNEL=main" in envf.read_text()
+    assert request("channel-evil\n") is None and request("channel-main; id\n") is None
+    before = envf.read_text()
+    sh("git", "remote", "set-url", "origin", str(tmp / "weg.git"), cwd=inst2)
+    rc, st = request("channel-release\n")
+    assert rc == 1 and st["state"] == "error" and envf.read_text() == before, st
+    print("✓ Kanal umstellen über Auftrag; bei Fehler bleibt der bisherige Kanal")
     print("✓ Begleit-Tag: nur mit erlaubtem Schlüssel, richtigem Namen und richtigem Commit gültig")
     shutil.rmtree(tmp, ignore_errors=True)
     print("SIGNATUR-TEST OK")

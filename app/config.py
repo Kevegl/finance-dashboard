@@ -34,7 +34,7 @@ PRICE_TTL = int(os.environ.get("FD_PRICE_TTL", "14400"))
 # root-Dienst finance-dashboard-update (systemd .path-Unit). Status liest er aus dessen Verzeichnis.
 REPO_DIR = os.environ.get("FD_REPO_DIR", "")
 UPDATE_STATUS = Path(os.environ.get("FD_UPDATE_STATUS", "/var/lib/finance-dashboard-update/status.json"))
-UPDATE_ACTIONS = ("check", "update", "rollback")
+UPDATE_ACTIONS = ("check", "update", "rollback", "channel-release", "channel-main")
 MAX_BODY = 100 * 1024 * 1024
 
 
