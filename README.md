@@ -275,9 +275,9 @@ install it with one click. A dot on the gear icon shows that an update is availa
   by the root service `finance-dashboard-update`, which accepts only `check`, `update` and `rollback`, only fetches
   fast-forward updates from its own repository and never overwrites local changes.
 - **Signature check (recommended):** Because `install.sh` runs as root during an update, a foreign push to GitHub
-  (stolen account or token) could execute code in the container. With a list of allowed keys the service installs
-  only versions signed with your own SSH key – see [Signed updates](#signed-updates).
-  Without that list only your GitHub account protects you: switch on two-factor authentication there.
+  (stolen account or token) could execute code in the container. On the `release` channel the service
+  therefore installs only signed versions as soon as a key is stored – see [Signed updates](#signed-updates).
+  Without a key only your GitHub account protects you: switch on two-factor authentication there.
 - **Automatic rollback:** If the dashboard does not respond after the update, the previous version is restored.
   There is also a *Restore previous version* button.
 - By hand in the container: `finance-dashboard-update check | update | rollback`, status in
@@ -285,32 +285,57 @@ install it with one click. A dot on the gear icon shows that an update is availa
 
 ### Signed updates
 
-Once, on your own computer, create a signing key and tell Git to sign tags with it:
+On the `release` channel the check runs automatically as soon as the file [`release_signers`](release_signers) in the
+repository contains a public key:
+
+1. **Signing:** When a version is published, the release workflow adds a signed tag `signed/v1.2.3` next to `v1.2.3`,
+   pointing to the same commit. Only GitHub knows the private key (secret `RELEASE_SIGNING_KEY`).
+2. **Distributing the key:** `install.sh` copies `release_signers` to `/etc/finance-dashboard/`. Nothing needs to be set
+   up in the container. The first version containing a key is still accepted unchecked; from then on the check applies.
+3. **Checking:** Before every installation the update service checks key, version name and commit. If the signature is
+   missing or does not match, *Settings → Updates* shows «Cannot be installed» and nothing is executed.
+
+**One-time setup** (only for the owner of the repository, also for your own fork):
+
+1. Create a key without a passphrase on your own computer:
+
+   ```bash
+   ssh-keygen -t ed25519 -N "" -C "finance-dashboard release" -f finance_release
+   ```
+
+2. On GitHub under *Settings → Environments* create the environment `release-signing`. Switch on *Required reviewers*
+   and add yourself: every signature then waits for your approval. Under *Deployment branches and tags* allow only
+   tags `v*`.
+3. In this environment create the secret `RELEASE_SIGNING_KEY` with the entire content of the file `finance_release`
+   (not as a general repository secret, otherwise the approval has no effect).
+4. Add the content of `finance_release.pub` as a new line in `release_signers` and commit it:
+
+   ```
+   release namespaces="git" ssh-ed25519 AAAA…your-public-key… finance-dashboard release
+   ```
+
+5. Store the file `finance_release` safely (password manager) and delete it from the computer.
+
+What this protects against: a stolen token or a foreign push cannot publish a valid version without your approval.
+Someone who takes over your whole GitHub account can also give that approval. So switch on two-factor authentication,
+or use your own list (below) with a key that is never stored on GitHub.
+
+**Changing the key:** add the new one as a second line in `release_signers` and sign one more release with the old key.
+Only then replace the secret and remove the old line. Anyone who skips this intermediate release has to update by hand
+once (`git pull && bash install.sh`).
+
+**`main` channel:** the bundled list does not apply here because single commits are not signed. Switch to the `release`
+channel (in the container):
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/finance_release -C "finance-dashboard release"
+sed -i '/^FD_UPDATE_CHANNEL=/d' /etc/finance-dashboard.env && echo 'FD_UPDATE_CHANNEL=release' >> /etc/finance-dashboard.env
 ```
 
-```bash
-git config --global gpg.format ssh && git config --global user.signingkey ~/.ssh/finance_release.pub
-```
-
-In the container create the file `/etc/finance-dashboard/allowed_signers` (one line per allowed key, insert the
-content of `~/.ssh/finance_release.pub`) and set the channel to `release`:
-
-```bash
-echo 'release namespaces="git" ssh-ed25519 AAAA…your-public-key…' > /etc/finance-dashboard/allowed_signers
-```
-
-```bash
-sed -i 's/^FD_UPDATE_CHANNEL=.*/FD_UPDATE_CHANNEL=release/' /etc/finance-dashboard.env && grep -q '^FD_UPDATE_CHANNEL=' /etc/finance-dashboard.env || echo 'FD_UPDATE_CHANNEL=release' >> /etc/finance-dashboard.env
-```
-
-From then on the update service installs only releases whose tag is signed with this key
-(`git tag -s v1.2.3 -m "…"`, see [Publishing a new version](#publishing-a-new-version)). *Settings → Updates* shows
-an unsigned release as «Cannot be installed». On the `main` channel the latest commit must be signed accordingly.
-Without the file the check stays off (previous behaviour). Different path:
-`FD_UPDATE_SIGNERS=/path/to/file` in `/etc/finance-dashboard.env`.
+**Your own key list (stricter, optional):** If `/etc/finance-dashboard/allowed_signers` contains a key, only this list
+applies, on both channels; updates never change it. This lets you sign tags on your own computer
+(`git config gpg.format ssh`, `git config user.signingkey …`, `git tag -s v1.2.3 -m "…"`). On the `main` channel the
+latest commit must be signed. Different path: `FD_UPDATE_SIGNERS=/path/to/file` in `/etc/finance-dashboard.env`.
+Requires git 2.34 or newer (Debian 12 onwards).
 
 Note: The check applies to the Proxmox installation with the update service. The program, the Python variant and
 Docker download releases directly from GitHub over HTTPS.
@@ -654,9 +679,9 @@ scripts and the Docker image.
 2. On GitHub under *Releases → Draft a new release* create the tag `v1.1.0` (must match `app/VERSION`), briefly
    describe the changes and click *Publish release*.
    Alternatively in a terminal: `git tag -a v1.1.0 -m "Changes …" && git push origin v1.1.0`. The tag message becomes
-   the release notes; the workflow creates the release itself. With [signed updates](#signed-updates) create the tag
-   with `git tag -s` instead of `-a` on your own computer – an unsigned release will not be installed by the update
-   service.
+   the release notes; the workflow creates the release itself. Once [signed updates](#signed-updates) are
+   set up, the workflow signs the version; with *Required reviewers* approve it first under *Actions* (*Review
+   deployments*). Until then the update service will not install it.
 3. The workflow `.github/workflows/release.yml` then builds automatically:
    - the Docker image `ghcr.io/kevegl/finance-dashboard:1.1.0` and `:latest`,
    - the Windows `.exe` and the Mac app, tests both and attaches them to the release.

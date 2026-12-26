@@ -3,9 +3,16 @@
 Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHub als Release-Notizen einfügen
 (siehe README → «Neue Version veröffentlichen»).
 
-## 1.11.1
+## 1.12.0
+
+### Neu
+- **Signaturprüfung für Updates automatisch (Proxmox, Kanal `release`):** Der Release-Workflow signiert jede Version,
+  `install.sh` übernimmt den öffentlichen Schlüssel aus `release_signers`, und der Update-Dienst installiert danach nur
+  noch gültig signierte Versionen. Im Container ist nichts einzurichten. Aktiv, sobald der Schlüssel einmalig
+  hinterlegt ist (README → «Signierte Updates»). Eine eigene Liste `allowed_signers` hat weiterhin Vorrang.
 
 ### Verbessert
+- Die Signaturprüfung kontrolliert auch, ob die Signatur zu genau dieser Version und diesem Commit gehört.
 - **Rendite verständlicher:** Die Karte *Rendite & Erträge* stellt *Deine Rendite pro Jahr* in den Vordergrund. Die
   zeitgewichtete Rendite heisst jetzt *Rendite der Anlagen*, und *Warum unterscheiden sich die Prozentzahlen?* erklärt
   alle Werte mit den Zahlen des Portfolios.

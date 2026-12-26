@@ -2583,8 +2583,8 @@ function renderUpdate() {
         + (sig.error ? ` (${trErr(sig.error)})` : ""))}</small>`;
   } else if (!busy && sig.required) html += `<small>${esc(L("Signaturprüfung aktiv", "Signature check active"))}</small>`;
   else if (!busy && sig.required === false && st.mode !== "docker" && st.mode !== "release") {
-    html += `<small>${esc(L("Ohne Signaturprüfung: Was auf GitHub liegt, wird mit root-Rechten installiert. GitHub-Konto mit Zwei-Faktor schützen (siehe README).",
-      "No signature check: whatever is on GitHub gets installed with root rights. Protect your GitHub account with two-factor sign-in (see README)."))}</small>`;
+    html += `<small>${esc(L("Ohne Signaturprüfung: Was auf GitHub liegt, wird mit root-Rechten installiert. GitHub-Konto mit Zwei-Faktor schützen oder signierte Updates einrichten (siehe README).",
+      "No signature check: whatever is on GitHub gets installed with root rights. Protect your GitHub account with two-factor sign-in or set up signed updates (see README)."))}</small>`;
   }
   const el = $("#updState"); el.innerHTML = html; el.className = "readonly upd-state " + cls;
   const commits = st.behind > 0 ? (st.commits || []) : [];

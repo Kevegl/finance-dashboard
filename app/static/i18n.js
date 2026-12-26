@@ -426,6 +426,8 @@ const EN_ERR = {
   "Der Einrichtungscode ist falsch.": "The setup code is wrong.",
   "nicht signiert": "not signed",
   "Schlüssel nicht in allowed_signers": "key not in allowed_signers",
+  "Schlüssel nicht erlaubt": "key not allowed",
+  "Signatur gehört zu einer anderen Version": "signature belongs to a different version",
   "Zu viele gleichzeitige Anmeldeversuche – bitte kurz warten.": "Too many simultaneous sign-in attempts – please wait a moment.",
   "Das Passwort muss mindestens 8 Zeichen lang sein.": "The password must be at least 8 characters long.",
 };

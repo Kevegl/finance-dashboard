@@ -146,6 +146,18 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+  # Schlüsselliste für signierte Releases aus dem Repo übernehmen (Kanal release, siehe finance-dashboard-update).
+  # Eine eigene /etc/finance-dashboard/allowed_signers bleibt unangetastet und hat Vorrang. Beim Zurücksetzen auf eine
+  # ältere Version (FD_KEEP_SIGNERS) bleibt die aktuelle Liste.
+  if [ -f "$SRC/release_signers" ] && [ -z "${FD_KEEP_SIGNERS:-}" ]; then
+    mkdir -p /etc/finance-dashboard
+    install -m 644 -o root -g root "$SRC/release_signers" /etc/finance-dashboard/release_signers
+    if grep -qE '^[^#[:space:]]' "$SRC/release_signers" && grep -qE '^FD_UPDATE_CHANNEL="?release' "$ENV"; then
+      echo "→ Signaturprüfung für Updates aktiv"
+      dpkg --compare-versions "$(git version | awk '{print $3}')" ge 2.34 \
+        || echo "⚠ Die Signaturprüfung braucht git 2.34 oder neuer (Debian 12) – Updates werden sonst abgelehnt."
+    fi
+  fi
   UPDATER=1
 else
   echo "→ Kein Git-Repository – Updates über das Dashboard bleiben deaktiviert (Installation per git clone, siehe README)"

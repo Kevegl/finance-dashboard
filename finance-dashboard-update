@@ -15,10 +15,14 @@ Kanal (FD_UPDATE_CHANNEL in /etc/finance-dashboard.env):
   main     -> jeder neue Commit auf dem Branch ist ein Update (Standard bei bestehenden Installationen)
   release  -> nur veröffentlichte Versionen (Git-Tags v1.2.3); Standard bei Neuinstallationen
 
-Signaturprüfung (empfohlen mit Kanal release): Liegt die Datei FD_UPDATE_SIGNERS (Standard
-/etc/finance-dashboard/allowed_signers, Format von ssh-keygen «allowed signers») vor, installiert der Dienst nur
-Versionen, deren Tag (Kanal release) bzw. neuester Commit (Kanal main) mit einem dort eingetragenen SSH-Schlüssel
-signiert ist. Weil install.sh als root läuft, schützt das davor, dass ein fremder Push auf GitHub (z.B. über ein
+Signaturprüfung, zwei Listen erlaubter SSH-Schlüssel (Format von ssh-keygen «allowed signers»):
+  /etc/finance-dashboard/release_signers  -> automatisch: install.sh übernimmt sie aus dem Repo (release_signers).
+      Gilt nur für den Kanal release.
+  /etc/finance-dashboard/allowed_signers  -> eigene Liste (oder Pfad in FD_UPDATE_SIGNERS). Sie hat Vorrang und gilt
+      für beide Kanäle; install.sh fasst sie nie an.
+Mit Liste installiert der Dienst nur Versionen, die mit einem dieser Schlüssel signiert sind. Signiert ist beim Kanal
+release das Tag v1.2.3 selbst oder das Begleit-Tag signed/v1.2.3, das der Release-Workflow auf denselben Commit setzt;
+beim Kanal main der neueste Commit. Weil install.sh als root läuft, schützt das davor, dass ein fremder Push auf GitHub (z.B. über ein
 gestohlenes Konto oder Token) Code als root im Container ausführt.
 """
 import fcntl
@@ -42,6 +46,7 @@ ACTIONS = ("check", "update", "rollback")
 LOG_KEEP = 200          # Zeilen im Status-Log
 HEALTH_WAIT = 45        # Sekunden, die das Dashboard nach dem Update zum Starten hat
 DEFAULT_SIGNERS = "/etc/finance-dashboard/allowed_signers"
+DEFAULT_RELEASE_SIGNERS = "/etc/finance-dashboard/release_signers"   # von install.sh aus dem Repo übernommen
 
 
 def now():
@@ -68,6 +73,7 @@ class Updater:
         self.data_dir = Path(self.env.get("FD_DATA_DIR", "/var/lib/finance-dashboard"))
         self.status_file = STATE_DIR / "status.json"
         self.signers = Path(self.env.get("FD_UPDATE_SIGNERS") or DEFAULT_SIGNERS)
+        self.release_signers = Path(self.env.get("FD_RELEASE_SIGNERS") or DEFAULT_RELEASE_SIGNERS)
         self.log_lines = []
 
     # ---------- Status ----------
@@ -106,31 +112,68 @@ class Updater:
         return r.stdout.strip()
 
     # ---------- Signatur ----------
-    def signing_required(self):
+    @staticmethod
+    def has_keys(path):
         try:
-            return self.signers.is_file() and any(
-                ln.strip() and not ln.lstrip().startswith("#") for ln in self.signers.read_text(encoding="utf-8").splitlines())
-        except OSError:
-            return False
+            return any(ln.strip() and not ln.lstrip().startswith("#")
+                       for ln in path.read_text(encoding="utf-8").splitlines())
+        except FileNotFoundError:
+            return False       # andere Lesefehler brechen das Update ab, statt die Prüfung still auszuschalten
+
+    def signers_for(self, channel):
+        """Massgebende Schlüsselliste: die eigene, sonst (nur Kanal release) die mitgelieferte. None = Prüfung aus."""
+        if self.has_keys(self.signers):
+            return self.signers
+        if channel == "release" and self.has_keys(self.release_signers):
+            return self.release_signers
+        return None
 
     def verify(self, target, channel):
-        """Prüft die SSH-Signatur des Tags (Kanal release) bzw. des Commits (Kanal main) gegen allowed_signers.
+        """Prüft die SSH-Signatur des Tags (Kanal release) bzw. des neuesten Commits (Kanal main).
         Rückgabe: {"required", "ok", "signer"/"error"}. Der neueste Commit genügt: seine Signatur deckt den ganzen
         Dateibaum ab, also genau das, was installiert wird."""
-        if not self.signing_required():
+        signers = self.signers_for(channel)
+        if not signers:
             return {"required": False, "ok": None}
-        kind = "verify-tag" if channel == "release" else "verify-commit"
-        r = subprocess.run(["git", "-C", self.repo, "-c", f"gpg.ssh.allowedSignersFile={self.signers}",
-                            kind, "--raw", target], capture_output=True, text=True, timeout=60,
+        if channel != "release":
+            return self.check_signature("verify-commit", target, signers)
+        res = self.check_tag(target, target, signers)
+        if not res["ok"]:
+            companion = self.check_tag(f"signed/{target}", target, signers)
+            if companion["ok"] or res["error"] == "nicht signiert":
+                res = companion
+        return res
+
+    def check_tag(self, tag, target, signers):
+        """Signiertes Tag, das wirklich so heisst (kein umbenanntes älteres) und auf den Commit von target zeigt."""
+        ref = f"refs/tags/{tag}"
+        if self.git("cat-file", "-t", ref, check=False) != "tag":
+            return {"required": True, "ok": False, "error": "nicht signiert"}
+        # Alles an der festen Objekt-ID prüfen
+        oid = self.git("rev-parse", "--verify", ref)
+        res = self.check_signature("verify-tag", oid, signers)
+        if res["ok"]:
+            head = self.git("cat-file", "tag", oid).split("\n\n", 1)[0].splitlines()
+            commit = self.git("rev-parse", "--verify", f"refs/tags/{target}^{{commit}}")
+            if f"tag {tag}" not in head or self.git("rev-parse", "--verify", f"{oid}^{{commit}}") != commit:
+                return {"required": True, "ok": False, "error": "Signatur gehört zu einer anderen Version"}
+        return res
+
+    def check_signature(self, kind, target, signers):
+        r = subprocess.run(["git", "-C", self.repo, "-c", f"gpg.ssh.allowedSignersFile={signers}",
+                            "-c", "gpg.minTrustLevel=fully", kind, "--raw", target],
+                           capture_output=True, text=True, timeout=60,
                            env=dict(os.environ, LC_ALL="C", GIT_TERMINAL_PROMPT="0"))
         out = (r.stderr + r.stdout).strip()
         if r.returncode == 0:
             m = re.search(r'Good "git" signature for (\S+)', out)
-            return {"required": True, "ok": True, "signer": m.group(1) if m else ""}
-        if "no signature" in out.lower() or not out:
+            if m:              # nur SSH-Signaturen aus der Liste, keine PGP-Signatur aus dem Schlüsselbund von root
+                return {"required": True, "ok": True, "signer": m.group(1)}
+            err = "Schlüssel nicht erlaubt"
+        elif "no signature" in out.lower() or not out:
             err = "nicht signiert"
         elif "No principal matched" in out or "not in allowed" in out.lower() or "Could not verify" in out:
-            err = "Schlüssel nicht in allowed_signers"
+            err = "Schlüssel nicht erlaubt"
         else:
             err = (out.splitlines() or ["ungültige Signatur"])[-1][:160]
         return {"required": True, "ok": False, "error": err}
@@ -179,13 +222,17 @@ class Updater:
                 "channel": channel, "target": target, "current": self.commit_info("HEAD"),
                 "remote": self.commit_info(target), "behind": behind, "ahead": ahead, "dirty": dirty,
                 "commits": commits, "last_check": now(),
-                "signature": self.verify(target, channel) if behind else {"required": self.signing_required(), "ok": None}}
+                "signature": self.verify(target, channel) if behind else {"required": bool(self.signers_for(channel)), "ok": None}}
         return info
 
     # ---------- Installation ----------
-    def run_install(self):
+    def run_install(self, keep_signers=False):
+        """keep_signers: beim Zurücksetzen die aktuelle Schlüsselliste behalten, damit eine ältere Version keinen
+        inzwischen entfernten Schlüssel zurückbringt."""
         self.log("Installiere (install.sh) …")
         env = dict(os.environ, FD_UPDATER_RUNNING="1", DEBIAN_FRONTEND="noninteractive")
+        if keep_signers:
+            env["FD_KEEP_SIGNERS"] = "1"
         r = subprocess.run(["bash", "install.sh"], cwd=self.repo, capture_output=True, text=True, env=env, timeout=1200)
         for line in (r.stdout + r.stderr).splitlines():
             if line.strip():
@@ -222,7 +269,7 @@ class Updater:
             self.git("reset", "--hard", "--quiet", target)
         self.log(f"Code-Stand: {before[:7]} → {self.git('rev-parse', '--short', 'HEAD')}")
         try:
-            self.run_install()
+            self.run_install(keep_signers=label != "update")
             self.log("Warte auf das Dashboard …")
             if not self.healthy():
                 raise RuntimeError("Das Dashboard antwortet nach dem Neustart nicht.")
@@ -231,7 +278,7 @@ class Updater:
             self.log(f"Stelle vorherige Version {before[:7]} wieder her …")
             self.git("reset", "--hard", "--quiet", before)
             try:
-                self.run_install()
+                self.run_install(keep_signers=True)
                 ok = self.healthy()
             except Exception as e2:  # noqa: BLE001
                 self.log(f"✗ Wiederherstellung: {e2}")
@@ -260,10 +307,10 @@ class Updater:
         if sig.get("required"):
             if not sig.get("ok"):
                 raise RuntimeError(f"Signaturprüfung fehlgeschlagen ({sig.get('error')}) – Update abgebrochen. "
-                                   f"Erlaubte Schlüssel: {self.signers}")
+                                   f"Erlaubte Schlüssel: {self.signers_for(info['channel'])}")
             self.log(f"✓ Signatur geprüft: {sig.get('signer') or 'ok'}")
         else:
-            self.log(f"Hinweis: Signaturprüfung aus (keine Schlüssel in {self.signers}).")
+            self.log(f"Hinweis: Signaturprüfung aus (Kanal {info['channel']}, keine Schlüsselliste).")
         before = self.switch_to(info["target"], "update")
         info = self.inspect(fetch=False)
         info["previous"] = self.commit_info(before)

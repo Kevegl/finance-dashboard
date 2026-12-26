@@ -1,0 +1,8 @@
+# Öffentliche Schlüssel, mit denen Releases signiert sein müssen (Format «allowed signers» von ssh-keygen).
+# install.sh kopiert diese Datei nach /etc/finance-dashboard/release_signers; auf dem Kanal «release» installiert
+# der Update-Dienst danach nur noch Versionen, die mit einem dieser Schlüssel signiert sind.
+# Der private Schlüssel gehört NIE ins Repo, sondern nur ins GitHub-Secret RELEASE_SIGNING_KEY (siehe README.de.md
+# → «Signierte Updates»). Solange unten kein Schlüssel steht, ist die automatische Prüfung aus.
+# Schlüssel wechseln: neuen Schlüssel als zweite Zeile ergänzen und ein Release noch mit dem ALTEN Schlüssel
+# signieren; erst danach das Secret tauschen und die alte Zeile entfernen.
+# Beispiel:  release namespaces="git" ssh-ed25519 AAAA… finance-dashboard release
