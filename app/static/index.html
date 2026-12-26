@@ -273,6 +273,7 @@
       <h2>Einstellungen</h2>
       <p class="hint" id="setActivePf"></p>
     </div>
+    <button class="btn small set-upd-go" id="setUpdGo" type="button" hidden></button>
   </div>
 
   <nav class="set-tabs" id="setTabs" role="tablist" aria-label="Bereiche der Einstellungen">
@@ -286,7 +287,7 @@
 
   <section class="set-pane" id="setPane-allgemein" data-tab="allgemein" role="tabpanel" aria-labelledby="setTab-allgemein" hidden>
     <article class="card settings-card">
-      <h3>Allgemein</h3>
+      <div class="set-card-head"><h3>Allgemein</h3><span class="hint save-state" id="genState" role="status"></span></div>
       <form class="settings-form" id="formGeneral">
         <label class="field">Titel des Dashboards<input name="title" maxlength="60"></label>
         <label class="field">Basiswährung<select name="base" id="setBase"></select>
@@ -295,7 +296,8 @@
         <label class="field">Kursaktualisierung<select name="interval" id="setTtl"></select>
           <span class="hint">Während der Börsenzeiten. Abends und am Wochenende nur Krypto und Devisen, Fonds höchstens zweimal täglich.</span></label>
         <label class="field full">Vergleichsindex (Yahoo-Ticker)<input name="benchmark" id="setBench" list="benchList" maxlength="24" placeholder="z.B. VT" autocomplete="off" spellcheck="false">
-          <span class="hint">Im Verlauf und bei der Rendite pro Jahr erscheint dieser Index zum Vergleich – als hättest du dieselben Beträge an denselben Tagen in ihn investiert. Leer = kein Vergleich.</span></label>
+          <span class="hint">Im Verlauf und bei der Rendite pro Jahr erscheint dieser Index zum Vergleich – als hättest du dieselben Beträge an denselben Tagen in ihn investiert. Leer = kein Vergleich.</span>
+          <span class="hint bench-state" id="benchState" role="status"></span><span class="err" id="benchErr" role="alert" hidden></span></label>
         <datalist id="benchList">
           <option value="VT">Vanguard Total World (USD)</option>
           <option value="URTH">iShares MSCI World (USD)</option>
@@ -305,7 +307,6 @@
           <option value="BTC-USD">Bitcoin (USD)</option>
         </datalist>
         <label class="check full"><input type="checkbox" name="news" id="setNews"> <span>News-Ticker über dem Portfolio anzeigen</span></label>
-        <div class="form-actions"><button class="btn primary" type="submit">Speichern</button></div>
       </form>
     </article>
 
@@ -331,18 +332,19 @@
         <label class="field">Neues Passwort<input name="new" type="password" autocomplete="new-password" placeholder="leer lassen = nicht ändern"></label>
         <label class="field">Neues Passwort wiederholen<input name="new2" type="password" autocomplete="new-password"></label>
         <p class="hint full">Mindestens 8 Zeichen. Nach einer Passwortänderung werden alle anderen Geräte abgemeldet.</p>
-        <p class="err full" id="accErr" hidden></p>
-        <div class="form-actions"><button class="btn primary" type="submit">Änderungen speichern</button></div>
+        <p class="err full" id="accErr" role="alert" hidden></p>
+        <div class="form-actions"><span class="hint save-state" id="accState" role="status"></span><button class="btn primary" type="submit">Änderungen speichern</button></div>
       </form>
     </article>
 
     <article class="card settings-card">
       <h3>Zwei-Faktor-Anmeldung</h3>
       <p class="hint" id="totpState">–</p>
+      <div class="form-actions left" id="totpAsk"><button class="btn ghost" id="btnTotpAsk" type="button"></button></div>
       <form class="settings-form" id="formTotpStart" novalidate hidden>
         <label class="field full">Aktuelles Passwort<input name="password" type="password" autocomplete="current-password" required></label>
-        <p class="err full" id="totpErr" hidden></p>
-        <div class="form-actions"><button class="btn primary" type="submit">Einschalten</button></div>
+        <p class="err full" id="totpErr" role="alert" hidden></p>
+        <div class="form-actions"><button class="btn ghost" type="button" data-pwcancel="totp">Abbrechen</button><button class="btn primary" type="submit">Einschalten</button></div>
       </form>
       <form class="settings-form" id="formTotpConfirm" novalidate hidden>
         <p class="hint full">Scanne den QR-Code mit deiner Authenticator-App (Konto hinzufügen → QR-Code scannen).</p>
@@ -351,24 +353,25 @@
         <div class="secret-box full"><code id="totpKey" class="secret"></code><button class="btn ghost" id="btnTotpCopy" type="button">Kopieren</button></div>
         <p class="hint full"><a id="totpLink" href="#">In Authenticator-App öffnen</a> (funktioniert auf dem Handy)</p>
         <label class="field full">Code aus der App (6 Stellen)<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" required></label>
-        <p class="err full" id="totpErr2" hidden></p>
+        <p class="err full" id="totpErr2" role="alert" hidden></p>
         <div class="form-actions"><button class="btn ghost" id="btnTotpCancel" type="button">Abbrechen</button><button class="btn primary" type="submit">Bestätigen und aktivieren</button></div>
       </form>
       <form class="settings-form" id="formTotpOff" novalidate hidden>
         <label class="field">Aktuelles Passwort<input name="password" type="password" autocomplete="current-password" required></label>
         <label class="field">Code aus der App (6 Stellen)<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" required></label>
-        <p class="err full" id="totpErr3" hidden></p>
-        <div class="form-actions"><button class="btn ghost danger" type="submit">Ausschalten</button></div>
+        <p class="err full" id="totpErr3" role="alert" hidden></p>
+        <div class="form-actions"><button class="btn ghost" type="button" data-pwcancel="totp">Abbrechen</button><button class="btn ghost danger" type="submit">Ausschalten</button></div>
       </form>
     </article>
 
     <article class="card settings-card">
       <h3>Wiederherstellungscode</h3>
       <p class="hint" id="recState">–</p>
-      <form class="settings-form" id="formRecNew" novalidate>
+      <div class="form-actions left" id="recAsk"><button class="btn ghost" id="btnRecAsk" type="button">Neuen Code erzeugen …</button></div>
+      <form class="settings-form" id="formRecNew" novalidate hidden>
         <label class="field full">Aktuelles Passwort<input name="password" type="password" autocomplete="current-password" required></label>
-        <p class="err full" id="recNewErr" hidden></p>
-        <div class="form-actions"><button class="btn primary" type="submit">Neuen Code erzeugen</button></div>
+        <p class="err full" id="recNewErr" role="alert" hidden></p>
+        <div class="form-actions"><button class="btn ghost" type="button" data-pwcancel="rec">Abbrechen</button><button class="btn primary" type="submit">Neuen Code erzeugen</button></div>
       </form>
     </article>
 
@@ -376,6 +379,7 @@
       <h3>Sitzungen</h3>
       <p class="hint" id="setSessions">–</p>
       <p class="hint" id="authSummary"></p>
+      <p class="hint" id="setConn"></p>
       <details class="auth-log"><summary>Anmeldeprotokoll</summary><ul id="authLogList"></ul></details>
       <div class="form-actions left">
         <button class="btn ghost" id="btnLogoutOthers">Alle anderen Geräte abmelden</button>
@@ -396,18 +400,18 @@
   <section class="set-pane" id="setPane-widget" data-tab="widget" role="tabpanel" aria-labelledby="setTab-widget" hidden>
     <article class="card settings-card" id="widgetCard">
       <h3>iPhone-Widget (Scriptable)</h3>
-      <p class="hint" data-i18n-html="widget-hint">Zeigt Gesamtwert, investiertes Geld, Gewinn, Verlauf und Portfolios auf dem Home-Screen.
-        Kopiere das Skript in die App <b>Scriptable</b> und starte es dort einmal, um dich anzumelden.
-        Der Widget-Zugang darf nur diese Zahlen lesen und gilt so lange, wie du unten einstellst. Das iPhone muss das Dashboard erreichen (WLAN oder VPN).</p>
+      <p class="hint">Zeigt Gesamtwert, investiertes Geld, Gewinn, Verlauf und Portfolios auf dem Home-Screen.</p>
+      <ol class="steps" data-i18n-html="widgetSteps"><li>Gratis-App <b>Scriptable</b> auf dem iPhone installieren.</li><li>Skript hier kopieren und in Scriptable als neues Skript einfügen.</li><li>Skript einmal starten und dich anmelden. Danach das Widget auf dem Home-Screen hinzufügen.</li></ol>
       <div class="form-actions left">
         <button class="btn primary" id="btnWidgetCopy" type="button">Skript kopieren</button>
         <a class="btn ghost" href="/scriptable-widget.js" download="Finanz-Dashboard.js">Skript herunterladen</a>
       </div>
+      <p class="hint">Der Zugang darf nur diese Zahlen lesen. Das iPhone muss das Dashboard erreichen (WLAN oder VPN).</p>
+      <div class="set-card-head sub"><h4>Zugang</h4><span class="hint save-state" id="wdState" role="status"></span></div>
       <form class="settings-form" id="formWidgetDays">
         <label class="field">Gültigkeit des Widget-Zugangs<select name="mode" id="widgetMode"><option value="days">Begrenzt</option><option value="forever">Unbegrenzt</option></select></label>
-        <label class="field" id="widgetDaysField">Anzahl Tage<input name="days" id="widgetDays" type="number" min="1" max="3650" step="1" inputmode="numeric" required></label>
+        <label class="field" id="widgetDaysField">Anzahl Tage<input name="days" id="widgetDays" type="number" min="1" max="3650" step="1" inputmode="numeric" required><span class="err" id="wdErr" role="alert" hidden></span></label>
         <p class="hint full">Gilt auch für bereits angemeldete Widgets, gerechnet ab ihrer Anmeldung. Ein unbegrenzter Zugang bleibt gültig, bis du ihn widerrufst, das Passwort änderst oder alle anderen Geräte abmeldest.</p>
-        <div class="form-actions"><button class="btn primary" type="submit">Speichern</button></div>
       </form>
       <ul class="widget-list" id="widgetList"></ul>
       <div class="form-actions left"><button class="btn ghost danger" id="btnWidgetRevokeAll" type="button" hidden>Alle Widget-Zugänge widerrufen</button></div>
@@ -416,11 +420,6 @@
 
   <section class="set-pane" id="setPane-daten" data-tab="daten" role="tabpanel" aria-labelledby="setTab-daten" hidden>
     <article class="card settings-card">
-      <h3>Daten</h3>
-      <p class="hint" id="setData">–</p>
-    </article>
-
-    <article class="card settings-card">
       <h3>Sicherung &amp; Wiederherstellung</h3>
       <p class="hint" data-i18n-html="backupInfo">Die Sicherung enthält <b>alle Portfolios</b>, Transaktionen, Ticker-Einstellungen und die gespeicherte Kurshistorie – aber nicht dein Passwort. Bewahre die Datei sicher auf, sie enthält deine Finanzdaten.</p>
       <div class="form-actions left">
@@ -428,19 +427,19 @@
         <input type="file" class="file-input" id="restoreFile" accept=".json,application/json">
         <label class="btn ghost" for="restoreFile">Sicherung wiederherstellen …</label>
       </div>
-      <p class="hint" data-i18n-html="restoreInfo">Beim Wiederherstellen werden <b>alle aktuellen Daten ersetzt</b>. Nach einer Neuinstallation: Zugang einrichten, dann hier die Sicherung wählen.</p>
+      <p class="hint" data-i18n-html="restoreInfo">Beim Wiederherstellen werden <b>alle aktuellen Daten ersetzt</b>, der bisherige Stand wird vorher gesichert. Nach einer Neuinstallation: Zugang einrichten, dann hier die Sicherung wählen.</p>
+      <p class="hint" id="setData"></p>
     </article>
 
     <article class="card settings-card" id="autoBackupCard">
-      <h3>Automatische Sicherungen</h3>
+      <div class="set-card-head"><h3>Automatische Sicherungen</h3><span class="hint save-state" id="abState" role="status"></span></div>
       <p class="hint">Das Dashboard legt regelmässig eine Sicherung im Datenordner ab und behält die neuesten. Vor jeder Wiederherstellung sichert es zusätzlich den bisherigen Stand.</p>
       <form class="settings-form" id="formAutoBackup">
         <label class="field">Rhythmus<select name="mode" id="abMode">
           <option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="off">Aus</option></select></label>
         <label class="field">Behalten<input name="keep" id="abKeep" type="number" min="1" max="365" step="1" inputmode="numeric">
-          <span class="hint">Anzahl automatischer Sicherungen</span></label>
+          <span class="hint">Anzahl automatischer Sicherungen</span><span class="err" id="abErr" role="alert" hidden></span></label>
         <div class="form-actions left">
-          <button class="btn primary" type="submit">Speichern</button>
           <button class="btn ghost" type="button" id="btnAbRun">Jetzt sichern</button>
         </div>
       </form>
@@ -450,7 +449,7 @@
 
     <article class="card settings-card">
       <h3>Export für Excel &amp; Steuererklärung</h3>
-      <p class="hint" data-i18n-html="exportInfo">Exportiert nur die Transaktionen des <b>gerade offenen Portfolios</b> als CSV-Tabelle (Datum, Typ, Asset, Menge, Kurs, Gebühr, Betrag, Währung, Quelle). Praktisch zum Auswerten in Excel, für die Steuererklärung oder um ein einzelnes Portfolio in ein anderes Portfolio/Dashboard zu übernehmen – die Datei lässt sich über „CSV importieren“ wieder einlesen. Für eine vollständige Sicherung nimm „Sicherung herunterladen“.</p>
+      <p class="hint" data-i18n-html="exportInfo">Exportiert die Transaktionen des <b>gerade offenen Portfolios</b> als CSV-Tabelle, z.B. für Excel oder die Steuererklärung. Die Datei lässt sich über „Importieren“ wieder einlesen, ersetzt aber keine Sicherung.</p>
       <div class="form-actions left">
         <button class="btn ghost" id="btnExport">Transaktionen als CSV exportieren</button>
         <span class="active-chip" id="exportPf"></span>

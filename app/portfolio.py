@@ -483,6 +483,16 @@ def benchmark_ticker():
     return t if BENCH_RX.match(t) else ""
 
 
+def benchmark_state(con, ticker):
+    """Stand der Kurse des Vergleichsindex für die Einstellungen: "" (keiner), "ok", "error" oder "loading"."""
+    if not ticker:
+        return ""
+    if con.execute("SELECT 1 FROM prices WHERE ticker=? LIMIT 1", (ticker,)).fetchone():
+        return "ok"
+    m = con.execute("SELECT error FROM price_meta WHERE ticker=?", (ticker,)).fetchone()
+    return "error" if m and m[0] else "loading"
+
+
 def benchmark_series(start):
     """Vergleichsindex ab «start» (ISO-Datum) Tag für Tag in Basiswährung: dict(ticker, currency, error, start,
     values=[…]) – ein Wert pro Kalendertag bis heute (Lücken mit dem letzten Kurs). None ohne gewählten Index."""

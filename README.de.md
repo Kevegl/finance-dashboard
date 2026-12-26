@@ -375,7 +375,8 @@ Verlauf steht zudem die zeitgewichtete Rendite des gewählten Zeitraums (1M … 
 `URTH` (MSCI World) oder `CHSPI.SW` (SPI). Der Verlauf zeigt dann eine dritte Linie: was du hättest, wenn du dieselben
 Beträge an denselben Tagen in diesen Index investiert (und wieder entnommen) hättest – umgerechnet in deine
 Basiswährung. Die Rendite-Karte zeigt die Rendite des Index pro Jahr und insgesamt. Am besten einen thesaurierenden
-bzw. breiten ETF wählen; reine Indizes wie `^SSMI` enthalten keine Dividenden.
+bzw. breiten ETF wählen; reine Indizes wie `^SSMI` enthalten keine Dividenden. Ob es für den Ticker Kurse gibt, steht
+direkt am Feld.
 
 ## Nettovermögen
 
@@ -392,7 +393,8 @@ Das Dashboard legt **täglich** eine Sicherung im Datenordner ab (Unterordner `b
 `users/u<Nummer>-backups`) und behält die neuesten 14. Rhythmus (täglich, wöchentlich, aus) und Anzahl stellst du unter
 *Einstellungen → Daten → Automatische Sicherungen* ein; dort lassen sich die Sicherungen auch herunterladen, direkt
 wiederherstellen oder löschen, und *Jetzt sichern* legt sofort eine an. Vor jeder Wiederherstellung (auch aus einer
-hochgeladenen Datei) sichert das Dashboard den bisherigen Stand. Die Dateien sind komprimiertes JSON
+hochgeladenen Datei) sichert das Dashboard den bisherigen Stand. Eine kleinere Anzahl löscht die ältesten automatischen
+Sicherungen sofort, das Dashboard fragt vorher nach. Die Dateien sind komprimiertes JSON
 (`.json.gz`) im selben Format wie *Sicherung herunterladen*. Da sie auf demselben Gerät liegen, ersetzen sie keine
 Sicherung an einem anderen Ort (z.B. Proxmox-Backup des Containers oder ab und zu eine heruntergeladene Datei).
 
@@ -579,6 +581,8 @@ Die Einstellungen sind in Reiter gegliedert: *Allgemein* (Titel, Basiswährung, 
 Administrator), *iPhone-Widget*, *Daten* (Sicherung & Wiederherstellung, automatische Sicherungen, CSV-Export) und *Updates*. Ein Punkt am Reiter
 *Updates* zeigt eine neue Version an, ein roter Punkt an *Sicherheit* einen fehlenden Wiederherstellungscode. Jeder
 Reiter hat eine eigene Adresse (z.B. `#/einstellungen/updates`).
+Änderungen werden automatisch gespeichert (Stand oben in der Karte); nur Benutzername und Passwort haben einen
+Speichern-Knopf.
 
 ## Sprache & News-Ticker
 

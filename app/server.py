@@ -50,7 +50,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
 from prices import PRICE_INTERVALS, price_ttl, refresh_prices
 from news import portfolio_news
-from portfolio import benchmark_series, compute_summary
+from portfolio import benchmark_series, benchmark_state, compute_summary
 from widget import overview, set_hidden_portfolios, set_hidden_pots, widget_summary
 import backups
 import networth
@@ -655,6 +655,8 @@ class Handler(BaseHTTPRequestHandler):
     def _get_settings(self, path):
         with db_tx() as con:
             n_tx = con.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+            bench = get_setting("benchmark", "") or ""
+            bench_state = benchmark_state(con, bench)
         admin = current_uid() == 0
         return self._send(200, {"title": get_setting("title", "Portfolio"), "user": self.user, "base": config.BASE,
                                 "admin": admin, "registration": registration_open() if admin else None,
@@ -666,7 +668,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "price_interval": round(price_ttl() / 60), "price_intervals": PRICE_INTERVALS,
                                 "price_default": round(PRICE_TTL / 60),
                                 "lang": get_lang(), "news": get_setting("news", "1") == "1",
-                                "benchmark": get_setting("benchmark", "") or "",
+                                "benchmark": bench, "benchmark_state": bench_state,
                                 "local": {"data_dir": str(DATA_DIR), "version": APP_VERSION,
                                           "starter": local_starter()} if LOCAL and admin else None})
 

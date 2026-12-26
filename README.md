@@ -387,6 +387,7 @@ time-weighted return of the selected period (1M … Max) is shown as well.
 or `CHSPI.SW` (SPI). The chart then shows a third line: what you would have if you had invested (and withdrawn) the
 same amounts on the same days in this index – converted into your base currency. The returns card shows the index
 return per year and overall. Prefer an accumulating or broad ETF; plain indices such as `^SSMI` exclude dividends.
+The field itself tells you whether prices exist for the ticker.
 
 ## Net worth
 
@@ -402,6 +403,7 @@ The dashboard stores a backup in the data folder **every day** (subfolder `backu
 `users/u<number>-backups`) and keeps the newest 14. Set the frequency (daily, weekly, off) and the number under
 *Settings → Data → Automatic backups*; there you can also download, restore directly or delete backups, and *Back up
 now* creates one immediately. Before every restore (also from an uploaded file) the dashboard saves the current state.
+Lowering the number deletes the oldest automatic backups immediately; the dashboard asks first.
 The files are compressed JSON (`.json.gz`) in the same format as *Download backup*. As they live on the same device,
 they do not replace a backup elsewhere (e.g. a Proxmox backup of the container or a downloaded file now and then).
 
@@ -574,6 +576,7 @@ The settings are split into tabs: *General* (title, base currency, language, pri
 (account & password, two-factor sign-in, recovery code, sessions), *Users* (administrator only), *iPhone widget*,
 *Data* (backup & restore, automatic backups, CSV export) and *Updates*. A dot on the *Updates* tab marks a new version, a red dot on
 *Security* a missing recovery code. Each tab has its own address (e.g. `#/einstellungen/updates`).
+Changes are saved automatically (status at the top of the card); only user name and password have a save button.
 
 ## Language & news ticker
 

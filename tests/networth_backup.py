@@ -144,6 +144,7 @@ def main():
         assert call("/api/settings")["benchmark"] == "VT"
         start = date.fromisoformat(first) - timedelta(days=7)
         fake_prices(db, "VT", "USD", start, 100)
+        assert call("/api/settings")["benchmark_state"] == "ok"
         fake_prices(db, "USDCHF=X", "CHF", start, 0.9, 0.0)
         s = call("/api/summary")
         b = s["benchmark"]

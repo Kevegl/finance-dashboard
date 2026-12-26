@@ -310,20 +310,23 @@ const EN = {
   "Behalten": "Keep",
   "Anzahl automatischer Sicherungen": "Number of automatic backups",
   "Jetzt sichern": "Back up now",
+  // Einstellungen: Zugang und Widget
+  "Neuen Code erzeugen …": "Generate new code …",
+  "Zugang": "Access",
+  "Zeigt Gesamtwert, investiertes Geld, Gewinn, Verlauf und Portfolios auf dem Home-Screen.": "Shows total value, money invested, gain, history and portfolios on the Home Screen.",
+  "Der Zugang darf nur diese Zahlen lesen. Das iPhone muss das Dashboard erreichen (WLAN oder VPN).": "The access can only read these figures. The iPhone must reach the dashboard (Wi-Fi or VPN).",
 };
 
 const EN_HTML = {
-  "widget-hint": "Shows total value, money invested, gain, history and portfolios on the Home Screen. "
-    + "Copy the script into the <b>Scriptable</b> app and run it there once to sign in. "
-    + "The widget access can only read these figures and stays valid for as long as you set below. The iPhone must reach the dashboard (Wi-Fi or VPN).",
+  widgetSteps: "<li>Install the free <b>Scriptable</b> app on the iPhone.</li><li>Copy the script here and paste it into Scriptable as a new script.</li><li>Run the script once and sign in. Then add the widget to the Home Screen.</li>",
   authSetupHint: "<code>install.sh</code> shows the setup code at the end. It is also in the dashboard's log (<code>journalctl -u finance-dashboard</code> or <code>docker logs</code>) and in the file <code>setup-code.txt</code> in the data folder.",
   recNoCode: "No code any more? When running locally (program/Python) the only option is to start over: in the status window choose “Forgot password …” → “Start over” – this deletes all data. On a server or in Docker, run <code>python3 server.py --reset-password</code> (on the server).",
   updUnavailable: "Updates via the dashboard are only available if it was installed with <code>git clone</code>. See the README for instructions.",
   updDocker: "In Docker the dashboard is updated with a new image: <code>docker compose pull &amp;&amp; docker compose up -d</code> (or automatically with Watchtower). Your data in the volume is kept.",
   updHint: "The dashboard checks for a new version automatically every day. Nothing is installed until you click “Update now”. Your data stays unchanged; if the dashboard does not start after the update, the previous version is restored automatically.",
   backupInfo: "The backup contains <b>all portfolios</b>, transactions, ticker settings and the stored price history – but not your password. Keep the file safe, it contains your financial data.",
-  restoreInfo: "Restoring <b>replaces all current data</b>. After a reinstall: set up your login, then choose the backup here.",
-  exportInfo: "Exports only the transactions of the <b>currently open portfolio</b> as a CSV table (date, type, asset, quantity, price, fee, amount, currency, source). Handy for analysis in Excel, your tax return, or to move a single portfolio into another portfolio/dashboard – the file can be read back via “Import CSV”. For a complete backup use “Download backup”.",
+  restoreInfo: "Restoring <b>replaces all current data</b>; the current state is backed up first. After a reinstall: set up your login, then choose the backup here.",
+  exportInfo: "Exports the transactions of the <b>currently open portfolio</b> as a CSV table, e.g. for Excel or your tax return. The file can be read back via “Import”, but it does not replace a backup.",
 };
 
 /* Fehlermeldungen des Servers */

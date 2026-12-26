@@ -1755,6 +1755,7 @@ function applyRoute() {
   const settings = isSettingsRoute(), plan = location.hash === "#/vorsorge";
   $("#btnPlan").setAttribute("aria-pressed", plan); $("#btnSettings").setAttribute("aria-pressed", settings);
   const back = $("#dashView").hidden && !(settings || plan);
+  if (!settings && !$("#settingsView").hidden) flushSettings();   // offene Eingaben vor dem Verlassen speichern
   $("#dashView").hidden = settings || plan; $("#settingsView").hidden = !settings; $("#planView").hidden = !plan;
   $("#btnSettings").classList.toggle("active", settings);
   $("#btnPlan").classList.toggle("active", plan);
@@ -1781,6 +1782,36 @@ function showSetTab(name, focus) {
   if (isSettingsRoute() && location.hash !== want) history.replaceState(null, "", want);
   if (focus) tab.focus();
   tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  syncUpdGo(); syncTabFade();
+}
+/* Hinweis im Kopf, solange ein Update bereitliegt und ein anderer Reiter offen ist (am Handy liegt «Updates» ausserhalb) */
+function syncUpdGo() {
+  const st = (typeof upd !== "undefined" && upd.st) || {}, tab = $("#setTab-updates"), b = $("#setUpdGo");
+  b.hidden = !(st.available && st.behind > 0) || tab.hidden || tab.classList.contains("on");
+  if (!b.hidden) b.textContent = updSummary(st).head;
+}
+$("#setUpdGo").onclick = () => showSetTab("updates", true);
+/* Weicher Rand zeigt, dass es seitlich weitere Reiter gibt */
+function syncTabFade() {
+  const n = $("#setTabs"), rest = n.scrollWidth - n.clientWidth - n.scrollLeft;
+  n.classList.toggle("more-r", rest > 8); n.classList.toggle("more-l", n.scrollLeft > 8);
+}
+$("#setTabs").addEventListener("scroll", syncTabFade, { passive: true });
+window.addEventListener("resize", syncTabFade);
+/* Meldung zu einem Formular bzw. Feld: sichtbar, vorgelesen und am Feld markiert */
+function formErr(id, msg, field) {
+  const e = $(id), scope = e.closest("form");
+  if (scope) for (const x of scope.querySelectorAll(`[aria-describedby="${e.id}"]`)) { x.removeAttribute("aria-invalid"); x.removeAttribute("aria-describedby"); }
+  e.textContent = msg || ""; e.hidden = !msg;
+  if (msg && field) { field.setAttribute("aria-invalid", "true"); field.setAttribute("aria-describedby", e.id); }
+}
+/* Speicherstatus im Kartenkopf: "" = Ruhe, busy, ok, open (noch nicht gespeichert), err */
+function saveState(id, st) {
+  const el = $(id);
+  el.dataset.st = st;
+  el.textContent = { busy: L("Speichern …", "Saving …"), ok: L("Gespeichert ✓", "Saved ✓"), open: L("Noch nicht gespeichert", "Not saved yet"), err: L("Nicht gespeichert", "Not saved") }[st]
+    || (id === "#accState" ? "" : L("wird automatisch gespeichert", "saved automatically"));
+  el.classList.toggle("err", st === "err");
 }
 /* Reiter ohne sichtbare Karte ausblenden (z.B. «Benutzer» nur für Administratoren) */
 function syncSetTabs() {
@@ -1807,6 +1838,8 @@ async function loadSettings() {
     if (!state.portfolios.length) await loadPortfolios();
     renderPfList();
     const g = $("#formGeneral"), a = $("#formAccount");
+    const keepGen = gen.dirty || gen.busy;   // offene Eingaben nicht mit dem gespeicherten Stand überschreiben
+    if (!keepGen) {
     g.elements.title.value = s.title;
     $("#setBase").innerHTML = s.currencies.map((c) => `<option ${c === s.base ? "selected" : ""}>${c}</option>`).join("");
     const mins = [...(s.price_intervals || [])];
@@ -1815,7 +1848,11 @@ async function loadSettings() {
     $("#setLang").value = LANG;
     $("#setNews").checked = s.news !== false;
     $("#setBench").value = s.benchmark || "";
-    a.elements.username.value = s.user || ""; state.user = s.user || "";
+    saveState("#genState", $("#genState").dataset.st === "ok" ? "ok" : "");
+    renderBenchState(s);
+    }
+    if (!accDirty()) a.elements.username.value = s.user || "";
+    a.dataset.user = s.user || ""; saveState("#accState", accDirty() ? "open" : ""); state.user = s.user || "";
     $("#setSessions").textContent = L(`${s.sessions} aktive ${s.sessions === 1 ? "Sitzung" : "Sitzungen"} (angemeldete Browser/Geräte). Sitzungen laufen nach 30 Tagen ab.`,
       `${s.sessions} active ${s.sessions === 1 ? "session" : "sessions"} (signed-in browsers/devices). Sessions expire after 30 days.`);
     renderTotp(s);
@@ -1833,14 +1870,16 @@ async function loadSettings() {
     $("#localCard").hidden = !s.local;
     $("#widgetCard").hidden = !!s.local;          // lokal nur über 127.0.0.1 erreichbar: kein Widget möglich
     if (!s.local) { loadWidgets(); widgetScript().catch(() => {}); }
+    else state.widgetCount = 0;
     loadBackups();
     syncSetTabs();
     state.localStarter = s.local ? s.local.starter : null;
     if (s.local) $("#setLocal").textContent = L(
       `Läuft lokal auf diesem Computer (nur hier erreichbar) · Version ${s.local.version || "–"} · Daten in ${s.local.data_dir}`,
       `Running locally on this computer (reachable only here) · version ${s.local.version || "–"} · data in ${s.local.data_dir}`);
-    $("#setData").textContent = L(`${s.transactions} Transaktionen gespeichert · Verbindung ${s.https ? "verschlüsselt (HTTPS)" : "unverschlüsselt (HTTP)"}.`,
-      `${s.transactions} transactions stored · connection ${s.https ? "encrypted (HTTPS)" : "unencrypted (HTTP)"}.`);
+    $("#setData").textContent = L(`Zurzeit gespeichert: ${s.transactions} Transaktionen.`, `Currently stored: ${s.transactions} transactions.`);
+    $("#setConn").textContent = s.https ? L("Verbindung verschlüsselt (HTTPS).", "Connection encrypted (HTTPS).") : L("Verbindung unverschlüsselt (HTTP).", "Connection unencrypted (HTTP).");
+    state.recovery = !!s.recovery; $("#btnRecAsk").classList.toggle("primary", !s.recovery); $("#btnRecAsk").classList.toggle("ghost", !!s.recovery);
   } catch (e) { toast(e.message); }
 }
 /* Zwei-Faktor */
@@ -1850,15 +1889,34 @@ function renderTotp(s) {
     ? L("Eingeschaltet: Bei der Anmeldung wird zusätzlich ein Code aus der Authenticator-App verlangt.", "On: signing in additionally requires a code from your authenticator app.")
     : pending ? L("Einrichtung läuft – bestätige den Code, damit die Zwei-Faktor-Anmeldung aktiv wird.", "Setup in progress – confirm a code to activate two-factor sign-in.")
     : L("Ausgeschaltet. Optional: Schützt dein Konto zusätzlich mit einem Code aus einer Authenticator-App.", "Off. Optional: protects your account with a code from an authenticator app.");
-  $("#formTotpStart").hidden = on || pending; $("#formTotpConfirm").hidden = on || !pending; $("#formTotpOff").hidden = !on;
+  // Das Passwort wird erst nach dem Klick abgefragt
+  state.totpOn = on;
+  const open = !!state.totpOpen;
+  $("#totpAsk").hidden = open || pending; $("#btnTotpAsk").textContent = on ? L("Ausschalten …", "Switch off …") : L("Einschalten …", "Switch on …");
+  $("#formTotpStart").hidden = on || pending || !open; $("#formTotpConfirm").hidden = on || !pending; $("#formTotpOff").hidden = !on || !open;
 }
-function totpErr(id, m) { const e = $(id); e.textContent = m || ""; e.hidden = !m; }
+$("#btnTotpAsk").onclick = () => {
+  state.totpOpen = true; renderTotp({ totp: state.totpOn });
+  (state.totpOn ? $("#formTotpOff") : $("#formTotpStart")).elements.password.focus();
+};
+function showRecForm(open) { $("#recAsk").hidden = open; $("#formRecNew").hidden = !open; }
+$("#btnRecAsk").onclick = () => { showRecForm(true); $("#formRecNew").elements.password.focus(); };
+for (const b of document.querySelectorAll("[data-pwcancel]")) b.onclick = () => {
+  b.closest("form").reset();
+  if (b.dataset.pwcancel === "rec") { formErr("#recNewErr"); showRecForm(false); $("#btnRecAsk").focus(); return; }
+  formErr("#totpErr"); formErr("#totpErr3");
+  state.totpOpen = false; renderTotp({ totp: state.totpOn }); $("#btnTotpAsk").focus();
+};
+function totpErr(id, m) {
+  const f = $(id).closest("form").elements, k = f.code && (!f.password || /code/i.test(m || "")) ? f.code : f.password;
+  formErr(id, m, k); if (m) k.focus();
+}
 $("#formTotpStart").onsubmit = async (e) => {
   e.preventDefault(); const f = e.target; totpErr("#totpErr");
   if (!f.elements.password.value) return totpErr("#totpErr", L("Bitte das aktuelle Passwort eingeben.", "Please enter your current password."));
   try {
     const r = await api("/api/account/totp/start", { method: "POST", body: { password: f.elements.password.value } });
-    f.reset(); state.totpSetup = r;
+    f.reset(); state.totpSetup = r; state.totpOpen = false;
     $("#totpKey").textContent = r.secret.replace(/(.{4})/g, "$1 ").trim();
     $("#totpLink").href = r.uri;
     try { $("#totpQr").replaceChildren(QR.svg(r.uri, 184)); } catch { $("#totpQr").replaceChildren(); }
@@ -1880,16 +1938,17 @@ $("#formTotpOff").onsubmit = async (e) => {
   e.preventDefault(); const f = e.target; totpErr("#totpErr3");
   try {
     await api("/api/account/totp/disable", { method: "POST", body: { password: f.elements.password.value, code: f.elements.code.value } });
-    f.reset(); toast(L("Zwei-Faktor-Anmeldung ausgeschaltet", "Two-factor sign-in switched off")); loadSettings();
+    f.reset(); state.totpOpen = false; toast(L("Zwei-Faktor-Anmeldung ausgeschaltet", "Two-factor sign-in switched off")); loadSettings();
   } catch (ex) { totpErr("#totpErr3", ex.message); }
 };
 $("#formRecNew").onsubmit = async (e) => {
-  e.preventDefault(); const f = e.target, err = $("#recNewErr"); err.hidden = true;
-  if (!f.elements.password.value) { err.textContent = L("Bitte das aktuelle Passwort eingeben.", "Please enter your current password."); err.hidden = false; return; }
+  e.preventDefault(); const f = e.target, pw = f.elements.password; formErr("#recNewErr");
+  const fail = (m) => { formErr("#recNewErr", m, pw); pw.focus(); };
+  if (!pw.value) return fail(L("Bitte das aktuelle Passwort eingeben.", "Please enter your current password."));
   try {
     const r = await api("/api/account/recovery/new", { method: "POST", body: { password: f.elements.password.value } });
-    f.reset(); await showRecoveryCode(r.recovery_code); loadSettings();
-  } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+    f.reset(); showRecForm(false); await showRecoveryCode(r.recovery_code); loadSettings();
+  } catch (ex) { fail(ex.message); }
 };
 
 /* Anmeldeprotokoll */
@@ -1912,22 +1971,27 @@ async function loadWidgets() {
     const fmt = (ts) => new Date(ts * 1000).toLocaleString(LANG === "en" ? "en-GB" : "de-CH", { dateStyle: "medium", timeStyle: "short" });
     const day = (ts) => new Date(ts * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "de-CH", { dateStyle: "medium" });
     const list = $("#widgetList");
-    showWidgetDays(r.days);
+    state.widgetCount = r.tokens.length; wd.r = r;
+    if (document.activeElement !== $("#widgetDays")) showWidgetDays(r.days);
+    if (!$("#wdState").dataset.st) saveState("#wdState", "");
     list.innerHTML = r.tokens.map((w) => `<li data-id="${w.id}"><span class="ev">${esc(w.name || "Widget")}</span>
       <span class="t">${esc(w.expires == null ? L("unbegrenzt gültig", "valid indefinitely") : L(`gültig bis ${day(w.expires)}`, `valid until ${day(w.expires)}`))} · ${esc(w.last_used ? L(`zuletzt ${fmt(w.last_used)}`, `last used ${fmt(w.last_used)}`) : L("noch nicht abgerufen", "not used yet"))}</span>
       <button class="btn small ghost danger" type="button">${esc(L("Widerrufen", "Revoke"))}</button></li>`).join("")
       || `<li class="hint">${esc(L("Noch kein Widget angemeldet.", "No widget signed in yet."))}</li>`;
     $("#btnWidgetRevokeAll").hidden = r.tokens.length < 2;
     for (const li of list.querySelectorAll("li[data-id]")) {
-      li.querySelector("button").onclick = () => revokeWidget(Number(li.dataset.id));
+      li.querySelector("button").onclick = () => revokeWidget(Number(li.dataset.id), li.querySelector(".ev").textContent);
     }
   } catch (e) { /* optional */ }
 }
-async function revokeWidget(id) {
+async function revokeWidget(id, name) {
+  if (!(await confirmDialog(id === "all" ? L("Alle Widget-Zugänge widerrufen?", "Revoke all widget access?") : L(`Zugang von „${name}“ widerrufen?`, `Revoke access for “${name}”?`),
+    L("Das Widget zeigt danach keine Zahlen mehr, bis du dich darin neu anmeldest.", "The widget stops showing figures until you sign in there again."), L("Widerrufen", "Revoke")))) return;
   try { await api("/api/widget/tokens/delete", { method: "POST", body: { id } }); toast(L("Widget-Zugang widerrufen", "Widget access revoked")); loadWidgets(); }
   catch (e) { toast(e.message); }
 }
 $("#btnWidgetRevokeAll").onclick = () => revokeWidget("all");
+const wd = { r: null };
 // Gültigkeit neuer und bestehender Widget-Zugänge: Anzahl Tage oder unbegrenzt
 function showWidgetDays(days) {
   if (typeof days !== "number") return;
@@ -1941,21 +2005,28 @@ function syncWidgetDays() {
   $("#widgetDaysField").hidden = forever;
   $("#widgetDays").required = !forever;
 }
-$("#widgetMode").onchange = syncWidgetDays;
-$("#formWidgetDays").onsubmit = async (ev) => {
-  ev.preventDefault();
+$("#widgetMode").onchange = () => { syncWidgetDays(); saveWidgetDays(); };
+$("#widgetDays").onchange = () => saveWidgetDays();
+$("#formWidgetDays").onsubmit = (ev) => { ev.preventDefault(); $("#widgetDays").blur(); };
+async function saveWidgetDays() {
+  formErr("#wdErr");
   const forever = $("#widgetMode").value === "forever";
   const days = forever ? 0 : Number($("#widgetDays").value);
   if (!forever && !(Number.isInteger(days) && days >= 1 && days <= 3650)) {
-    return toast(L("Bitte eine ganze Zahl von 1 bis 3650 Tagen eingeben.", "Please enter a whole number from 1 to 3650 days."));
+    saveState("#wdState", "err");
+    return formErr("#wdErr", L("Bitte eine ganze Zahl von 1 bis 3650 Tagen eingeben.", "Please enter a whole number from 1 to 3650 days."), $("#widgetDays"));
   }
-  try {
-    await api("/api/widget/days", { method: "POST", body: { days } });
-    toast(forever ? L("Widget-Zugang gilt jetzt unbegrenzt", "Widget access is now unlimited")
-      : L(`Widget-Zugang gilt jetzt ${days} Tage`, `Widget access now lasts ${days} days`));
-    loadWidgets();
-  } catch (e) { toast(e.message); }
-};
+  // Gerechnet ab der Anmeldung: Eine kürzere Frist kann bestehende Zugänge sofort beenden
+  const now = Date.now() / 1000, out = forever ? 0 : ((wd.r && wd.r.tokens) || []).filter((t) => (t.created || 0) + days * 86400 < now).length;
+  if (out && !(await confirmDialog(L("Gültigkeit verkürzen?", "Shorten validity?"),
+    L(`Mit ${days} Tagen ${out === 1 ? "läuft 1 Widget-Zugang" : `laufen ${out} Widget-Zugänge`} sofort ab. ${out === 1 ? "Dieses Widget" : "Diese Widgets"} musst du danach neu anmelden.`,
+      `With ${days} days, ${out} widget access${out === 1 ? " expires" : "es expire"} immediately. You need to sign in there again.`), L("Verkürzen", "Shorten")))) {
+    showWidgetDays(wd.r.days); return saveState("#wdState", "");
+  }
+  saveState("#wdState", "busy");
+  try { await api("/api/widget/days", { method: "POST", body: { days } }); saveState("#wdState", "ok"); loadWidgets(); }
+  catch (e) { saveState("#wdState", "err"); toast(e.message); }
+}
 // Skript vorab laden: Safari erlaubt das Kopieren nur direkt im Klick, nicht erst nach einem Netzwerkabruf
 async function widgetScript() {
   if (state.widgetScript) return state.widgetScript;
@@ -2023,46 +2094,101 @@ function intervalText(m) {
 }
 $("#btnSettings").onclick = () => {
   if (isSettingsRoute()) { location.hash = ""; return; }
-  location.hash = $("#updDot").hidden ? SET_ROUTE : SET_ROUTE + "/updates";   // Punkt = Update verfügbar
+  location.hash = SET_ROUTE;   // zuletzt benutzter Reiter; auf ein Update weist der Knopf im Kopf hin
 };
 $("#btnBack").onclick = () => { location.hash = ""; };
 $("#btnPlan").onclick = () => { location.hash = location.hash === "#/vorsorge" ? "" : "#/vorsorge"; };
-$("#formGeneral").onsubmit = async (e) => {
-  e.preventDefault();
+/* Allgemein: jede Änderung wird sofort gespeichert – Auswahl und Schalter direkt, Textfelder beim Verlassen des Feldes */
+const gen = { dirty: false, busy: false, again: false, t: null, poll: 0 };
+const BENCH_RX = /^[A-Za-z0-9^][A-Za-z0-9.^=-]{0,23}$/;   // wie im Server (validate.py)
+async function saveGeneral() {
+  clearTimeout(gen.t);
+  if (gen.busy) { gen.again = true; return; }
+  const f = $("#formGeneral"), el = f.elements, bench = el.benchmark.value.trim(), badBench = !!bench && !BENCH_RX.test(bench);
+  formErr("#benchErr", badBench ? L("Kein gültiger Ticker, z.B. VT oder CHSPI.SW. Der bisherige Index bleibt.", "Not a valid ticker, e.g. VT or CHSPI.SW. The previous index stays.") : "", el.benchmark);
+  if (badBench) $("#benchState").textContent = "";
+  const old = state.summary?.benchmark?.ticker || "", oldNews = state.newsOn;
+  const body = { title: el.title.value, base: el.base.value, lang: el.lang.value, news: el.news.checked, price_interval: +el.interval.value || undefined };
+  if (!badBench) body.benchmark = bench;
+  gen.dirty = false; gen.busy = true; saveState("#genState", "busy");
+  let r;
+  try { r = await api("/api/settings", { method: "POST", body }); }
+  catch (ex) { gen.dirty = true; saveState("#genState", "err"); toast(L("Nicht gespeichert: ", "Not saved: ") + ex.message, 6000); }
+  gen.busy = false;
+  if (gen.again) { gen.again = false; return saveGeneral(); }
+  if (!r) return;
+  if (!gen.dirty) { el.title.value = r.title; saveState("#genState", badBench ? "err" : "ok"); }   // leerer Titel wird «Portfolio»
+  $("#title").textContent = r.title; document.title = r.title;
+  if (state.summary) state.summary.title = r.title;
+  state.newsOn = r.news;
+  if (r.lang !== LANG) { applyLanguage(r.lang); loadNews(true); }
+  else if (!r.news) $("#news").hidden = true;
+  else if (r.news !== oldNews) loadNews(true);
+  const benchNew = r.benchmark !== old && !badBench;
+  if (benchNew && r.benchmark) pollBench(r.benchmark); else if (!r.benchmark) renderBenchState({});
+  if (r.base_changed) toast(L(`Basiswährung ${r.base} – Wechselkurse werden geladen …`, `Base currency ${r.base} – loading exchange rates …`), 4000);
   try {
-    const el = e.target.elements;
-    const bench = el.benchmark.value.trim();
-    const r = await api("/api/settings", { method: "POST", body: { title: el.title.value, base: el.base.value, lang: el.lang.value, news: el.news.checked, benchmark: bench, price_interval: +el.interval.value || undefined } });
-    const benchNew = bench && bench !== (state.summary?.benchmark?.ticker || "");
-    $("#title").textContent = r.title; document.title = r.title;
-    if (state.summary) state.summary.title = r.title;
-    state.newsOn = r.news;
-    if (r.lang !== LANG) { applyLanguage(r.lang); loadNews(true); }
-    else if (!r.news) $("#news").hidden = true;
-    else loadNews(true);
-    toast(r.base_changed ? L(`Basiswährung ${r.base} – Wechselkurse werden geladen …`, `Base currency ${r.base} – loading exchange rates …`) : L("Gespeichert", "Saved"), 4000);
-    if (r.base_changed || benchNew) { await load(); setTimeout(() => load().catch(() => {}), 8000); }
-    else if (!bench && state.summary?.benchmark) await load();
+    if (r.base_changed || (benchNew && r.benchmark)) { await load(); setTimeout(() => load().catch(() => {}), 8000); }
+    else if (benchNew) await load();
   } catch (ex) { toast(ex.message); }
-};
+}
+/* Ergebnis zum Vergleichsindex am Feld: Kurse gefunden, noch unterwegs oder nicht gefunden */
+function renderBenchState(s) {
+  const t = s.benchmark || "", st = s.benchmark_state;
+  $("#benchState").textContent = !t || st === "error" ? "" : st === "ok" ? L(`Kurse für ${t} gefunden ✓`, `Prices found for ${t} ✓`) : L(`Kurse für ${t} werden geladen …`, `Loading prices for ${t} …`);
+  formErr("#benchErr", t && st === "error" ? L(`Keine Kurse für «${t}» gefunden. Bitte den Ticker prüfen oder es später erneut versuchen.`, `No prices found for “${t}”. Please check the ticker or try again later.`) : "", $("#setBench"));
+}
+async function pollBench(t) {
+  const n = ++gen.poll;
+  renderBenchState({ benchmark: t });
+  for (let i = 0; i < 12; i++) {
+    await new Promise((ok) => setTimeout(ok, 1500));
+    if (n !== gen.poll || $("#settingsView").hidden) return;
+    const s = await api("/api/settings").catch(() => null);
+    if (n !== gen.poll || gen.dirty || !s || s.benchmark !== t) return;
+    if (s.benchmark_state !== "loading") return renderBenchState(s);
+  }
+}
+$("#formGeneral").addEventListener("input", (e) => {
+  gen.dirty = true;
+  if (e.target.matches("input:not([type=checkbox])")) saveState("#genState", "open");
+});
+$("#formGeneral").addEventListener("change", (e) => {
+  gen.dirty = true; clearTimeout(gen.t);
+  gen.t = setTimeout(saveGeneral, e.target.tagName === "SELECT" ? 400 : 0);   // Pfeiltasten in Auswahlfeldern abwarten
+});
+$("#formGeneral").onsubmit = (e) => { e.preventDefault(); saveGeneral(); };
+function flushSettings() { if (gen.dirty) saveGeneral(); }
+
+function accDirty() {
+  const f = $("#formAccount"), el = f.elements;
+  return !!(el.current.value || el.new.value || el.new2.value || (f.dataset.user != null && el.username.value.trim() !== f.dataset.user));
+}
+$("#formAccount").addEventListener("input", () => saveState("#accState", accDirty() ? "open" : ""));
 $("#formAccount").onsubmit = async (e) => {
   e.preventDefault();
-  const f = e.target, err = $("#accErr");
-  const fail = (m) => { err.textContent = m; err.hidden = false; };
-  err.hidden = true;
+  const f = e.target;
+  const fail = (m, k) => { formErr("#accErr", m, k && f.elements[k]); if (k) f.elements[k].focus(); };
+  formErr("#accErr");
   const body = { username: f.elements.username.value.trim(), current: f.elements.current.value, new: f.elements.new.value };
-  if (!body.current) return fail(L("Bitte das aktuelle Passwort eingeben.", "Please enter your current password."));
-  if (body.new && body.new.length < 8) return fail(L("Das neue Passwort muss mindestens 8 Zeichen lang sein.", "The new password must be at least 8 characters long."));
-  if (body.new !== f.elements.new2.value) return fail(L("Die neuen Passwörter stimmen nicht überein.", "The new passwords do not match."));
+  if (!body.current) return fail(L("Bitte das aktuelle Passwort eingeben.", "Please enter your current password."), "current");
+  if (body.new && body.new.length < 8) return fail(L("Das neue Passwort muss mindestens 8 Zeichen lang sein.", "The new password must be at least 8 characters long."), "new");
+  if (body.new !== f.elements.new2.value) return fail(L("Die neuen Passwörter stimmen nicht überein.", "The new passwords do not match."), "new2");
   try {
     await api("/api/account/password", { method: "POST", body });
     for (const k of ["current", "new", "new2"]) f.elements[k].value = "";
+    delete f.dataset.user;
     toast(body.new ? L("Passwort geändert – andere Geräte wurden abgemeldet", "Password changed – other devices were signed out") : L("Gespeichert", "Saved"));
     loadSettings();
-  } catch (ex) { fail(ex.message); }
+  } catch (ex) { fail(ex.message, /aktuell|current/i.test(ex.message) ? "current" : ""); }
 };
 $("#btnExport").onclick = () => download(`/api/export.csv?p=${state.pid}`, "transaktionen.csv").catch((e) => toast(e.message));
 $("#btnLogoutOthers").onclick = async () => {
+  const w = state.widgetCount || 0;
+  if (!(await confirmDialog(L("Alle anderen Geräte abmelden?", "Sign out all other devices?"),
+    L("Alle anderen Browser und Geräte müssen sich neu anmelden. Dieses Gerät bleibt angemeldet.", "All other browsers and devices need to sign in again. This device stays signed in.")
+    + (w ? L(` Auch ${w === 1 ? "das iPhone-Widget verliert" : `die ${w} iPhone-Widgets verlieren`} den Zugang.`, ` ${w === 1 ? "The iPhone widget also loses" : `The ${w} iPhone widgets also lose`} access.`) : ""),
+    L("Andere abmelden", "Sign out others")))) return;
   try { await api("/api/account/logout-others", { method: "POST" }); toast(L("Andere Geräte abgemeldet", "Other devices signed out")); loadSettings(); }
   catch (e) { toast(e.message); }
 };
@@ -2077,7 +2203,7 @@ $("#btnQuit").onclick = async () => {
   if (!(await confirmDialog(L("Dashboard beenden?", "Quit the dashboard?"),
     L("Das Programm auf diesem Computer wird beendet. Deine Daten sind gespeichert. Zum erneuten Öffnen das Startprogramm ausführen.",
       "The program on this computer will be closed. Your data is saved. Run the start program to open it again."),
-    L("Beenden", "Quit")))) return;
+    L("Beenden", "Quit"), false))) return;
   try {
     await api("/api/local/quit", { method: "POST" });
     for (const d of document.querySelectorAll("dialog[open]")) d.close();
@@ -2202,7 +2328,7 @@ function renamePortfolioInline(btn, pid) {
   btn.replaceWith(input); input.focus(); input.select();
   $("#pfTabs")._html = null;   // Tabs nach dem Umbenennen sicher neu aufbauen
   let done = false;
-  const finish = async (save) => {
+  const finish = async (save, key) => {
     if (done) return; done = true;
     const name = input.value.trim();
     if (save && name && name !== p.name) {
@@ -2211,14 +2337,19 @@ function renamePortfolioInline(btn, pid) {
     }
     renderTabs();
     if (!$("#settingsView").hidden) renderPfList();
+    if (!key) return;   // per Tastatur beendet: Fokus zurück an den Ausgangspunkt
+    const back = $("#settingsView").hidden ? $(`#pfTabs [data-pid="${pid}"]`) : $(`#pfList [data-pid="${pid}"] [data-act="rename"]`);
+    if (back) back.focus();
   };
-  input.onkeydown = (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); };
+  input.onkeydown = (e) => { if (e.key === "Enter") finish(true, true); if (e.key === "Escape") finish(false, true); };
   input.onblur = () => finish(true);
 }
-function confirmDialog(title, text, okLabel = L("Löschen", "Delete")) {
+/* danger = roter Knopf: nur, wenn etwas verloren geht */
+function confirmDialog(title, text, okLabel = L("Löschen", "Delete"), danger = true) {
   return new Promise((resolve) => {
     const d = $("#dlgConfirm");
     $("#cfTitle").textContent = title; $("#cfText").textContent = text; $("#cfOk").textContent = okLabel;
+    $("#cfOk").className = `btn ${danger ? "danger-solid" : "primary"}`;
     $("#cfCancel").textContent = L("Abbrechen", "Cancel");
     const done = (v) => { d.close(); resolve(v); };
     $("#cfOk").onclick = () => done(true);
@@ -2248,7 +2379,8 @@ async function deletePortfolio(pid) {
   } catch (e) { toast(e.message); }
 }
 function renderPfList() {
-  const list = $("#pfList");
+  const list = $("#pfList"), act = list.contains(document.activeElement) ? document.activeElement : null;
+  const focusAt = act && act.dataset.act ? `[data-pid="${act.closest(".pf-row").dataset.pid}"] [data-act="${act.dataset.act}"]` : "";
   const cur = state.portfolios.find((p) => p.id === state.pid);
   $("#setActivePf").innerHTML = cur ? `${L("Geöffnetes Portfolio", "Open portfolio")}: <span class="active-chip">${esc(cur.name)}</span>` : "";
   $("#exportPf").innerHTML = cur ? `Portfolio: <b>${esc(cur.name)}</b>` : "";
@@ -2273,6 +2405,7 @@ function renderPfList() {
     const open = row.querySelector('[data-act="open"]');
     if (open) open.onclick = async () => { await switchPortfolio(pid); renderPfList(); toast(L("Portfolio gewechselt", "Portfolio switched")); };
   }
+  if (focusAt) { const el = list.querySelector(focusAt); if (el) el.focus(); }
 }
 $("#formPfAdd").onsubmit = async (e) => {
   e.preventDefault();
@@ -2300,7 +2433,7 @@ $("#restoreFile").onchange = async (e) => {
   const nTx = (data.transactions || []).length, nPf = (data.portfolios || []).length;
   const when = data.created ? new Date(data.created).toLocaleString(LOCALE) : L("unbekannt", "unknown");
   if (!(await confirmDialog(L(`Sicherung vom ${when} wiederherstellen?`, `Restore backup from ${when}?`),
-    L(`${nPf} Portfolios, ${nTx} Transaktionen. Alle aktuellen Daten werden dabei ersetzt.`, `${nPf} portfolios, ${nTx} transactions. All current data will be replaced.`),
+    L(`${nPf} Portfolios, ${nTx} Transaktionen. Alle aktuellen Daten werden dabei ersetzt. Der bisherige Stand wird vorher als Sicherung abgelegt.`, `${nPf} portfolios, ${nTx} transactions. All current data will be replaced. The current state is saved as a backup first.`),
     L("Wiederherstellen", "Restore")))) return;
   try {
     const r = await api("/api/restore", { method: "POST", body: { backup: data } });
@@ -2313,23 +2446,31 @@ $("#restoreFile").onchange = async (e) => {
 /* ---------- Automatische Sicherungen ---------- */
 const abReason = (r) => ({ auto: L("automatisch", "automatic"), manuell: L("manuell", "manual"), "vor-wiederherstellung": L("vor Wiederherstellung", "before restore") }[r] || r);
 const fileSize = (b) => (b >= 1048576 ? `${num(b / 1048576, 1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+const AB_SHOWN = 3;
+const ab = { r: null, all: false };
+const abWhen = (b) => { const t = b.name.match(/_(\d{6})_/)?.[1] || ""; return `${dateCH(b.date)}${t ? ` ${t.slice(0, 2)}:${t.slice(2, 4)}` : ""}`; };
 function renderBackups(r) {
-  const f = $("#formAutoBackup");
-  f.elements.mode.value = r.mode; f.elements.keep.value = r.keep;
-  const when = (b) => { const t = b.name.match(/_(\d{6})_/)?.[1] || ""; return `${dateCH(b.date)} ${t.slice(0, 2)}:${t.slice(2, 4)}`; };
-  $("#abList").innerHTML = r.backups.length ? `<div class="table-wrap ab-wrap"><table class="table"><tbody>${r.backups.map((b) => `<tr>
-      <td>${when(b)}<small class="sub">${abReason(b.reason)} · ${fileSize(b.size)}</small></td>
-      <td class="num"><div class="ab-act"><button class="btn small ghost" data-abdl="${esc(b.name)}">${L("Herunterladen", "Download")}</button>
-        <button class="btn small ghost" data-abrs="${esc(b.name)}">${L("Wiederherstellen", "Restore")}</button>
-        <button class="btn icon small" data-abdel="${esc(b.name)}" title="${L("Sicherung löschen", "Delete backup")}" aria-label="${L("Sicherung löschen", "Delete backup")}">✕</button></div></td></tr>`).join("")}</tbody></table></div>`
+  const f = $("#formAutoBackup"), when = abWhen;
+  ab.r = r;
+  f.elements.mode.value = r.mode;
+  if (document.activeElement !== f.elements.keep) f.elements.keep.value = r.keep;
+  if (!$("#abState").dataset.st) saveState("#abState", "");
+  const shown = ab.all ? r.backups : r.backups.slice(0, AB_SHOWN), more = r.backups.length > AB_SHOWN;
+  $("#abList").innerHTML = r.backups.length ? `<ul class="ab-rows">${shown.map((b) => `<li>
+      <span>${when(b)}<small class="sub">${abReason(b.reason)} · ${fileSize(b.size)}</small></span>
+      <span class="ab-act"><button type="button" class="btn small ghost" data-abdl="${esc(b.name)}" aria-label="${L("Herunterladen", "Download")}: ${when(b)}">${L("Herunterladen", "Download")}</button>
+        <button type="button" class="btn small ghost" data-abrs="${esc(b.name)}" aria-label="${L("Wiederherstellen", "Restore")}: ${when(b)}">${L("Wiederherstellen", "Restore")}</button>
+        <button type="button" class="btn icon small" data-abdel="${esc(b.name)}" title="${L("Sicherung löschen", "Delete backup")}" aria-label="${L("Sicherung löschen", "Delete backup")}: ${when(b)}">✕</button></span></li>`).join("")}</ul>
+      ${more ? `<button type="button" class="btn small ghost" id="abAll" aria-expanded="${ab.all}">${ab.all ? L("Weniger anzeigen", "Show fewer") : L(`Alle ${r.backups.length} Sicherungen anzeigen`, `Show all ${r.backups.length} backups`)}</button>` : ""}`
     : `<p class="hint">${r.mode === "off" ? L("Automatische Sicherungen sind ausgeschaltet.", "Automatic backups are turned off.")
       : L("Noch keine Sicherung – die erste entsteht automatisch innerhalb der nächsten Stunden, sobald Daten vorhanden sind.", "No backup yet – the first one is created automatically within the next few hours once there is data.")}</p>`;
+  if ($("#abAll")) $("#abAll").onclick = () => { ab.all = !ab.all; renderBackups(ab.r); $("#abAll").focus(); };
   $("#abFolder").textContent = L(`Ordner: ${r.folder}`, `Folder: ${r.folder}`);
   for (const b of $("#abList").querySelectorAll("[data-abdl]"))
     b.onclick = () => download("/api/backups/download?name=" + encodeURIComponent(b.dataset.abdl), b.dataset.abdl.replace(/\.gz$/, "")).catch((e) => toast(e.message));
   for (const b of $("#abList").querySelectorAll("[data-abrs]")) b.onclick = () => restoreAutoBackup(r.backups.find((x) => x.name === b.dataset.abrs));
   for (const b of $("#abList").querySelectorAll("[data-abdel]")) b.onclick = async () => {
-    if (!(await confirmDialog(L("Sicherung löschen?", "Delete backup?"), L("Die Datei wird endgültig gelöscht.", "The file will be deleted permanently.")))) return;
+    if (!(await confirmDialog(L(`Sicherung vom ${when(r.backups.find((x) => x.name === b.dataset.abdel))} löschen?`, `Delete backup from ${when(r.backups.find((x) => x.name === b.dataset.abdel))}?`), L("Die Datei wird endgültig gelöscht.", "The file will be deleted permanently.")))) return;
     abCall("/api/backups/delete", { name: b.dataset.abdel });
   };
 }
@@ -2341,7 +2482,7 @@ async function abCall(path, body) {
 }
 async function restoreAutoBackup(b) {
   if (!b) return;
-  if (!(await confirmDialog(L(`Sicherung vom ${dateCH(b.date)} wiederherstellen?`, `Restore backup from ${dateCH(b.date)}?`),
+  if (!(await confirmDialog(L(`Sicherung vom ${abWhen(b)} wiederherstellen?`, `Restore backup from ${abWhen(b)}?`),
     L("Alle aktuellen Daten werden ersetzt. Der bisherige Stand wird vorher als Sicherung abgelegt.", "All current data will be replaced. The current state is saved as a backup first."),
     L("Wiederherstellen", "Restore")))) return;
   const r = await abCall("/api/backups/restore", { name: b.name });
@@ -2350,11 +2491,25 @@ async function restoreAutoBackup(b) {
   toast(L(`Wiederhergestellt: ${r.counts.portfolios} Portfolios, ${r.counts.transactions} Transaktionen`, `Restored: ${r.counts.portfolios} portfolios, ${r.counts.transactions} transactions`), 5000);
   await load(); loadSettings();
 }
-$("#formAutoBackup").onsubmit = async (e) => {
-  e.preventDefault();
-  const el = e.target.elements;
-  if (await abCall("/api/backups/settings", { mode: el.mode.value, keep: Number(el.keep.value) })) toast(L("Gespeichert", "Saved"));
-};
+async function saveBackupCfg() {
+  const el = $("#formAutoBackup").elements, keep = Number(el.keep.value);
+  formErr("#abErr");
+  if (!(Number.isInteger(keep) && keep >= 1 && keep <= 365)) {
+    saveState("#abState", "err");
+    return formErr("#abErr", L("Bitte eine ganze Zahl von 1 bis 365 eingeben.", "Please enter a whole number from 1 to 365."), el.keep);
+  }
+  // Der Server löscht überzählige automatische Sicherungen sofort – vorher nachfragen
+  const autos = ((ab.r && ab.r.backups) || []).filter((b) => b.reason === "auto").length, gone = autos - keep;
+  if (gone > 0 && !(await confirmDialog(L(gone === 1 ? "Älteste Sicherung löschen?" : `${gone} älteste Sicherungen löschen?`, gone === 1 ? "Delete the oldest backup?" : `Delete the ${gone} oldest backups?`),
+    L(`Du behältst nur noch ${keep} von ${autos} automatischen Sicherungen. Die übrigen werden sofort und endgültig gelöscht.`,
+      `You keep only ${keep} of ${autos} automatic backups. The others are deleted immediately and permanently.`)))) {
+    el.keep.value = ab.r.keep; return saveState("#abState", "");
+  }
+  saveState("#abState", "busy");
+  saveState("#abState", (await abCall("/api/backups/settings", { mode: el.mode.value, keep })) ? "ok" : "err");
+}
+$("#abMode").onchange = $("#abKeep").onchange = () => saveBackupCfg();
+$("#formAutoBackup").onsubmit = (e) => { e.preventDefault(); $("#abKeep").blur(); };
 $("#btnAbRun").onclick = async () => { if (await abCall("/api/backups/run", {})) toast(L("Sicherung angelegt", "Backup created")); };
 $("#btnNetSettings").onclick = () => openNet();
 
@@ -2397,6 +2552,7 @@ function renderUpdate() {
   const st = upd.st || {};
   $("#updDot").hidden = $("#setTabDot-updates").hidden = !(st.available && st.behind > 0);
   if (!$("#settingsView") || $("#settingsView").hidden) return;
+  syncUpdGo();
   $("#updUnavailable").hidden = st.available !== false;
   $("#updBody").hidden = !st.available;
   if (!st.available) return;
@@ -2476,14 +2632,14 @@ $("#btnUpdInstall").onclick = async () => {
     (() => { const u = updSummary(st); return u.head.replace(/ (verfügbar|available)$/, "") + (u.sub ? ` (${u.sub})` : "") + ". "; })()
       + L("Das Dashboard ist während des Updates kurz nicht erreichbar (meist unter einer Minute). Deine Daten bleiben unverändert.",
         "The dashboard will be briefly unavailable during the update (usually under a minute). Your data stays unchanged."),
-    L("Aktualisieren", "Update")))) return;
+    L("Aktualisieren", "Update"), false))) return;
   updRequest("update");
 };
 $("#btnUpdRollback").onclick = async () => {
   const p = (upd.st || {}).previous || {};
   if (!(await confirmDialog(L("Vorherige Version wiederherstellen?", "Restore previous version?"),
     L(`Zurück zu ${p.short}: ${p.subject}. Deine Daten bleiben unverändert.`, `Back to ${p.short}: ${p.subject}. Your data stays unchanged.`),
-    L("Wiederherstellen", "Restore")))) return;
+    L("Wiederherstellen", "Restore"), false))) return;
   updRequest("rollback");
 };
 

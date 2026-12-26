@@ -25,6 +25,15 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   *Spartipps & Vorsorge* das und schreibt «Beispiel» statt «Bei dir». *Stimmen so* übernimmt sie als eigene Werte.
 - **Profil:** Beträge mit Tausendertrennung (85'000), Hinweis direkt am Feld bei unmöglichen Werten, Anzeige
   *Gespeichert* bzw. eine bleibende Meldung mit *Erneut speichern*. Fachbegriffe sind kurz erklärt.
+- **Einstellungen speichern automatisch:** *Allgemein*, Widget-Gültigkeit und automatische Sicherungen brauchen keinen
+  Knopf *Speichern* mehr; der Stand steht oben in der Karte. Beim Verlassen der Seite geht nichts mehr verloren.
+  Benutzername und Passwort werden weiterhin von Hand gespeichert.
+- **Rückfrage vor dem Verlust:** Weniger Sicherungen behalten, Widget-Zugänge widerrufen oder verkürzen und alle anderen
+  Geräte abmelden fragt jetzt nach und nennt die Folgen.
+- **Einstellungen aufgeräumt:** Passwort für Zwei-Faktor und Wiederherstellungscode erst nach dem Klick, Widget-Anleitung
+  in drei Schritten, zuerst die drei neusten Sicherungen, am Handy ohne seitliches Wischen. Das Zahnrad öffnet den
+  zuletzt benutzten Reiter, auf ein Update weist ein Knopf im Kopf hin.
+- **Vergleichsindex:** Direkt am Feld steht, ob es für den Ticker Kurse gibt.
 - **Tipps:** Abgehakte Tipps bleiben bis zum nächsten Wechsel an ihrem Platz und lassen sich so gleich zurücknehmen.
 
 ### Behoben
