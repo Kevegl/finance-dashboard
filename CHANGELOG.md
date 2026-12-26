@@ -19,9 +19,20 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Diagramm für den Gemeindevergleich. Details, seltene Angaben und Steuerfuss-Daten sind eingeklappt, von den Tipps
   erscheinen zuerst die sechs mit der grössten Wirkung.
 - **FIRE & Pension auf einen Blick:** Oben steht die Antwort, ob das Geld beim gewählten Ausstiegsalter reicht. Das Alter
-  lässt sich mit einem Regler verschieben, der Vermögensverlauf passt sich sofort an.
+  lässt sich mit einem Regler verschieben, der Vermögensverlauf passt sich sofort an. Direkt darunter steht, was nicht
+  eingerechnet ist.
+- **Beispielwerte sind gekennzeichnet:** Solange im Profil Vorgaben stehen (z.B. Einkommen, Alter, Ausgaben), sagt
+  *Spartipps & Vorsorge* das und schreibt «Beispiel» statt «Bei dir». *Stimmen so* übernimmt sie als eigene Werte.
+- **Profil:** Beträge mit Tausendertrennung (85'000), Hinweis direkt am Feld bei unmöglichen Werten, Anzeige
+  *Gespeichert* bzw. eine bleibende Meldung mit *Erneut speichern*. Fachbegriffe sind kurz erklärt.
+- **Tipps:** Abgehakte Tipps bleiben bis zum nächsten Wechsel an ihrem Platz und lassen sich so gleich zurücknehmen.
 
 ### Behoben
+- **FIRE-Rechnung:** Vor 60 zählte das gesperrte Säule-3a-Guthaben mit. Das früheste Ausstiegsalter konnte dadurch zu
+  tief ausfallen. Jetzt muss bis 60 das freie Vermögen allein reichen.
+- **3a-Frist:** Vom 21. bis 31. Dezember zeigte die Fristenliste schon das nächste Jahr. Jetzt steht die Frist bis zum
+  31. Dezember zuoberst.
+- Beim Abhaken eines Tipps und beim Wechsel der Gemeinde geht der Tastaturfokus nicht mehr verloren.
 - **Steuerfüsse:** Der automatische Abruf schlug mit «Unerwartetes Format der Steuerfuss-Daten» fehl, weil das
   Statistische Amt eine Spalte umbenannt hat.
 - Gemeinden, die für ein neues Steuerjahr noch keinen Steuerfuss beschlossen haben, bleiben mit dem letzten

@@ -57,6 +57,9 @@ def main():
         code = (data / "setup-code.txt").read_text(encoding="ascii").strip()   # Einrichtungscode des Servers
         call("/api/setup", {"username": USER, "password": PASSWORD, "lang": "de", "setup_code": code})
         call("/api/settings", {"title": "Mein Portfolio", "base": "CHF", "lang": "de", "news": False, "benchmark": "VT"})
+        # Erfundenes Vorsorge-Profil, als eigene Werte bestätigt (sonst zeigt die Ansicht den Hinweis «Beispielwerte»)
+        prof = {"income": 92000, "muni": 119, "age": 36, "spend": 58000, "save": 24000, "ahv": 28000, "pkRente": 19000}
+        call("/api/plan", {**prof, "own": {k: True for k in prof}})
         pf = call("/api/portfolios")[0]
         call("/api/portfolios/rename", {"id": pf["id"], "name": "Depot"})
         for f in ("ibkr_activity_statement.csv", "relai_beispiel.csv", "relai_deutsch.csv", "generisch_beispiel.csv"):

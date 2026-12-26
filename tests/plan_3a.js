@@ -19,7 +19,7 @@ const ctx = {
 vm.createContext(ctx);
 // const/let auf oberster Ebene sind keine Eigenschaften des Kontexts -> für den Test herausreichen
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", "static", "plan.js"), "utf8")
-  + "\n;globalThis.T = { plan, PLAN_DEFAULTS, get CHV() { return CHV; } };", ctx);
+  + "\n;globalThis.T = { plan, PLAN_DEFAULTS, isExample, fieldOk, get CHV() { return CHV; } };", ctx);
 const X = ctx.T;
 
 let n = 0;
@@ -137,4 +137,36 @@ near(sum(p.first), 258, 0.01, "saldiertes Konto: Empfehlung nur bis zum Maximum"
 p = ctx.a3Plan(1, [acc("A", 1000, 2000)]);
 eq(p.restYear, 7258 - 2000, "ohne Angabe: Summe der offenen Konten");
 
-console.log(`3a-Ziel (plan.js): ${n} Prüfungen OK`);
+// --- FIRE: 3a bis 60 gesperrt, vorher muss das freie Vermögen allein reichen
+const fire = { ret: 0, save: 0, a3full: false, ahv: 0, pkRente: 0, spend: 20000 };
+profile(55, { ...fire, wealthFree: 60000, wealth3a: 2000000 });
+let f = ctx.simulate(55);
+eq([f.ok, f.broke, f.locked], [false, 57, true], "freies Geld geht vor 60 aus, 3a hilft noch nicht");
+near(f.left, 2000000, 0.01, "gesperrte 3a bleibt erhalten");
+profile(60, { ...fire, wealthFree: 60000, wealth3a: 2000000 });
+eq(ctx.simulate(60).ok, true, "ab 60 zählt die 3a mit");
+profile(55, { ...fire, wealthFree: 2000000, wealth3a: 60000 });
+eq(ctx.simulate(55).ok, true, "genug freies Vermögen: 3a-Sperre egal");
+profile(60, { ...fire, wealthFree: 30000, wealth3a: 0 });
+eq([ctx.simulate(60).ok, ctx.simulate(60).locked], [false, false], "ohne 3a: normal aufgebraucht");
+
+// --- Fristen: 3a-Frist bleibt bis zur Gutschrift am 31. Dezember stehen
+const dl = (m, d) => ctx.nextDeadlines(new RealDate(2026, m - 1, d, 12)).find((x) => x.m === 12);
+eq([dl(12, 20).days, dl(12, 20).dt.getDate()], [0, 20], "empfohlener Tag");
+eq([dl(12, 21).days, dl(12, 21).dt.getDate(), dl(12, 21).dt.getFullYear()], [10, 31, 2026], "danach bis Jahresende");
+eq(dl(12, 31).days, 0, "31. Dezember: heute");
+eq(ctx.nextDeadlines(new RealDate(2026, 11, 26, 12))[0].m, 12, "steht zuoberst");
+eq(dl(1, 1).dt.getDate(), 20, "im neuen Jahr wieder der 20. Dezember");
+
+// --- Eingaben: Beträge lesen, Grenzen, Beispielwerte
+for (const [t, v] of [["85'000", 85000], ["85’000", 85000], ["85 000", 85000], ["85.000", 85000], ["1,234,567", 1234567], ["1234,50", 1234.5], ["12.5", 12.5], ["", ""], ["-5", -5]])
+  eq(ctx.parseAmt(t), v, `Betrag «${t}»`);
+eq(["abc", "1-2", "12.3.4"].map((t) => Number.isNaN(ctx.parseAmt(t))), [true, true, true], "unlesbare Beträge");
+eq([200, "", 15, 16, 94, NaN].map((v) => X.fieldOk("age", v)), [false, false, false, true, true, false], "Alter: Grenzen und Pflicht");
+eq([X.fieldOk("swr", 0), X.fieldOk("ret", 400), X.fieldOk("income", -1), X.fieldOk("income", "")], [false, false, false, true], "übrige Grenzen");
+profile(35);
+eq([X.isExample("age"), X.isExample("income"), X.isExample("swr")], [true, true, false], "Vorgaben sind Beispielwerte");
+ctx.setOwn("age"); X.plan.P.income = 90000;
+eq([X.isExample("age"), X.isExample("income"), X.isExample("spend")], [false, false, true], "bestätigt oder geändert: eigene Werte");
+
+console.log(`3a-Ziel, FIRE und Eingaben (plan.js): ${n} Prüfungen OK`);

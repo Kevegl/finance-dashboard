@@ -507,9 +507,12 @@ The *Retirement* button at the top (or `#/vorsorge`) opens a dedicated view with
   municipality ranks among all municipalities of the canton.
 - **Multiple 3a accounts:** e.g. show or compare your own and your partner's account separately; per account you can
   set pension-fund affiliation, earned income and taxable income.
-- **FIRE & pension:** use the slider to pick the age you stop working and see at once whether your money lasts to 95,
+- **FIRE & pension:** use the slider to pick the age you stop working and see at once whether your money lasts to 95
+  (pillar 3a only counts from age 60),
   along with wealth by age (saving, bridge, pension), progress to your FIRE number, the earliest exit age and what you
   live on in retirement. AHV contributions as a non-employed person and the pension gap are under *All figures*. Wealth is taken from your portfolios (can be overridden).
+- **Example values:** as long as the profile still holds default values, the results are marked as an example. Enter your
+  own values or confirm them with *These are correct*.
 - **Tips & tricks:** about 45 tips on taxes, retirement provision, investing, everyday life, FIRE, retirement and
   upcoming law changes – with personal figures from your profile, to expand and tick off; the
   six with the biggest impact come first.

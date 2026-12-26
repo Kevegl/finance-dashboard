@@ -610,6 +610,17 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 /* Spartipps & Vorsorge */
 .plan .settings-head { justify-content: flex-start; }
 .plan-note { margin: 0; }
+.plan-hintbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0; }
+.plan-hintbar[hidden] { display: none; }
+.plan-hintbar p { flex: 1 1 320px; margin: 0; }
+.plan-hintbar p span { white-space: nowrap; }
+.plan-hintbar div { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-save-err { border-color: var(--down); }
+.plan-ex-tag { margin-left: 4px; font-weight: 500; color: var(--ink-2); }
+.plan-ex-tag::before { content: "· "; }
+.plan-empty > p { margin: 0 0 10px; }
+.plan .field .err:empty { display: none; }
+.plan input[aria-invalid="true"] { border-color: var(--down); }
 .plan-col { display: grid; gap: 20px; min-width: 0; }
 .plan-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
 .plan-forms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; align-items: start; }
@@ -686,6 +697,12 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 .plan-verdict.no > span { color: var(--down); background: color-mix(in srgb, var(--down) 12%, var(--surface)); }
 .plan-verdict h2 { font-size: 24px; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
 .plan-verdict p { margin: 4px 0 0; color: var(--ink-2); }
+@media (max-width: 560px) {
+  .plan-verdict { align-items: flex-start; gap: 12px; }
+  .plan-verdict > span { width: 36px; height: 36px; font-size: 18px; }
+  .plan-verdict h2 { font-size: 21px; }
+  .plan-verdict p { font-size: 14px; }
+}
 .plan-slider { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 12px; margin: 22px 0 18px; color: var(--ink-2); font-size: 14px; }
 .plan-slider output { font-size: 22px; font-weight: 600; color: var(--ink); }
 .plan-slider input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; accent-color: var(--accent); cursor: pointer; }

@@ -504,9 +504,12 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
   Ein Diagramm zeigt, wo deine Gemeinde unter allen Gemeinden des Kantons liegt.
 - **Mehrere 3a-Konten:** z.B. eigenes und Partner-Konto einzeln anzeigen oder vergleichen; pro Konto lassen sich
   PK-Anschluss, Erwerbseinkommen und steuerbares Einkommen festlegen.
-- **FIRE & Pension:** Mit dem Regler wählst du das Alter für den Ausstieg und siehst sofort, ob dein Geld bis 95 reicht,
+- **FIRE & Pension:** Mit dem Regler wählst du das Alter für den Ausstieg und siehst sofort, ob dein Geld bis 95 reicht
+  (die Säule 3a zählt erst ab 60),
   dazu den Vermögensverlauf (Sparen, Überbrücken, Rente), den Fortschritt zur FIRE-Zahl, das früheste Ausstiegsalter und
   wovon du im Alter lebst. AHV-Beiträge als Nichterwerbstätige und Rentenlücke stehen unter *Alle Zahlen*. Das Vermögen wird aus den Portfolios übernommen (überschreibbar).
+- **Beispielwerte:** Solange im Profil noch Vorgaben stehen, sind die Ergebnisse als Beispiel gekennzeichnet. Trage deine
+  Werte ein oder bestätige sie mit *Stimmen so*.
 - **Tipps & Tricks:** rund 45 Tipps zu Steuern, Vorsorge, Anlegen, Alltag, FIRE, Pensionierung und anstehenden
   Gesetzesänderungen – mit persönlichen Zahlen aus dem Profil, zum Aufklappen und Abhaken; zuerst
   erscheinen die sechs mit der grössten Wirkung.
