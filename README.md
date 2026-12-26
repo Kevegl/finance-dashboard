@@ -288,7 +288,7 @@ install it with one click. A dot on the gear icon shows that an update is availa
 On the `release` channel the check runs automatically as soon as the file [`release_signers`](release_signers) in the
 repository contains a public key:
 
-1. **Signing:** When a version is published, the release workflow adds a signed tag `signed/v1.2.3` next to `v1.2.3`,
+1. **Signing:** When a version is published, the workflow `sign.yml` adds a signed tag `signed/v1.2.3` next to `v1.2.3`,
    pointing to the same commit. Only GitHub knows the private key (secret `RELEASE_SIGNING_KEY`).
 2. **Distributing the key:** `install.sh` copies `release_signers` to `/etc/finance-dashboard/`. Nothing needs to be set
    up in the container. The first version containing a key is still accepted unchecked; from then on the check applies.
@@ -681,7 +681,7 @@ scripts and the Docker image.
    describe the changes and click *Publish release*.
    Alternatively in a terminal: `git tag -a v1.1.0 -m "Changes …" && git push origin v1.1.0`. The tag message becomes
    the release notes; the workflow creates the release itself. Once [signed updates](#signed-updates) are
-   set up, the workflow signs the version; with *Required reviewers* approve it first under *Actions* (*Review
+   set up, the workflow *Release signieren* signs the version; with *Required reviewers* approve it first under *Actions* (*Review
    deployments*). Until then the update service will not install it.
 3. The workflow `.github/workflows/release.yml` then builds automatically:
    - the Docker image `ghcr.io/kevegl/finance-dashboard:1.1.0` and `:latest`,
