@@ -442,7 +442,7 @@ every holding with quantity, price as of 31 December, tax value, income A (with 
   under *Not included* with a reason.
 - **Pillar 3a** is not part of your taxable assets: only the year's contributions are shown for the deduction.
 - **FTA price list:** download the full list (*Initial*, XML as ZIP) from
-  [ictax.admin.ch](https://www.ictax.admin.ch) and upload it. Tax values and income, including that of accumulating
+  [ICTax](https://www.ictax.admin.ch/extern/en.html#/xml) and upload it; the view links to this page. Tax values and income, including that of accumulating
   funds, then come from the official list; distributions that are capital gains do not count. Holdings are matched by
   ISIN. For IBKR the import reads it from the Activity Statement; if it is missing, enter it in the view (or upload the
   statement again, the preview is enough). The list is still updated in the following year and can be loaded again.

@@ -5,6 +5,7 @@
 const tax = { data: null, year: null, who: "me", seq: 0, busy: false };
 try { const w = localStorage.getItem("fd-tax-who"); if (["me", "partner", "both"].includes(w)) tax.who = w; } catch {}
 
+const TAX_LIST_URL = "https://www.ictax.admin.ch/extern/en.html#/xml";
 const TAX_WHO = () => ({ me: L("Ich", "Me"), partner: L("Partner:in", "Partner"), both: L("Beide zusammen", "Both together") });
 const TAX_OWNER = () => ({ me: L("Ich", "Me"), partner: L("Partner:in", "Partner"), joint: L("Gemeinsam 50/50", "Joint 50/50") });
 const TAX_REASON = () => ({ "": L("ohne Grund", "no reason"), statement: L("im Steuerauszug der Bank", "on the bank's tax statement"),
@@ -79,11 +80,11 @@ function taxListCard(d) {
       `No price list for ${d.year}: values and income come from the dashboard's prices and bookings.`);
   return `<article class="card tax-list">
     <div><h3>${L("Kursliste der ESTV", "FTA price list")}</h3><p class="hint">${esc(status)}</p>
-      <p class="hint">${L("Vollständige Liste (Initial, XML als ZIP) von", "Download the full list (Initial, XML as ZIP) from")}
-      <a href="https://www.ictax.admin.ch" target="_blank" rel="noopener noreferrer">ictax.admin.ch</a>
-      ${L("herunterladen. Sie wird im Folgejahr noch aktualisiert und lässt sich jederzeit neu einlesen.",
-        ". It is still updated in the following year and can be loaded again at any time.")}</p></div>
+      <p class="hint">${L(`Zuerst bei ICTax die vollständige Liste (Initial) für ${d.year} als XML-ZIP herunterladen, dann hier hochladen. Es ist die grosse Datei (2025: rund 40 MB), nicht die kleine Änderungsliste (Delta).`,
+        `First download the full list (Initial) for ${d.year} as an XML ZIP from ICTax, then upload it here. It is the large file (2025: about 40 MB), not the small change list (Delta).`)}
+      ${L("Sie wird im Folgejahr noch aktualisiert und lässt sich jederzeit neu einlesen.", "It is still updated in the following year and can be loaded again at any time.")}</p></div>
     <div class="form-actions left">
+      <a class="btn ghost" href="${TAX_LIST_URL}" target="_blank" rel="noopener noreferrer">${L("Bei ICTax herunterladen", "Download from ICTax")} ↗</a>
       <label class="btn${l ? " ghost" : " primary"}">${tax.busy ? L("Wird gelesen…", "Reading…") : l ? L("Neu einlesen", "Load again") : L("Kursliste hochladen", "Upload price list")}
         <input type="file" id="taxFile" accept=".zip,.xml" hidden${tax.busy ? " disabled" : ""}></label>
       ${l ? `<button class="btn ghost danger" id="taxListDel">${L("Entfernen", "Remove")}</button>` : ""}

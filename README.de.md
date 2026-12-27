@@ -431,8 +431,8 @@ Die Basiswährung muss CHF sein.
 - **Abwählen:** Positionen und Spartöpfe lassen sich aus der Erklärung nehmen, z.B. Geld, das jemand anderem gehört.
   Sie bleiben unter *Nicht enthalten* mit Grund sichtbar.
 - **Säule 3a** zählt nicht zum Vermögen: Es erscheinen nur die Einzahlungen des Jahres für den Abzug.
-- **Kursliste der ESTV:** Auf [ictax.admin.ch](https://www.ictax.admin.ch) die vollständige Liste (*Initial*, XML als
-  ZIP) herunterladen und hochladen. Dann kommen Steuerwerte und Erträge, auch von thesaurierenden Fonds, aus der
+- **Kursliste der ESTV:** Bei [ICTax](https://www.ictax.admin.ch/extern/en.html#/xml) die vollständige Liste
+  (*Initial*, XML als ZIP) herunterladen und hochladen; der Link steht auch in der Ansicht. Dann kommen Steuerwerte und Erträge, auch von thesaurierenden Fonds, aus der
   amtlichen Liste; kapitalgewinnartige Ausschüttungen zählen nicht. Abgeglichen wird über die ISIN. Bei IBKR liest
   der Import sie aus dem Activity Statement; fehlt sie, trägst du sie in der Ansicht ein (oder lädst den Kontoauszug
   nochmals hoch, die Vorschau genügt). Die Liste wird im Folgejahr noch aktualisiert, neu einlesen geht jederzeit.

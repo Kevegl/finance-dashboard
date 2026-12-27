@@ -1014,6 +1014,7 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 .tax-prov { color: var(--down); }
 .tax-list { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
 .tax-list > div:first-child { flex: 1 1 320px; }
+.tax-list a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .tax-owners summary { cursor: pointer; }
 .tax-owners summary h3 { display: inline; }
 .tax-owner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; max-width: 520px; }
