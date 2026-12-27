@@ -9,6 +9,8 @@ let LOCALE = "de-CH";
 const L = (de, en) => (LANG === "en" ? en : de);
 
 const EN = {
+  "Steuern: Jahresabschluss": "Taxes: year-end statement",
+  "Steuern": "Taxes",
   // Kopfzeile
   "Klicken zum Umbenennen": "Click to rename",
   "Kurse aktualisieren": "Refresh prices",

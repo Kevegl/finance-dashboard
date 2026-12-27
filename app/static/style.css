@@ -98,8 +98,8 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 .btn.ghost { background: transparent; }
 .btn.ghost:hover { background: var(--surface-2); }
 .btn.icon { width: 38px; padding: 0; justify-content: center; }
-.btn.icon.active, #btnPlan.active { background: var(--ink); color: var(--page); border-color: transparent; }
-#btnPlan { padding: 0 14px 0 11px; }
+.btn.icon.active, #btnPlan.active, #btnTax.active { background: var(--ink); color: var(--page); border-color: transparent; }
+#btnPlan, #btnTax { padding: 0 14px 0 11px; }
 .btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
 .btn.danger { color: var(--down); }
 .btn.loading svg { animation: refresh-turn 1.1s cubic-bezier(.45, 0, .25, 1) infinite; }
@@ -1006,3 +1006,60 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
   .asset-facts dt { font-size: 12px; color: var(--muted); }
   .asset-facts dd { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 }
+
+/* Jahresabschluss Steuern (tax.js) */
+.tax h3 { font-size: 15px; margin-bottom: 6px; }
+.tax-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.tax-actions { margin-left: auto; display: flex; gap: 8px; }
+.tax-prov { color: var(--down); }
+.tax-list { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+.tax-list > div:first-child { flex: 1 1 320px; }
+.tax-owners summary { cursor: pointer; }
+.tax-owners summary h3 { display: inline; }
+.tax-owner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; max-width: 520px; }
+.tax-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tax-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tax-table th, .tax-table td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tax-table th { font-weight: 500; font-size: 12px; color: var(--muted); text-align: left; }
+.tax-table th small { display: block; font-size: 11px; }
+.tax-table .num { text-align: right; white-space: nowrap; }
+.tax-table tfoot td { font-weight: 600; }
+.tax-name small { display: block; color: var(--muted); margin-left: 26px; overflow-wrap: anywhere; }
+.tax-name label, .tax-excl label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.tax input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; flex: none; }
+.tax input.tax-isin { width: 138px; height: 28px; font-size: 12px; text-transform: uppercase; }
+.tax-flag { display: block; margin-left: 26px; font-size: 12px; color: var(--down); }
+.tax-pots { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 0 26px; }
+.tax-pots small { margin: 0; }
+.tax-pot { font-size: 12.5px; }
+.tax-pot input { width: 15px; height: 15px; vertical-align: -3px; }
+.tax-pot span { color: var(--muted); }
+.tax-excl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.tax-excl label { flex: 1 1 220px; }
+.tax-excl small { display: block; color: var(--muted); }
+.tax-excl > .num { min-width: 100px; text-align: right; }
+.tax-checks { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); }
+@media (max-width: 1000px) { .tax-kpis { grid-template-columns: 1fr 1fr; } }
+@media screen and (max-width: 800px) {
+  .tax-table thead { display: none; }
+  .tax-table, .tax-table tbody, .tax-table tfoot, .tax-table tr, .tax-table td { display: block; }
+  .tax-table tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
+  .tax-table td { border: 0; padding: 2px 8px; }
+  .tax-table tbody td.num { display: flex; justify-content: space-between; }
+  .tax-table tbody td.num::before { content: attr(data-l); color: var(--muted); }
+  .tax-table tfoot { display: none; }
+}
+@media (max-width: 1000px) { #btnTax { width: 38px; padding: 0; justify-content: center; } #btnTax span { display: none; } }
+/* Am Handy steht «Steuern» oben neben Einstellungen und Hell/Dunkel, damit die zweite Zeile nicht umbricht */
+@media (max-width: 560px) { .topbar .brand { flex-basis: calc(100% - 150px); } .tax-kpis { grid-template-columns: 1fr; } .tax-actions { margin-left: 0; } }
+@media print {
+  .topbar, .tax-noprint, .tax-list, .tax-owners, .tax .form-actions, .toast, #toast { display: none !important; }
+  .tax input[type="checkbox"], .tax-isin, .tax-excl select, .tax-pots { display: none !important; }
+  .tax .card, .tax .kpi { box-shadow: none; break-inside: avoid; padding: 10px; }
+  .tax-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tax-name small, .tax-flag { margin-left: 0; }
+  .tax-table { font-size: 10px; }
+  .tax-table th, .tax-table td { padding: 4px; }
+  @page { size: A4 landscape; margin: 12mm; }
+}
+@media (max-width: 400px) { .topbar #btnTax { width: 36px; height: 36px; } }

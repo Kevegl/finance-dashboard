@@ -17,6 +17,7 @@ statements from **Swiss banks** (savings accounts with pots).
 - Savings tips & retirement: tax estimate, pillar 3a status, FIRE and pension calculators, deadlines (canton of Zurich)
 - Return p.a. (time-weighted and XIRR), comparison with a benchmark index, income per month/year and net worth incl. pension fund and mortgage
 - Automatic daily backups in the data folder
+- Year-end statement for the Swiss tax return, optionally with the Federal Tax Administration's price list
 - UI in German and English
 
 More features are planned, e.g. imports from further brokers and 3a providers. Please report problems or wishes as an
@@ -428,6 +429,26 @@ leasing. You enter the amounts yourself (*+ Item*); recording a new balance with
 shows the change since the previous balance. Hidden portfolios and pots are excluded here too. With only one
 portfolio, add the first item under *Settings → General → Portfolios*; the *Total* tab then appears.
 
+## Year-end statement for the tax return
+
+The *Taxes* button at the top (or `#/steuern`) shows a filling aid for the Swiss securities schedule for each year:
+every holding with quantity, price as of 31 December, tax value, income A (with Swiss withholding tax), income B
+(without) and foreign withholding tax, plus totals, **CSV** and **Print**. While the year is running it is marked
+*provisional*. The base currency must be CHF.
+
+- **Who owns what?** Per portfolio *Me*, *Partner* or *Joint 50/50*, per account for pillar 3a. At the top you choose
+  whose return it is (*Both together* for a joint return).
+- **Deselect:** holdings and savings pots can be left out, e.g. money that belongs to someone else. They stay visible
+  under *Not included* with a reason.
+- **Pillar 3a** is not part of your taxable assets: only the year's contributions are shown for the deduction.
+- **FTA price list:** download the full list (*Initial*, XML as ZIP) from
+  [ictax.admin.ch](https://www.ictax.admin.ch) and upload it. Tax values and income, including that of accumulating
+  funds, then come from the official list; distributions that are capital gains do not count. Holdings are matched by
+  ISIN. For IBKR the import reads it from the Activity Statement; if it is missing, enter it in the view (or upload the
+  statement again, the preview is enough). The list is still updated in the following year and can be loaded again.
+- **Limits:** a filling aid, not an official tax statement. Cash on broker accounts is not tracked in standard
+  portfolios. Optional dividends, income not yet set and securities quoted in percent are marked for checking.
+
 ## Automatic backups
 
 The dashboard stores a backup in the data folder **every day** (subfolder `backups`, for other users
@@ -647,6 +668,7 @@ python3 tests/smoke_server.py    # quick test of server mode incl. import of all
 python3 tests/multi_user.py      # several users: sign-up, separate data, administrator rights, deleting a user
 python3 tests/widget_api.py      # iPhone widget: read-only token, key figures, revoking
 python3 tests/calc_unit.py       # unit tests: numbers, dates, calculation, login lockout, setup code
+python3 tests/tax_report.py      # year-end statement: price list, ownership, deselection, pillar 3a
 python3 tests/update_verify.py   # signature check of the update service (git + ssh-keygen)
 python3 tests/smoke_local.py     # quick test of local mode (start, sign-in, second instance, quit)
 ```
@@ -658,6 +680,7 @@ The folder `beispiel-csv/` contains test files for all formats (made-up values).
 | File | Contents |
 |---|---|
 | `server.py` | HTTP: routing tables `GET_ROUTES`/`POST_ROUTES`, login protection, startup |
+| `taxreport.py`, `kursliste.py` | Year-end tax statement, reading the FTA price list |
 | `config.py` | Environment variables and constants; `config.BASE` = current base currency |
 | `store.py` | SQLite: `db_tx()` (transaction, closes the connection), schema/migrations, settings, backup |
 | `validate.py` | Validation of date, numbers and type of a transaction |

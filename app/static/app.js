@@ -222,6 +222,7 @@ function applyLanguage(lang) {
   renderNews();
   if (!$("#settingsView").hidden) loadSettings();
   if (!$("#planView").hidden && typeof renderPlan === "function") renderPlan();
+  if (!$("#taxView").hidden && typeof renderTax === "function") renderTax();
 }
 
 function render() {
@@ -1698,6 +1699,7 @@ $("#btnHide").onclick = () => {
   applyHide();
   if (state.summary) render();
   if (!$("#planView").hidden && typeof renderPlan === "function") renderPlan();
+  if (!$("#taxView").hidden && typeof renderTax === "function") renderTax();
 };
 
 /* ---------- Events ---------- */
@@ -1941,15 +1943,17 @@ function showRecoveryCode(code, afterReset = false) {
 const SET_ROUTE = "#/einstellungen";
 const isSettingsRoute = () => location.hash === SET_ROUTE || location.hash.startsWith(SET_ROUTE + "/");
 function applyRoute() {
-  const settings = isSettingsRoute(), plan = location.hash === "#/vorsorge";
+  const settings = isSettingsRoute(), plan = location.hash === "#/vorsorge", taxes = location.hash === "#/steuern";
   $("#btnPlan").setAttribute("aria-pressed", plan); $("#btnSettings").setAttribute("aria-pressed", settings);
-  const back = $("#dashView").hidden && !(settings || plan);
+  const back = $("#dashView").hidden && !(settings || plan || taxes);
   if (!settings && !$("#settingsView").hidden) flushSettings();   // offene Eingaben vor dem Verlassen speichern
-  $("#dashView").hidden = settings || plan; $("#settingsView").hidden = !settings; $("#planView").hidden = !plan;
+  $("#dashView").hidden = settings || plan || taxes; $("#taxView").hidden = !taxes; $("#settingsView").hidden = !settings; $("#planView").hidden = !plan;
   $("#btnSettings").classList.toggle("active", settings);
   $("#btnPlan").classList.toggle("active", plan);
   if (settings) { showSetTab(location.hash.slice(SET_ROUTE.length + 1) || setTabLast(), false); loadSettings(); }
   if (plan && typeof loadPlan === "function") loadPlan();
+  $("#btnTax").setAttribute("aria-pressed", taxes); $("#btnTax").classList.toggle("active", taxes);
+  if (taxes && typeof loadTax === "function") loadTax();
   if (back) { state.intro = true; if (state.summary) render(); }   // zurück zum Dashboard: wieder einblenden
   window.scrollTo(0, 0);
 }

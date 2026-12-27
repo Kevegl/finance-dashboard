@@ -6,6 +6,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 ## 1.14.0
 
 ### Neu
+- **Jahresabschluss für die Steuererklärung** (Knopf *Steuern*): Bestände, Steuerwerte, Erträge und Quellensteuer per
+  31.12. als Ausfüllhilfe fürs Wertschriftenverzeichnis, mit CSV-Export und Druck. Pro Portfolio bzw. 3a-Konto
+  festlegen, wem es gehört (ich, Partner:in, gemeinsam 50/50); Positionen und Spartöpfe lassen sich abwählen.
+- **Kursliste der ESTV:** Die vollständige Liste (ZIP von ictax.admin.ch) hochladen, dann kommen Steuerwerte und
+  Erträge, auch von thesaurierenden Fonds, aus der amtlichen Liste.
 - **Zeitreise in der Wertentwicklung:** Beim Überfahren gleitet der Punkt der Kurve entlang, alles danach verblasst, und
   der Gewinn bis zu diesem Tag erscheint als grüne oder rote Fläche. Wert, Gewinn und investiertes Geld rollen oben in der
   Karte mit, statt in einem Fenster neben der Maus zu springen.
@@ -24,7 +29,7 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **CSV-Export:** Die neue Spalte *Konto* enthält das 3a-Konto, und der Wiederimport ordnet die Buchungen danach zu.
   Stornierte Dividenden behalten beim Wiederimport ihr Vorzeichen.
 
-*English:* New: hovering the performance chart glides along the curve with rolling figures; drag (or use two fingers) to
+*English:* New: year-end tax statement (holdings, tax values, income as of 31 December) with ownership per portfolio or pillar 3a account (me, partner, joint 50/50), deselectable holdings and pots, and import of the Swiss Federal Tax Administration's price list. New: hovering the performance chart glides along the curve with rolling figures; drag (or use two fingers) to
 measure gain and return between two days. Fixed: reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
 bookings); a manual price no longer shows the whole gain as today's change; year typos such as 0025 are rejected;
 amounts like “100.-” and “50.00-” are read and unreadable ones reported; the CSV export includes the pillar 3a account

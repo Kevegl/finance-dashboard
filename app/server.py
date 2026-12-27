@@ -19,6 +19,8 @@ Umgebungsvariablen:
 """
 import csv
 import io
+import base64
+import binascii
 import json
 import os
 import re
@@ -54,6 +56,7 @@ from portfolio import benchmark_series, benchmark_state, compute_summary
 from widget import overview, set_hidden_portfolios, set_hidden_pots, widget_summary
 import backups
 import networth
+import taxreport
 import pots
 from uploads import parse_uploaded_files
 from updates import HTTPD, local_update_checker, request_exit, request_update, update_status
@@ -426,6 +429,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/widget/summary": "_get_widget_summary",
         "/api/widget/tokens": "_get_widget_tokens",
         "/api/overview": "_get_overview",
+        "/api/tax": "_get_tax",
         "/api/networth": "_get_networth",
         "/api/backups": "_get_backups",
         "/api/backups/download": "_get_backups_download",
@@ -463,6 +467,9 @@ class Handler(BaseHTTPRequestHandler):
         "/api/widget/tokens/delete": "_post_widget_tokens_delete",
         "/api/widget/days": "_post_widget_days",
         "/api/overview/hidden": "_post_overview_hidden",
+        "/api/tax/config": "_post_tax",
+        "/api/tax/kursliste": "_post_tax",
+        "/api/tax/kursliste/delete": "_post_tax",
         "/api/pots": "_post_pots",
         "/api/pots/update": "_post_pots",
         "/api/pots/delete": "_post_pots",
@@ -700,6 +707,23 @@ class Handler(BaseHTTPRequestHandler):
         if pots is not None:
             out["pots"] = set_hidden_pots(pots)
         return self._send(200, out)
+
+    def _get_tax(self, path):
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        return self._send(200, taxreport.build((q.get("year") or [None])[0], (q.get("who") or ["me"])[0]))
+
+    def _post_tax(self, path, body):
+        if path == "/api/tax/config":
+            taxreport.update_cfg(body)
+            return self._send(200, {"ok": True})
+        if path == "/api/tax/kursliste/delete":
+            taxreport.delete_list(int(body.get("year") or 0))
+            return self._send(200, {"ok": True})
+        try:
+            data = base64.b64decode(body.pop("data", "") or "", validate=True)
+        except (binascii.Error, TypeError):
+            raise ValueError("Ungültige Datei")
+        return self._send(200, taxreport.upload_list(data, body.get("name")))
 
     def _widget_tokens(self):
         tokens = list_widget_tokens()
@@ -1112,6 +1136,7 @@ class Handler(BaseHTTPRequestHandler):
                 res["skipped"].append(f"{t.get('date') or '?'} {t.get('asset') or ''}: {why}".strip())
             else:
                 valid.append(t)
+        taxreport.remember_isins(valid)
         pid = self._pid(body)
         with db_tx() as con:
             kind = self._kind(con, pid)

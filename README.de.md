@@ -18,6 +18,7 @@ Spalten-Zuordnung.
 - Spartipps & Vorsorge: Steuer-Schätzung, 3a-Stand, FIRE-/Pensionsrechner und Fristen (Kanton Zürich)
 - Rendite p.a. (zeitgewichtet und XIRR), Vergleich mit einem Index, Erträge pro Monat/Jahr und Nettovermögen inkl. Pensionskasse und Hypothek
 - Automatische tägliche Sicherungen im Datenordner
+- Jahresabschluss für die Steuererklärung, auf Wunsch mit der Kursliste der ESTV
 
 Weitere Funktionen folgen, z.B. Importe von weiteren Brokern und 3a-Anbietern. Probleme oder Wünsche bitte als
 [Issue](https://github.com/Kevegl/finance-dashboard/issues) melden, siehe [Probleme & Wünsche](#probleme--wünsche).
@@ -418,6 +419,27 @@ bleibt der Verlauf erhalten, und die Liste zeigt die Veränderung seit dem letzt
 Töpfe zählen auch hier nicht mit. Wer nur ein Portfolio hat, erfasst den ersten Posten unter
 *Einstellungen → Allgemein → Portfolios*; danach erscheint der Reiter *Gesamt*.
 
+## Jahresabschluss für die Steuererklärung
+
+Der Knopf *Steuern* oben (oder `#/steuern`) zeigt pro Jahr eine Ausfüllhilfe fürs Wertschriftenverzeichnis: jede
+Position mit Anzahl, Kurs per 31.12., Steuerwert, Ertrag A (mit Verrechnungssteuer), Ertrag B (ohne) und
+ausländischer Quellensteuer, dazu die Totale, **CSV** und **Drucken**. Solange das Jahr läuft, steht *vorläufig* dabei.
+Die Basiswährung muss CHF sein.
+
+- **Wem gehört was?** Pro Portfolio *Ich*, *Partner:in* oder *Gemeinsam 50/50*, bei Säule 3a pro Konto. Oben wählst
+  du, für wen die Erklärung ist (*Beide zusammen* für eine gemeinsame Erklärung).
+- **Abwählen:** Positionen und Spartöpfe lassen sich aus der Erklärung nehmen, z.B. Geld, das jemand anderem gehört.
+  Sie bleiben unter *Nicht enthalten* mit Grund sichtbar.
+- **Säule 3a** zählt nicht zum Vermögen: Es erscheinen nur die Einzahlungen des Jahres für den Abzug.
+- **Kursliste der ESTV:** Auf [ictax.admin.ch](https://www.ictax.admin.ch) die vollständige Liste (*Initial*, XML als
+  ZIP) herunterladen und hochladen. Dann kommen Steuerwerte und Erträge, auch von thesaurierenden Fonds, aus der
+  amtlichen Liste; kapitalgewinnartige Ausschüttungen zählen nicht. Abgeglichen wird über die ISIN. Bei IBKR liest
+  der Import sie aus dem Activity Statement; fehlt sie, trägst du sie in der Ansicht ein (oder lädst den Kontoauszug
+  nochmals hoch, die Vorschau genügt). Die Liste wird im Folgejahr noch aktualisiert, neu einlesen geht jederzeit.
+- **Grenzen:** eine Ausfüllhilfe, kein amtlicher Steuerauszug. Bargeld auf Brokerkonten erfasst das Dashboard bei
+  normalen Portfolios nicht. Wahldividenden, noch nicht festgelegte Erträge und Titel, die in Prozent notiert sind,
+  werden zum Prüfen markiert.
+
 ## Automatische Sicherungen
 
 Das Dashboard legt **täglich** eine Sicherung im Datenordner ab (Unterordner `backups`, bei weiteren Benutzern
@@ -652,6 +674,7 @@ python3 tests/smoke_server.py    # Kurztest Server-Modus inkl. Import aller Beis
 python3 tests/multi_user.py      # mehrere Benutzer: Registrierung, getrennte Daten, Administrator, Löschen
 python3 tests/widget_api.py      # iPhone-Widget: Lese-Token, Kennzahlen, Widerruf
 python3 tests/calc_unit.py       # Unit-Tests: Zahlen, Daten, Berechnung, Login-Sperre, Einrichtungscode
+python3 tests/tax_report.py      # Jahresabschluss: Kursliste, Zuordnung, Abwählen, Säule 3a
 python3 tests/update_verify.py   # Signaturprüfung des Update-Dienstes (git + ssh-keygen)
 python3 tests/smoke_local.py     # Kurztest lokaler Betrieb (Start, Anmeldung, zweite Instanz, Beenden)
 ```
@@ -663,6 +686,7 @@ Im Ordner `beispiel-csv/` liegen Testdateien für alle Formate (erfundene Werte)
 | Datei | Inhalt |
 |---|---|
 | `server.py` | HTTP: Routing-Tabellen `GET_ROUTES`/`POST_ROUTES`, Anmeldeschutz, Start |
+| `taxreport.py`, `kursliste.py` | Jahresabschluss für die Steuererklärung, Kursliste der ESTV lesen |
 | `config.py` | Umgebungsvariablen und Konstanten; `config.BASE` = aktuelle Basiswährung |
 | `store.py` | SQLite: `db_tx()` (Transaktion, schliesst die Verbindung), Schema/Migrationen, Einstellungen, Sicherung |
 | `validate.py` | Prüfung von Datum, Zahlen und Typ einer Transaktion |

@@ -362,7 +362,7 @@ def parse_ibkr_statement(rows):
                         quantity=abs(qty), price=price or (gross / abs(qty)),
                         currency=_g(t, "Currency", "Währung", default="USD"),
                         fee=comm, total=(gross - comm) if is_sell else (gross + comm), source="IBKR",
-                        note="", name=_g(inf, "Description", "Beschreibung"),
+                        note="", name=_g(inf, "Description", "Beschreibung"), isin=_g(inf, "Security ID", "Wertpapier-ID"),
                         listing_exchange=_g(inf, "Listing Exch", "Börse")))
 
     # Dividenden (positiv) und Quellensteuer (negativ) – zusammen = Netto-Dividende
@@ -379,7 +379,8 @@ def parse_ibkr_statement(rows):
                 continue
             out.append(dict(date=d, type="tax" if kind == "wht" else "dividend", asset=m.group(1),
                             asset_class=asset_class(m.group(1)), quantity=0.0, price=0.0, currency=cur, fee=0.0,
-                            total=amt, source="IBKR", note=desc[:120]))   # Rückbuchungen behalten ihr Vorzeichen
+                            total=amt, source="IBKR", note=desc[:120],
+                            isin=_g(info.get(m.group(1), {}), "Security ID", "Wertpapier-ID")))   # Rückbuchungen behalten ihr Vorzeichen
 
     # Gratis-Aktien von IBKR für Bareinzahlungen (Stock Grants), Kostenbasis 0.
     # Jede Zuteilung erscheint ein Jahr später nochmals als "Vesting" – das sind dieselben Aktien.
@@ -443,6 +444,7 @@ def parse_ibkr_flex(rows):
     i_exch = find_col(headers, "ListingExchange")
     i_proc = find_col(headers, "Proceeds")
     i_id = find_col(headers, "TradeID", "TransactionID")
+    i_isin = find_col(headers, "ISIN")
     if None in (i_sym, i_date, i_qty, i_price):
         raise ImportErrorDetail("IBKR Flex-Query: Spalten Symbol, TradeDate, Quantity, TradePrice werden benötigt.")
     pdate = date_parser_for([cell(r, i_date) for r in rows[1:]])
@@ -468,7 +470,8 @@ def parse_ibkr_flex(rows):
                         asset_class=ASSET_CLASS_MAP.get(cls.lower(), "etf"), quantity=abs(qty),
                         price=price or 0.0, currency=cell(r, i_cur) or "USD", fee=comm,
                         total=(gross - comm) if is_sell else (gross + comm), source="IBKR",
-                        note=cell(r, i_id), name=cell(r, i_desc), listing_exchange=cell(r, i_exch)))
+                        note=cell(r, i_id), name=cell(r, i_desc), listing_exchange=cell(r, i_exch),
+                        isin=cell(r, i_isin)))
     return out, skipped
 
 
