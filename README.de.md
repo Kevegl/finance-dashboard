@@ -676,6 +676,7 @@ python3 tests/widget_api.py      # iPhone-Widget: Lese-Token, Kennzahlen, Widerr
 python3 tests/calc_unit.py       # Unit-Tests: Zahlen, Daten, Berechnung, Login-Sperre, Einrichtungscode
 python3 tests/tax_report.py      # Jahresabschluss: Kursliste, Zuordnung, Abwählen, Säule 3a
 python3 tests/update_verify.py   # Signaturprüfung des Update-Dienstes (git + ssh-keygen)
+node tests/ui_globals.js         # keine doppelten globalen Namen in den Skripten der Oberfläche
 python3 tests/smoke_local.py     # Kurztest lokaler Betrieb (Start, Anmeldung, zweite Instanz, Beenden)
 ```
 

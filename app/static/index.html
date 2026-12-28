@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f9f9f7">
 <title>Portfolio</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -46,10 +46,10 @@
 </header>
 
 <!-- Anmeldung / Ersteinrichtung -->
-<section class="auth" id="authView" hidden>
+<main class="auth" id="authView" hidden>
   <form class="auth-card" id="authForm" novalidate>
     <span class="logo big" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <h2 id="authTitle">Anmelden</h2>
+    <h1 id="authTitle">Anmelden</h1>
     <p class="hint" id="authSub"></p>
     <label class="field">Benutzername<input name="username" autocomplete="username" required></label>
     <label class="field">Passwort<input name="password" type="password" autocomplete="current-password" required></label>
@@ -64,7 +64,7 @@
   </form>
   <form class="auth-card" id="recForm" novalidate hidden>
     <span class="logo big" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <h2>Passwort vergessen?</h2>
+    <h1>Passwort vergessen?</h1>
     <p class="hint">Gib deinen Benutzernamen und den Wiederherstellungscode ein, den du bei der Einrichtung bzw. Registrierung erhalten hast, und lege ein neues Passwort fest. Eine Zwei-Faktor-Anmeldung wird dabei ausgeschaltet.</p>
     <label class="field">Benutzername<input name="username" autocomplete="username" required></label>
     <label class="field">Wiederherstellungscode<input name="rcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required></label>
@@ -75,16 +75,16 @@
     <button class="btn ghost wide" id="recBack" type="button">Zurück zur Anmeldung</button>
     <p class="hint" data-i18n-html="recNoCode">Kein Code mehr? Im lokalen Betrieb (Programm/Python) bleibt nur ein Neubeginn: im Statusfenster «Passwort vergessen …» → «Neu beginnen» – dabei werden alle Daten gelöscht. Auf einem Server oder in Docker hilft der Befehl <code>python3 server.py --reset-password</code> (auf dem Server ausführen).</p>
   </form>
-</section>
+</main>
 
 <!-- Lokaler Betrieb: nach «Dashboard beenden» -->
-<section class="auth" id="quitView" hidden>
+<main class="auth" id="quitView" hidden>
   <div class="auth-card">
     <span class="logo big" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-    <h2>Das Dashboard wurde beendet</h2>
+    <h1>Das Dashboard wurde beendet</h1>
     <p class="hint" id="quitInfo"></p>
   </div>
-</section>
+</main>
 
 <main id="app" hidden>
 <div id="dashView" class="view">
@@ -92,7 +92,7 @@
     <span class="news-label">News</span>
     <div class="news-viewport"><div class="news-track" id="newsTrack"></div></div>
   </section>
-  <nav class="pf-tabs" id="pfTabs" role="tablist" aria-label="Portfolios"></nav>
+  <div class="pf-tabs" id="pfTabs"></div>
   <div class="load-box" id="loadBox" hidden></div>
   <div class="banner" id="banner" hidden></div>
 
@@ -743,6 +743,14 @@
     <button class="btn danger-solid" id="cfOk">Löschen</button>
   </div>
 </dialog>
+
+<!-- Untere Leiste am Handy: dieselben Bereiche wie in der Kopfzeile -->
+<nav class="bot-nav" id="botNav" aria-label="Hauptbereiche" hidden>
+  <a href="#/" data-nav="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Übersicht</span></a>
+  <a href="#/vorsorge" data-nav="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vorsorge</span></a>
+  <a href="#/steuern" data-nav="tax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Steuern</span></a>
+  <button type="button" id="botImport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Importieren</span></button>
+</nav>
 
 <div class="tooltip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

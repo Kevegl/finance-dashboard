@@ -33,6 +33,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Kursgewinne stehen separat. Spalten sind unter *Was bedeuten die Spalten?* erklärt, auch am Handy.
 - **Leeres Portfolio:** Zuerst Depot, Säule 3a oder Sparkonto wählen. Der Titel oben führt zum Dashboard, umbenannt wird
   er unter *Einstellungen → Allgemein*.
+- **Handy:** Leiste unten mit *Übersicht*, *Vorsorge*, *Steuern* und *Importieren*, einzeilige Kopfzeile mit kurzem
+  Kursstand, grössere Tippflächen, Säule-3a-Konten als Karten statt als breite Tabelle.
+- **Bedienung:** Portfolios löscht man nur noch unter *Einstellungen → Allgemein → Portfolios*, das leicht zu treffende ✕
+  in den Reitern ist weg. Reiter lassen sich mit den Pfeiltasten bedienen, Feldrahmen, Schalter und Fokus sind
+  deutlicher zu sehen.
 - **Laden und Fehler:** Beim Wechsel des Portfolios bleiben keine Zahlen des vorherigen stehen. Klappt das Laden nicht,
   steht der Grund im Dashboard, mit *Erneut versuchen*.
 
@@ -56,7 +61,8 @@ incomplete transactions are flagged at the field and selling more than you hold 
 leaves the previous figures on screen, and loading errors come with a retry button; net worth is the main figure in
 “Total” once other items exist; pots and pillar 3a accounts come right after the key figures, savings accounts show
 interest instead of returns; “Net income” no longer contains realised price gains; empty portfolios start with choosing
-their type. Fixed: the tax card in the pension
+their type; phones get a bottom navigation bar, larger touch targets and pillar 3a accounts as cards; portfolios are
+deleted in the settings only, and tabs, field borders and focus are easier to use and see. Fixed: the tax card in the pension
 overview was empty; reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
 bookings); a manual price no longer shows the whole gain as today's change; year typos such as 0025 are rejected;
 amounts like “100.-” and “50.00-” are read and unreadable ones reported; the CSV export includes the pillar 3a account

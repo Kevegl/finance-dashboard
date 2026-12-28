@@ -124,6 +124,7 @@ const EN = {
   "Quelle": "Source",
   "Mehr anzeigen": "Show more",
   "Noch keine Daten": "No data yet",
+  "Hauptbereiche": "Main sections",
   "Was möchtest du hier verwalten?": "What would you like to track here?",
   "Depot": "Brokerage",
   "Was bedeuten die Spalten?": "What do the columns mean?",

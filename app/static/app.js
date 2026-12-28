@@ -298,8 +298,10 @@ function render() {
   $("#btnAdd").hidden = total;
   $("#allocTitle").textContent = total ? L("Portfolios", "Portfolios") : L("Aufteilung", "Allocation");
   $("#allocHint").hidden = !total;
-  $("#lastUpdate").textContent = s.last_refresh
-    ? L("Kurse aktualisiert ", "Prices updated ") + new Date(s.last_refresh * 1000).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" })
+  const at = s.last_refresh ? new Date(s.last_refresh * 1000) : null;
+  const short = at && at.toLocaleString(LOCALE, at.toDateString() === new Date().toDateString() ? { timeStyle: "short" } : { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("#lastUpdate").innerHTML = at    // am Handy kurz, sonst wird die Uhrzeit abgeschnitten
+    ? `<span class="desk-only">${L("Kurse aktualisiert ", "Prices updated ")}${at.toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" })}</span><span class="phone-only">${L("Stand", "As of")} ${short}</span>`
     : L("Kurse noch nicht geladen", "Prices not loaded yet");
   renderBanner(s);
   $("#title").textContent = document.title = s.title || "Portfolio";
@@ -1247,6 +1249,8 @@ function renderTxs() {
       updateBulk();
     };
   }
+  // Am Handy zählt die ganze Zelle als Tippfläche, nicht nur das Kästchen
+  for (const td of document.querySelectorAll("#txTable tbody td.chk")) td.onclick = (e) => { if (e.target === td) td.firstElementChild.click(); };
   updateBulk();
   for (const b of document.querySelectorAll("#txTable [data-edit]")) {
     b.onclick = () => openTxEdit(state.txs.find((x) => String(x.id) === b.dataset.edit));
@@ -1992,7 +1996,7 @@ let rz, rzW = innerWidth; addEventListener("resize", () => { clearTimeout(rz); r
 let authMode = "login", authNeedCode = false, authSetupCode = false, authRegOpen = false, appShown = false;
 function showAuth(mode) {
   authMode = mode;
-  $("#topbar").hidden = true; $("#app").hidden = true; $("#authView").hidden = false;
+  $("#topbar").hidden = true; $("#app").hidden = $("#botNav").hidden = true; $("#authView").hidden = false;
   for (const d of document.querySelectorAll("dialog[open]")) d.close();
   const rec = mode === "recover";
   $("#authForm").hidden = rec; $("#recForm").hidden = !rec;
@@ -2023,7 +2027,7 @@ function showAuth(mode) {
 function showApp() {
   if (appShown) { location.reload(); return; }   // anderer Benutzer angemeldet: Seite mit frischem Zustand laden
   appShown = true; state.intro = true;
-  $("#authView").hidden = true; $("#topbar").hidden = false; $("#app").hidden = false;
+  $("#authView").hidden = true; $("#topbar").hidden = false; $("#app").hidden = $("#botNav").hidden = false;
   applyRoute();
   load().catch(() => {});        // die Meldung steht im Dashboard (loadBox)
   loadUpdate();
@@ -2144,6 +2148,9 @@ function applyRoute() {
   if (settings) { showSetTab(location.hash.slice(SET_ROUTE.length + 1) || setTabLast(), false); loadSettings(); }
   if (plan && typeof loadPlan === "function") loadPlan();
   $("#btnTax").setAttribute("aria-pressed", taxes); $("#btnTax").classList.toggle("active", taxes);
+  for (const a of document.querySelectorAll("#botNav [data-nav]")) {
+    if (a.dataset.nav === (plan ? "plan" : taxes ? "tax" : settings ? "" : "dash")) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
   if (taxes && typeof loadTax === "function") loadTax();
   if (back) { state.intro = true; if (state.summary) render(); }   // zurück zum Dashboard: wieder einblenden
   window.scrollTo(0, 0);
@@ -2482,6 +2489,7 @@ $("#btnSettings").onclick = () => {
   location.hash = SET_ROUTE;   // zuletzt benutzter Reiter; auf ein Update weist der Knopf im Kopf hin
 };
 $("#btnBack").onclick = () => { location.hash = ""; };
+$("#botImport").onclick = openImport;
 $("#btnPlan").onclick = () => { location.hash = location.hash === "#/vorsorge" ? "" : "#/vorsorge"; };
 /* Allgemein: jede Änderung wird sofort gespeichert – Auswahl und Schalter direkt, Textfelder beim Verlassen des Feldes */
 const gen = { dirty: false, busy: false, again: false, t: null, poll: 0 };
@@ -2595,7 +2603,7 @@ $("#btnQuit").onclick = async () => {
     const st = state.localStarter ? `<code>${esc(state.localStarter)}</code>` : L("das Startprogramm", "the start program");
     $("#quitInfo").innerHTML = L(`Du kannst dieses Browserfenster jetzt schliessen. Deine Daten sind gespeichert. Zum erneuten Öffnen ${st} starten.`,
       `You can close this browser window now. Your data is saved. To open the dashboard again, start ${st}.`);
-    $("#topbar").hidden = true; $("#app").hidden = true; $("#authView").hidden = true; $("#quitView").hidden = false;
+    $("#topbar").hidden = true; $("#app").hidden = $("#botNav").hidden = true; $("#authView").hidden = true; $("#quitView").hidden = false;
     document.title = L("Dashboard beendet", "Dashboard closed");
   } catch (e) { toast(e.message); }
 };
@@ -2633,21 +2641,31 @@ function placeTabInd() {
 function renderTabs() {
   const nav = $("#pfTabs");
   const on = (p) => p.id === state.pid && !state.total;
-  const html = (state.portfolios.length > 1 || state.netItems?.length ? `<span class="pf-tab-wrap ${state.total ? "on" : ""}"><button class="pf-tab pf-total ${state.total ? "on" : ""}" role="tab"
-      aria-selected="${!!state.total}" id="pfTotal" title="${L("Alle Portfolios zusammen", "All portfolios combined")}">${L("Gesamt", "Total")}</button></span>` : "")
-    + state.portfolios.map((p) => `<span class="pf-tab-wrap ${on(p) ? "on" : ""}"><button class="pf-tab ${on(p) ? "on" : ""}" role="tab"
-      aria-selected="${on(p)}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind">3a</span>' : p.kind === "savings" ? `<span class="pf-kind">${L("Spar", "Save")}</span>` : ""}</button><button class="pf-del" data-del="${p.id}" title="${L("Portfolio löschen", "Delete portfolio")}" aria-label="${L("Portfolio löschen", "Delete portfolio")}: ${esc(p.name)}">✕</button></span>`).join("")
-    + `<button class="pf-tab add" id="pfAdd" title="${L("Portfolio hinzufügen", "Add portfolio")}" aria-label="${L("Portfolio hinzufügen", "Add portfolio")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
+  const html = (state.portfolios.length > 1 || state.netItems?.length ? `<span class="pf-tab-wrap ${state.total ? "on" : ""}" role="presentation"><button class="pf-tab pf-total ${state.total ? "on" : ""}" role="tab"
+      aria-selected="${!!state.total}" tabindex="${state.total ? 0 : -1}" id="pfTotal" title="${L("Alle Portfolios zusammen", "All portfolios combined")}">${L("Gesamt", "Total")}</button></span>` : "")
+    + state.portfolios.map((p) => `<span class="pf-tab-wrap ${on(p) ? "on" : ""}" role="presentation"><button class="pf-tab ${on(p) ? "on" : ""}" role="tab"
+      aria-selected="${on(p)}" tabindex="${on(p) ? 0 : -1}" data-pid="${p.id}" title="${L("Doppelklick zum Umbenennen", "Double-click to rename")}">${esc(p.name)}${p.kind === "3a" ? '<span class="pf-kind" aria-hidden="true">3a</span>' : p.kind === "savings" ? `<span class="pf-kind" aria-hidden="true">${L("Spar", "Save")}</span>` : ""}</button></span>`).join("");
+  const add = `<button class="pf-tab add" id="pfAdd" title="${L("Portfolio hinzufügen", "Add portfolio")}" aria-label="${L("Portfolio hinzufügen", "Add portfolio")}"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
   // Unveränderte Tabs nicht neu aufbauen – sonst bricht der laufende Übergang des Unterstrichs ab
   if (nav._html === html && tabInd.isConnected) return placeTabInd();
-  nav.innerHTML = nav._html = html;
+  const focused = nav.contains(document.activeElement);
+  nav.innerHTML = `<div class="pf-tablist" role="tablist" aria-label="Portfolios">${html}</div>${add}`;
+  nav._html = html;
   nav.prepend(tabInd);
+  const tabs = [...nav.querySelectorAll('[role="tab"]')], sel = tabs.find((b) => b.tabIndex === 0);
+  if (focused && sel) sel.focus();
+  // Pfeiltasten bewegen den Fokus, Enter oder Leertaste öffnet: Jeder Wechsel lädt Daten
+  nav.querySelector(".pf-tablist").onkeydown = (e) => {
+    const i = tabs.indexOf(e.target);
+    const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (i < 0 || to == null) return;
+    e.preventDefault(); tabs[to].focus();
+  };
   placeTabInd();
   for (const b of nav.querySelectorAll("[data-pid]")) {
     b.onclick = () => switchPortfolio(Number(b.dataset.pid));
     b.ondblclick = () => renamePortfolioInline(b, Number(b.dataset.pid));
   }
-  for (const b of nav.querySelectorAll("[data-del]")) b.onclick = () => deletePortfolio(Number(b.dataset.del));
   $("#pfAdd").onclick = () => createPortfolio();
   if ($("#pfTotal")) $("#pfTotal").onclick = showTotal;
 }

@@ -671,6 +671,7 @@ python3 tests/widget_api.py      # iPhone widget: read-only token, key figures, 
 python3 tests/calc_unit.py       # unit tests: numbers, dates, calculation, login lockout, setup code
 python3 tests/tax_report.py      # year-end statement: price list, ownership, deselection, pillar 3a
 python3 tests/update_verify.py   # signature check of the update service (git + ssh-keygen)
+node tests/ui_globals.js         # no global name defined twice across the UI scripts
 python3 tests/smoke_local.py     # quick test of local mode (start, sign-in, second instance, quit)
 ```
 

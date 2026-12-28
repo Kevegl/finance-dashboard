@@ -1366,6 +1366,7 @@ function render3aAccounts(s) {
     </div>
     <p class="a3-status">${status}</p>
     ${(p.nextYear ? recTxt2 : recTxt) ? `<p class="a3-rec">${when}: ${p.nextYear ? recTxt2 : recTxt}.</p>` : ""}`;
+  const recLbl = p.nextYear ? L(`Einzahlung ${year + 1}`, `Contribution ${year + 1}`) : L(`Einzahlung ${year}`, `Contribution ${year}`);
   const rows = p.slots.map((x, i) => {
     const a = x.acc, v = p.nextYear ? firstAlloc[i] : p.first[i], rec = v >= 1 ? fmt(v) : "–";
     const pr = p.T ? Math.min(100, p.base[i] / p.T * 100) : 0;
@@ -1373,14 +1374,14 @@ function render3aAccounts(s) {
         <small class="src-tag">${L(`${num(pr, 0)} % gesichert · Prognose ${fmt(p.fin[i])}`, `${num(pr, 0)} % secured · forecast ${fmt(p.fin[i])}`)}</small>` : "–";
     const head = x.isNew ? `<span class="t"><b>${esc(x.name)}</b><small>${L("noch nicht eröffnet", "not opened yet")}</small></span>`
       : `<span class="t"><b title="${esc(a.name)}">${esc(a.name)}</b><small>${esc(a.named ? a.sources.join(", ") : L("Konto nach Quelle", "account by source"))}</small></span>`;
-    if (x.isNew) return `<tr class="a3-new"><td>${head}</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>
-      <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
+    const lb = { v: L("Wert", "Value"), n: L("Eingezahlt", "Paid in"), g: L("G/V", "P/L"), s: L("Anteil", "Share"), w: L("Bezug mit", "Withdraw at"), r: recLbl };
+    const end = `<td class="num" data-l="${lb.w}">${x.w}</td><td class="a3-prog">${prog}</td><td class="num" data-l="${lb.r}">${rec}</td></tr>`;
+    if (x.isNew) return `<tr class="a3-new"><td>${head}</td><td class="num a3-none">–</td><td class="num a3-none">–</td><td class="num a3-none">–</td><td class="num a3-none">–</td>${end}`;
     const gcls = a.gain > 0 ? "up" : a.gain < 0 ? "down" : "";
     return `<tr><td>${head}</td>
-      <td class="num">${fmt(a.value)}${a.no_live && a.no_live.length ? `<div class="src-tag" title="${esc(L(`Ohne aktuellen Kurs, bewertet zum letzten Kauf-/Verkaufskurs: ${a.no_live.join(", ")}. Kurs-Ticker oder manuellen Kurs bei der Position eintragen.`, `No current price, valued at the last buy/sell price: ${a.no_live.join(", ")}. Enter a price ticker or manual price on the position.`))}">${L("Kurs vom letzten Kauf", "price of last buy")}</div>` : ""}</td><td class="num">${fmt(a.net)}${a.transfer_in >= 1 ? `<div class="src-tag" title="${esc(L("Von einem anderen 3a-Konto übertragen (z.B. Anbieterwechsel), zählt als eingezahlt", "Transferred from another 3a account (e.g. change of provider), counts as paid in"))}">${L("davon Übertrag", "incl. transfer")} ${fmt(a.transfer_in)}</div>` : ""}</td>
-      <td class="num ${gcls}">${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}<div class="src-tag">${pct(a.gain_pct)}</div></td>
-      <td class="num">${num(total > 0 ? a.value / total * 100 : 0, 1)} %</td>
-      <td class="num">${x.w}</td><td>${prog}</td><td class="num">${rec}</td></tr>`;
+      <td class="num" data-l="${lb.v}"><span>${fmt(a.value)}${a.no_live && a.no_live.length ? `<div class="src-tag" title="${esc(L(`Ohne aktuellen Kurs, bewertet zum letzten Kauf-/Verkaufskurs: ${a.no_live.join(", ")}. Kurs-Ticker oder manuellen Kurs bei der Position eintragen.`, `No current price, valued at the last buy/sell price: ${a.no_live.join(", ")}. Enter a price ticker or manual price on the position.`))}">${L("Kurs vom letzten Kauf", "price of last buy")}</div>` : ""}</span></td><td class="num" data-l="${lb.n}"><span>${fmt(a.net)}${a.transfer_in >= 1 ? `<div class="src-tag" title="${esc(L("Von einem anderen 3a-Konto übertragen (z.B. Anbieterwechsel), zählt als eingezahlt", "Transferred from another 3a account (e.g. change of provider), counts as paid in"))}">${L("davon Übertrag", "incl. transfer")} ${fmt(a.transfer_in)}</div>` : ""}</span></td>
+      <td class="num ${gcls}" data-l="${lb.g}"><span>${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}<div class="src-tag">${pct(a.gain_pct)}</div></span></td>
+      <td class="num" data-l="${lb.s}">${num(total > 0 ? a.value / total * 100 : 0, 1)} %</td>${end}`;
   }).join("");
   const limTxt = `${year} ${fmt(p.lim)}${p.limNext !== p.lim ? `, ${L("ab", "from")} ${year + 1} ${fmt(p.limNext)}` : ""}`;
   $("#a3Acc").innerHTML = chips + `<div class="table-wrap"><table class="table a3-table"><thead><tr>
@@ -1388,7 +1389,7 @@ function render3aAccounts(s) {
       <th class="num">${L("G/V", "Gain")}</th><th class="num">${L("Anteil", "Share")}</th>
       <th class="num">${L("Bezug mit", "Withdraw at")}</th>
       <th title="${esc(L("Anteil des Ziels, den das heutige Guthaben bis zum Bezug ohne weitere Einzahlungen erreicht", "Share of the target that today's balance reaches by withdrawal without further contributions"))}">${L("Fortschritt zum Ziel", "Progress to target")}</th>
-      <th class="num">${p.nextYear ? L(`Einzahlung ${year + 1}`, `Contribution ${year + 1}`) : L(`Einzahlung ${year}`, `Contribution ${year}`)}</th>
+      <th class="num">${recLbl}</th>
     </tr></thead><tbody>${rows}</tbody></table></div>
     ${closed.length ? `<p class="hint a3-closed">${L("Saldiert (zählen nicht als Konto):", "Closed (not counted as accounts):")} ${closed.map((a) =>
       L(`<b>${esc(a.name)}</b> – ${fmt(a.transfer_out)} übertragen bzw. bezogen bis ${dateCH(a.last)}, Gewinn bis dahin ${a.gain > 0 ? "+" : a.gain < 0 ? "−" : ""}${fmt(Math.abs(a.gain))}`,
