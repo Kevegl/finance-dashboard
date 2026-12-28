@@ -13,7 +13,7 @@
   <div class="brand">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <div>
-      <h1 id="title" tabindex="0" role="button" title="Klicken zum Umbenennen">Portfolio</h1>
+      <h1><a id="title" href="#/" title="Zum Dashboard">Portfolio</a></h1>
       <p class="sub" id="lastUpdate">–</p>
     </div>
   </div>
@@ -98,7 +98,7 @@
 
   <section class="kpis">
     <article class="kpi hero">
-      <span class="label">Gesamtwert</span>
+      <span class="label" id="kValueLbl">Gesamtwert</span>
       <span class="value" id="kValue">–</span>
       <span class="delta" id="kValueDelta"></span>
       <span class="hint" id="kValuePeak"></span>
@@ -114,81 +114,12 @@
       <span class="delta" id="kGainPct"></span>
       <span class="hint" id="kGainPeak"></span>
     </article>
-    <article class="kpi">
+    <article class="kpi" id="kIncomeTile">
       <span class="label">Erträge netto</span>
       <span class="value" id="kIncome">–</span>
       <span class="hint" id="kIncomeHint"></span>
     </article>
   </section>
-
-  <section class="grid">
-    <article class="card chart-card">
-      <div class="card-head">
-        <div class="chart-head" id="chartHead">
-          <h2>Wertentwicklung</h2>
-          <div class="chart-idle"><div class="legend">
-            <span><i class="sw sw-value"></i>Wert</span>
-            <span><i class="sw sw-cost"></i><span id="legCost">Investiert</span></span>
-            <span id="legBench" hidden><i class="sw sw-bench"></i><span id="legBenchName">Index</span></span>
-          </div>
-          <div class="range-ret" id="rangeRet"></div></div>
-          <div class="chart-read" id="chartRead" aria-hidden="true"></div>
-        </div>
-        <div class="seg" id="rangeSeg" role="group" aria-label="Zeitraum">
-          <button data-r="1M" aria-pressed="false">1M</button><button data-r="3M" aria-pressed="false">3M</button><button data-r="6M" aria-pressed="false">6M</button>
-          <button data-r="YTD" aria-pressed="false">YTD</button><button data-r="1Y" aria-pressed="false">1J</button><button data-r="MAX" class="on" aria-pressed="true">Max</button>
-        </div>
-      </div>
-      <div class="chart" id="chart"></div>
-    </article>
-
-    <article class="card">
-      <div class="card-head"><h2 id="allocTitle">Aufteilung</h2><span class="hint" id="allocHint" hidden>Ausgeblendete Portfolios und Töpfe zählen nicht zur Gesamtzahl.</span></div>
-      <div id="alloc"></div>
-    </article>
-  </section>
-
-  <article class="card in-total" id="perfCard">
-    <div class="card-head">
-      <div>
-        <h2>Rendite &amp; Erträge</h2>
-      </div>
-    </div>
-    <div class="perf-stats" id="perfStats"></div>
-    <details class="perf-why" id="perfWhy" hidden><summary>Warum unterscheiden sich die Prozentzahlen?</summary><div id="perfWhyBody" data-i18n-skip></div></details>
-    <div class="perf-grid">
-      <div class="perf-years">
-        <h3>Pro Jahr</h3>
-        <div class="table-wrap">
-          <table class="table" id="perfYears">
-            <thead><tr><th>Jahr</th><th class="num" title="Wertveränderung ohne Ein- und Auszahlungen">Gewinn</th>
-              <th class="num" title="Zeitgewichtete Rendite im Jahr">Rendite</th><th class="num" id="thBench" hidden>Index</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="perf-income">
-        <div class="sub-head">
-          <h3>Erträge</h3>
-          <div class="seg" id="incSeg"><button data-g="M" class="on">Monate</button><button data-g="Y">Jahre</button></div>
-        </div>
-        <div class="inc-legend legend"><span><i class="sq sq-div"></i>Dividenden</span><span><i class="sq sq-int"></i>Zinsen</span></div>
-        <div class="inc-chart" id="incChart"></div>
-        <p class="hint" id="incHint"></p>
-      </div>
-    </div>
-  </article>
-
-  <article class="card in-total total-only" id="netCard" hidden>
-    <div class="card-head">
-      <div>
-        <h2>Nettovermögen</h2>
-        <span class="hint">Portfolios plus Vermögen ausserhalb (z.B. Pensionskasse, Immobilie) minus Schulden (z.B. Hypothek). Die Beträge trägst du selbst ein.</span>
-      </div>
-      <button class="btn small" id="btnNetNew">+ Posten</button>
-    </div>
-    <div id="netBody"></div>
-  </article>
 
   <article class="card" id="potsCard" hidden>
     <div class="card-head">
@@ -215,22 +146,97 @@
     <div id="a3Acc"></div>
   </article>
 
+  <section class="grid">
+    <article class="card chart-card">
+      <div class="card-head">
+        <div class="chart-head" id="chartHead">
+          <h2 id="chartTitle">Wertentwicklung</h2>
+          <div class="chart-idle"><div class="legend">
+            <span><i class="sw sw-value"></i>Wert</span>
+            <span><i class="sw sw-cost"></i><span id="legCost">Investiert</span></span>
+            <span id="legBench" hidden><i class="sw sw-bench"></i><span id="legBenchName">Index</span></span>
+          </div>
+          <div class="range-ret" id="rangeRet"></div></div>
+          <div class="chart-read" id="chartRead" aria-hidden="true"></div>
+        </div>
+        <div class="seg" id="rangeSeg" role="group" aria-label="Zeitraum">
+          <button data-r="1M" aria-pressed="false">1M</button><button data-r="3M" aria-pressed="false">3M</button><button data-r="6M" aria-pressed="false">6M</button>
+          <button data-r="YTD" aria-pressed="false">YTD</button><button data-r="1Y" aria-pressed="false">1J</button><button data-r="MAX" class="on" aria-pressed="true">Max</button>
+        </div>
+      </div>
+      <div class="chart" id="chart"></div>
+    </article>
+
+    <article class="card">
+      <div class="card-head"><h2 id="allocTitle">Aufteilung</h2><span class="hint" id="allocHint" hidden>Ausgeblendete Portfolios und Töpfe zählen nicht zur Gesamtzahl.</span></div>
+      <div id="alloc"></div>
+    </article>
+  </section>
+
+  <article class="card in-total total-only" id="netCard" hidden>
+    <div class="card-head">
+      <div>
+        <h2>Weitere Posten</h2>
+        <span class="hint">Vermögen ausserhalb der Portfolios (z.B. Pensionskasse, Immobilie) und Schulden (z.B. Hypothek). Die Beträge trägst du selbst ein; oben steht dann das Nettovermögen.</span>
+      </div>
+      <button class="btn small" id="btnNetNew">+ Posten</button>
+    </div>
+    <div id="netBody"></div>
+  </article>
+
+  <article class="card in-total" id="perfCard">
+    <div class="card-head">
+      <div>
+        <h2 id="perfTitle">Rendite &amp; Erträge</h2>
+      </div>
+    </div>
+    <div class="perf-stats" id="perfStats"></div>
+    <details class="perf-why" id="perfWhy" hidden><summary>Warum unterscheiden sich die Prozentzahlen?</summary><div id="perfWhyBody" data-i18n-skip></div></details>
+    <div class="perf-grid">
+      <div class="perf-years">
+        <h3>Pro Jahr</h3>
+        <div class="table-wrap">
+          <table class="table" id="perfYears">
+            <thead><tr><th>Jahr</th><th class="num">Gewinn</th>
+              <th class="num">Rendite</th><th class="num" id="thBench" hidden>Index</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="perf-income">
+        <div class="sub-head">
+          <h3>Erträge</h3>
+          <div class="seg" id="incSeg"><button data-g="M" class="on">Monate</button><button data-g="Y">Jahre</button></div>
+        </div>
+        <div class="inc-legend legend"><span class="inc-div"><i class="sq sq-div"></i>Dividenden</span><span><i class="sq sq-int"></i>Zinsen</span></div>
+        <div class="inc-chart" id="incChart"></div>
+        <p class="hint" id="incHint"></p>
+      </div>
+    </div>
+  </article>
+
   <article class="card">
     <div class="card-head">
-      <h2>Positionen</h2>
-      <span class="hint desk-only">Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen</span>
+      <h2 id="holdTitle">Positionen</h2>
+      <span class="hint desk-only no-savings">Klick auf eine Position, um Kurs-Ticker, Namen oder Wunschanzahl anzupassen</span>
     </div>
     <div class="table-wrap sticky-head">
       <table class="table" id="holdings">
         <thead><tr>
-          <th>Asset</th><th class="num">Menge</th><th class="num">Ø Kaufkurs</th><th class="num">Kurs</th>
-          <th class="num">24h</th><th class="num" title="Einkaufsbetrag: investiertes Geld inkl. Gebühren, ohne Gewinn oder Verlust">Investiert</th><th class="num">Wert</th><th class="num">G/V</th><th class="num">Anteil</th>
+          <th id="thAsset">Asset</th><th class="num">Menge</th><th class="num">Ø Kaufkurs</th><th class="num">Kurs</th>
+          <th class="num">24h</th><th class="num" id="thCost">Investiert</th><th class="num">Wert</th><th class="num" id="thGain">G/V</th><th class="num">Anteil</th>
           <th class="num" id="thTarget" hidden>Bis Ziel</th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <p class="target-sum" id="targetSum" hidden></p>
+    <details class="col-help no-savings"><summary>Was bedeuten die Spalten?</summary><dl>
+      <div><dt>Ø Kaufkurs</dt><dd>Durchschnittlicher Preis pro Stück deiner Käufe, inkl. Gebühren.</dd></div>
+      <div><dt>24h</dt><dd>Kurs gegenüber dem vorherigen Schlusskurs, in der Währung der Position. Vor Handelsbeginn und am Wochenende gilt der letzte Handelstag.</dd></div>
+      <div><dt>Investiert</dt><dd>Einkaufsbetrag der offenen Anteile inkl. Gebühren, ohne Gewinn oder Verlust.</dd></div>
+      <div><dt>G/V</dt><dd>Gewinn oder Verlust: Wert minus investiertes Geld.</dd></div>
+    </dl></details>
   </article>
 
   <article class="card">
@@ -248,21 +254,26 @@
     <div class="table-wrap sticky-head">
       <table class="table" id="txTable">
         <thead><tr>
-          <th class="chk"><label><input type="checkbox" id="txAll" aria-label="Alle Treffer auswählen"> <span class="phone-only">Alle Treffer auswählen</span></label></th><th>Datum</th><th>Typ</th><th>Asset</th><th class="num">Menge</th><th class="num">Kurs</th>
-          <th class="num">Gebühr</th><th class="num">Betrag</th><th class="num" title="Heutiger Wert der gekauften Menge gegenüber dem bezahlten Betrag inkl. Gebühren, in % und als Betrag">Seit Kauf</th><th>Quelle</th><th></th>
+          <th class="chk"><label><input type="checkbox" id="txAll" aria-label="Alle Treffer auswählen"> <span class="phone-only">Alle Treffer auswählen</span></label></th><th>Datum</th><th>Typ</th><th id="thTxAsset">Asset</th><th class="num">Menge</th><th class="num">Kurs</th>
+          <th class="num">Gebühr</th><th class="num">Betrag</th><th class="num">Seit Kauf</th><th>Quelle</th><th></th>
         </tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <button class="btn ghost more" id="txMore" hidden>Mehr anzeigen</button>
+    <p class="hint col-note no-savings">Seit Kauf: heutiger Wert der gekauften Menge gegenüber dem bezahlten Betrag inkl. Gebühren.</p>
   </article>
 
   <section class="empty" id="empty" hidden>
     <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h2>Noch keine Daten</h2>
-    <p>Importiere deinen ersten CSV-Export von Relai, Interactive Brokers oder einem anderen Anbieter.</p>
+    <p>Was möchtest du hier verwalten?</p>
+    <div class="seg" id="emptyKind" role="group" aria-label="Art des Portfolios">
+      <button type="button" data-kind="standard">Depot</button><button type="button" data-kind="3a">Säule 3a</button><button type="button" data-kind="savings">Sparkonto</button>
+    </div>
+    <p id="emptyHint" data-i18n-skip></p>
     <div class="empty-actions">
-      <button class="btn primary" id="btnEmptyImport">CSV importieren</button>
+      <button class="btn primary" id="btnEmptyImport">Datei importieren</button>
       <button class="btn ghost" id="btnEmptyAdd">Transaktion erfassen</button>
     </div>
   </section>

@@ -58,7 +58,7 @@ const { chromium } = require("playwright");
       await p.click("#pfTotal"); await settle(p);
       const pr = await p.locator("#perfCard").boundingBox(), nc = await p.locator("#netCard").boundingBox();
       await p.screenshot({ path: `${out}/rendite.png`, fullPage: true,
-        clip: { x: pr.x - 16, y: pr.y - 16, width: pr.width + 32, height: nc.y + nc.height - pr.y + 32 } });
+        clip: { x: nc.x - 16, y: nc.y - 16, width: nc.width + 32, height: pr.y + pr.height - nc.y + 32 } });
       await p.click("text=Depot"); await settle(p, 800);
     }
   }

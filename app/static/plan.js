@@ -1097,7 +1097,9 @@ function renderFire(c) {
     <article class="card"><h3>${L("So weit bist du", "How far you are")}</h3>
       <div class="plan-ringrow">${ring(prog, L("Fortschritt zur FIRE-Zahl", "Progress to FIRE number"))}<div>
         <p class="plan-big">${chf(c.wealth)}</p><p class="hint">${L(`von ${chf(c.fireNum)} – so viel brauchst du, um allein vom Vermögen zu leben (FIRE-Zahl).`, `of ${chf(c.fireNum)} – what you need to live off your wealth alone (FIRE number).`)}</p></div></div>
-      <p class="hint">${L("Für den Ausstieg oben zählen zusätzlich dein künftiges Sparen und die Renten.", "The answer above also counts your future savings and your pensions.")}</p></article>
+      <p class="hint">${L("Für den Ausstieg oben zählen zusätzlich dein künftiges Sparen und die Renten.", "The answer above also counts your future savings and your pensions.")}
+        ${P.wealthFree === "" ? L("Gezählt sind deine Portfolios; weitere Posten aus «Gesamt» (z.B. Immobilie, Hypothek) zählen hier nicht mit.",
+          "This counts your portfolios; other items from “Total” (e.g. property, mortgage) are not included.") : ""}</p></article>
     <article class="card"><h3>${L("Frühestens aufhören", "Earliest exit")}</h3>
       <p class="plan-hero">${early != null ? L(`mit ${early}`, `at ${early}`) : a0 < 70 ? L("nach 70", "after 70") : L("reicht nicht", "not enough")}</p>
       ${a0 < 70 ? `<div class="plan-scale" aria-hidden="true"><i style="width:${early != null && early > a0 ? ((early - a0) / Math.max(1, 70 - a0) * 100).toFixed(1) : early != null ? 0 : 100}%"></i></div>

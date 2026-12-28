@@ -289,8 +289,9 @@ function applyLanguage(lang) {
 
 function render() {
   const s = state.summary;
-  const total = s.kind === "total";
+  const total = s.kind === "total", savings = s.kind === "savings";
   const hasData = total || s.kpis.count > 0;
+  $("#dashView").dataset.kind = s.kind || "standard";      // blendet bei Sparkonten Börsen-Spalten aus (style.css)
   $("#empty").hidden = hasData;
   for (const el of document.querySelectorAll("#dashView > .kpis, #dashView > .grid, #dashView > .card"))
     el.hidden = !hasData || (total ? el.matches(".card:not(.in-total)") : el.matches(".total-only"));
@@ -301,12 +302,18 @@ function render() {
     ? L("Kurse aktualisiert ", "Prices updated ") + new Date(s.last_refresh * 1000).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" })
     : L("Kurse noch nicht geladen", "Prices not loaded yet");
   renderBanner(s);
-  if (!state.editingTitle) { $("#title").textContent = s.title || "Portfolio"; document.title = s.title || "Portfolio"; }
-  if (!hasData) return;
+  $("#title").textContent = document.title = s.title || "Portfolio";
+  if (!hasData) return renderEmpty(s);
+  $("#chartTitle").textContent = total && netWorth() ? L("Wertentwicklung der Portfolios", "Performance of the portfolios") : L("Wertentwicklung", "Performance");
+  $("#perfTitle").textContent = savings ? L("Zinsen", "Interest") : L("Rendite & Erträge", "Return & income");
+  $("#holdTitle").textContent = savings ? L("Konten", "Accounts") : L("Positionen", "Holdings");
+  $("#thAsset").textContent = $("#thTxAsset").textContent = savings ? L("Konto", "Account") : "Asset";
+  $("#thCost").textContent = savings ? L("Einbezahlt", "Paid in") : L("Investiert", "Invested");
+  $("#thGain").textContent = savings ? L("Zinsen netto", "Net interest") : L("G/V", "P/L");
   // Einblend-Animation nur beim Öffnen des Dashboards bzw. Portfolio-Wechsel, nicht bei jedem Neuzeichnen
   const intro = state.intro && !$("#dashView").hidden;
   if (intro) state.intro = false;
-  state.perf = perfOf(s.history, s.benchmark);
+  state.perf = perfOf(s.history, savings ? null : s.benchmark);        // Sparkonten nicht am Börsenindex messen
   const bl = state.perf && state.perf.line;              // Indexlinie als 5. Spalte für das Diagramm
   s.history.forEach((p, i) => { p[4] = bl ? bl[i] : null; });
   renderKpis(s, intro);
@@ -319,6 +326,18 @@ function render() {
   renderHoldings(s, intro);
   renderSources(s);
   renderTxs();
+}
+
+/* Leeres Portfolio: zuerst die Art wählen, danach passen Import, Felder und Kennzahlen dazu */
+function renderEmpty(s) {
+  const kind = s.kind || "standard";
+  for (const b of $("#emptyKind").children) { b.classList.toggle("on", b.dataset.kind === kind); b.setAttribute("aria-pressed", b.dataset.kind === kind); }
+  $("#emptyHint").textContent = kind === "3a" ? L("Importiere den CSV-Export von Finpension oder die PDF-Belege von VIAC, auch mehrere auf einmal oder als ZIP.",
+    "Import the CSV export from Finpension or the PDF statements from VIAC, several at once or as a ZIP.")
+    : kind === "savings" ? L("Importiere den Kontoauszug deiner Bank als CSV oder erfasse Einzahlungen und Zinsen von Hand. Das Guthaben lässt sich danach auf Töpfe verteilen.",
+      "Import your bank statement as CSV or add deposits and interest by hand. You can then divide the balance into pots.")
+    : L("Importiere den Export von Interactive Brokers, Relai, Finpension oder einem anderen Anbieter. Unbekannte CSV-Dateien ordnest du beim Import selbst zu.",
+      "Import the export from Interactive Brokers, Relai, Finpension or another provider. You map unknown CSV files yourself during import.");
 }
 
 function renderBanner(s) {
@@ -360,7 +379,9 @@ function renderKpis(s, intro) {
   document.querySelector("#kCost").previousElementSibling.textContent = f ? L("Selbst einbezahlt", "Paid in") : L("Investiert", "Invested");
   $("#legCost").textContent = f ? L("Einbezahlt", "Paid in") : L("Investiert", "Invested");
   document.querySelector("#kGain").previousElementSibling.textContent = f ? L("Gewinn seit Beginn", "Gain since start") : L("Gewinn / Verlust", "Profit / loss");
-  $("#kValue").textContent = amt(k.value);
+  const nw = s.kind === "total" ? netWorth() : null;      // in «Gesamt» zählen weitere Posten und Schulden zur Hauptzahl
+  $("#kValueLbl").textContent = nw ? L("Nettovermögen", "Net worth") : s.kind === "savings" ? L("Guthaben", "Balance") : L("Gesamtwert", "Total value");
+  $("#kValue").textContent = nw ? amt(nw.total, null, { dec: 0 }) : amt(k.value);
   $("#kCost").textContent = amt(k.cost);
   const feePct = k.cost ? ` (${num((k.fees / k.cost) * 100, 2)} %)` : "";
   const acct = k.account_fees || 0;
@@ -394,31 +415,39 @@ function renderKpis(s, intro) {
   $("#kGainPeak").textContent = peak && peak[1] - peak[2] > 0
     ? L(`Höchster Gewinn ${signed(peak[1] - peak[2])} am ${dateCH(peak[0])}`, `Highest gain ${signed(peak[1] - peak[2])} on ${dateCH(peak[0])}`) : "";
   const interest = k.interest || 0;
-  $("#kIncome").textContent = amt(k.dividends + interest + k.taxes + k.realized - acct);
+  $("#kIncome").textContent = amt(k.dividends + interest + k.taxes - acct);
   const savings = s.kind === "savings";
   const parts = savings ? [] : [L("Dividenden ", "Dividends ") + amt(k.dividends)];
   if (interest) parts.push(L("Zinsen ", "Interest ") + amt(interest));
   if (k.taxes) parts.push((savings ? L("Verrechnungssteuer ", "Withholding tax ") : L("Quellensteuer ", "Withholding tax ")) + signed(k.taxes));
   if (acct) parts.push(L("Kontogebühren ", "Account fees ") + signed(-acct));
-  if (!savings) parts.push(L("realisiert ", "realised ") + signed(k.realized));
-  else if (!interest) parts.push(L("Noch keine Zinsen", "No interest yet"));
+  if (!savings && Math.abs(k.realized) >= 0.005) parts.push(L("dazu realisierte Kursgewinne ", "plus realised price gains ") + signed(k.realized));
   $("#kIncomeHint").textContent = parts.join(" · ");
+  // Sparkonten: Gewinn und Erträge sind dasselbe (Zinsen), darum nur eine Kachel
+  $("#kIncomeTile").hidden = savings;
+  if (savings) {
+    document.querySelector("#kGain").previousElementSibling.textContent = L("Zinsen netto", "Net interest");
+    $("#kGainPeak").textContent = interest ? parts.join(" · ") : L("Noch keine Zinsen", "No interest yet");
+  }
   // Veränderung seit Vortag
   const h = s.history;
   let top = null;
   for (const p of h) if (!top || p[1] > top[1]) top = p;
   $("#kValuePeak").textContent = (f && !savings && Math.abs(f.cash) >= 0.005 ? L("inkl. Konto ", "incl. cash ") + amt(f.cash) + " · " : "")
     + (top && top[1] > 0 ? L(`Höchster Wert ${amt(top[1])} am ${dateCH(top[0])}`, `Peak value ${amt(top[1])} on ${dateCH(top[0])}`) : "");
-  const dv = $("#kValueDelta");
+  if (nw) $("#kValuePeak").textContent = [`${L("Portfolios", "Portfolios")} ${amt(k.value, null, { dec: 0 })}`,
+    nw.assets ? `+ ${L("weitere Posten", "other items")} ${amt(nw.assets, null, { dec: 0 })}` : "", nw.debts ? `− ${L("Schulden", "debts")} ${amt(nw.debts, null, { dec: 0 })}` : ""].filter(Boolean).join(" ");
+  const dv = $("#kValueDelta"), who = nw ? "Portfolios " : "";
   if (k.day_change != null) {
     // letzter Kurs gegen den Kurs des vorherigen Handelstags (vom Server, wie die 24h-Spalte)
-    setDelta(dv, k.day_change, `${signed(k.day_change)} (${pct(k.day_change_pct)}) ${L("zum Vortag", "vs. previous day")}`, intro);
+    setDelta(dv, k.day_change, `${who}${signed(k.day_change)} (${pct(k.day_change_pct)}) ${L("zum Vortag", "vs. previous day")}`, intro);
   } else if (h.length > 1) {
     const prev = h[h.length - 2], cur = h[h.length - 1];
     const flow = cur[2] - prev[2];
     const d = cur[1] - prev[1] - flow;
     const p = prev[1] ? (d / prev[1]) * 100 : 0;
-    setDelta(dv, d, `${signed(d)} (${pct(p)}) ${L("heute", "today")}`, intro);
+    if (savings && Math.abs(d) < 0.005) dv.textContent = "";      // Zinsen kommen selten: kein tägliches «0.00 heute»
+    else setDelta(dv, d, `${who}${signed(d)} (${pct(p)}) ${L("heute", "today")}`, intro);
   } else dv.textContent = "";
 }
 
@@ -464,7 +493,7 @@ function renderChart(intro = false) {
   $("#legBench").hidden = !hasB;
   $("#legBenchName").textContent = L("Index ", "Index ") + benchName();
   const rr = data.length > 1 ? rangeReturn(data[0][0], data[data.length - 1][0]) : null;
-  $("#rangeRet").innerHTML = rr ? `${L("Rendite der Anlagen im Zeitraum", "Investment return in period")} <b class="${rr.twr >= 0 ? "up" : "down"}">${pct(rr.twr * 100)}</b>`
+  $("#rangeRet").innerHTML = rr ? `${state.summary.kind === "savings" ? L("Zins im Zeitraum", "Interest in period") : L("Rendite der Anlagen im Zeitraum", "Investment return in period")} <b class="${rr.twr >= 0 ? "up" : "down"}">${pct(rr.twr * 100)}</b>`
     + (hasB && rr.bench != null ? ` · ${esc(benchName())} <b class="${rr.bench >= 0 ? "up" : "down"}">${pct(rr.bench * 100)}</b>` : "") : "";
   const W = el.clientWidth || 700, H = el.clientHeight || 300;
   const m = { t: 10, r: 12, b: 26, l: 56 };
@@ -829,7 +858,7 @@ function rangeReturn(from, to) {
   return { twr: rangeTwr(s.history, pf.daily, from, to), bench: b && e ? e / b - 1 : null };
 }
 function benchName() {
-  const b = state.summary.benchmark;
+  const b = state.summary.kind === "savings" ? null : state.summary.benchmark;
   return b && b.ticker ? b.ticker : "";
 }
 /* Erklärung, warum sich die Prozentzahlen auf der Seite unterscheiden – mit den Zahlen des Portfolios */
@@ -845,11 +874,14 @@ function perfWhy(s, pf, pa) {
         "The interest rate your money would have needed to reach today's value with the same payments. Large amounts and long periods count more."))}
     ${row(pa ? L("Rendite der Anlagen pro Jahr", "Investment return per year") : L("Rendite der Anlagen seit Beginn", "Investment return since start"), twr * 100,
       L("Jeder Tag zählt gleich viel, egal wie viel Geld gerade investiert war. So rechnen Fonds und Indizes. Über dem Verlauf steht dieselbe Rendite für den gewählten Zeitraum, dort nicht pro Jahr.",
-        "Every day counts the same, no matter how much money was invested. Funds and indices are measured this way. Above the chart you see the same return for the selected period, not per year."))}</dl>
+        "Every day counts the same, no matter how much money was invested. Funds and indices are measured this way. Above the chart you see the same return for the selected period, not per year."))}
+      <div><dt>${L("Tabelle «Pro Jahr»", "“Per year” table")}</dt><dd>${L("«Gewinn» ist die Wertveränderung im Jahr ohne Ein- und Auszahlungen, «Rendite» die Rendite der Anlagen in diesem Jahr.",
+        "“Gain” is the change in value during the year without deposits and withdrawals, “Return” is the investment return in that year.")}</dd></div></dl>
     <p>${L("Die Zahlen können verschiedene Vorzeichen haben: Fallen die Kurse am Anfang, als erst wenig investiert war, drückt das die Rendite der Anlagen stark. Dein Gewinn hängt vor allem davon ab, wie sich die später investierten, grösseren Beträge entwickelt haben.",
       "The figures may have different signs: if prices fall early on, when little was invested, that weighs heavily on the investment return. Your gain mostly depends on how the larger amounts invested later performed.")}</p>`;
 }
 function renderPerf(s) {
+  if (s.kind === "savings") { $("#perfWhy").hidden = true; $("#perfStats").innerHTML = ""; renderIncome(); $("#perfCard").hidden = false; return; }
   const pf = state.perf;
   const card = $("#perfCard");
   const tiles = [];
@@ -869,9 +901,10 @@ function renderPerf(s) {
       const v = s.history[s.history.length - 1][1], bv = pf.line[pf.line.length - 1], diff = v - bv;
       const bpa = pf.bDays >= 365;
       const cmp = pf.bMwr != null && pf.ownMwr != null && bpa
-        ? L(` Das sind ${pct(pf.bMwr * 100)} p.a. (XIRR) im Index gegenüber deinen ${pct(pf.ownMwr * 100)}.`,
-          ` That is ${pct(pf.bMwr * 100)} p.a. (XIRR) in the index versus your ${pct(pf.ownMwr * 100)}.`) : "";
-      const savings = s.kind === "savings" || (s.kind === "total" && state.overview.portfolios.some((p) => !p.hidden && p.kind === "savings"));
+        && (pf.bMwr > pf.mwr) === (diff < 0)     // nur eine Zahl als «deine» Rendite: der Vergleich gilt der Kachel links
+        ? L(` Im Index wären es ${pct(pf.bMwr * 100)} pro Jahr statt deiner ${pct(pf.mwr * 100)}.`,
+          ` In the index it would be ${pct(pf.bMwr * 100)} per year instead of your ${pct(pf.mwr * 100)}.`) : "";
+      const savings = (s.kind === "total" && state.overview.portfolios.some((p) => !p.hidden && p.kind === "savings"));
       tiles.push(tile(`${L("Index", "Index")} ${esc(bn)}${bpa ? L(" pro Jahr", " per year") : ""}`, bpa && pf.bPa != null ? pf.bPa : pf.bTot,
         L(`Dieselben Ein- und Auszahlungen an denselben Tagen im Index ergäben heute ${amt(bv, null, { dec: 0 })} statt ${amt(v, null, { dec: 0 })} – du liegst ${diff >= 0 ? "vorne" : "zurück"} (${signed(diff)}).`,
           `The same payments on the same days in the index would be worth ${amt(bv, null, { dec: 0 })} today instead of ${amt(v, null, { dec: 0 })} – you are ${diff >= 0 ? "ahead" : "behind"} (${signed(diff)}).`)
@@ -990,10 +1023,14 @@ $("#incSeg").onclick = (e) => {
 /* ---------- Nettovermögen (nur im Reiter «Gesamt») ---------- */
 const NET_CATS = () => ({ pension: L("Pensionskasse", "Pension fund"), property: L("Immobilie", "Property"), cash: L("Bargeld / Konto", "Cash / account"),
   vehicle: L("Fahrzeug", "Vehicle"), other: L("Sonstiges", "Other"), mortgage: L("Hypothek", "Mortgage"), loan: L("Kredit", "Loan"), debt: L("Schulden", "Debt") });
+/* Nettovermögen, sobald weitere Posten erfasst sind (sonst null: dann ist es der Gesamtwert der Portfolios) */
+function netWorth() {
+  const nw = state.overview?.networth;
+  if (!nw || !nw.items.length) return null;
+  return { assets: nw.assets, debts: nw.debts, total: (state.summary.kpis.value || 0) + nw.assets - nw.debts };
+}
 function renderNet() {
   const nw = state.overview.networth || { items: [], assets: 0, debts: 0 };
-  const pfv = state.summary.kpis.value || 0;
-  const total = pfv + nw.assets - nw.debts;
   const cats = NET_CATS();
   const row = (it) => {
     const ch = it.prev != null ? it.value - it.prev : null;
@@ -1003,14 +1040,7 @@ function renderNet() {
       <span class="pc">${it.debt ? "−" : ""}${amt(it.value, null, { dec: 0 })}${chg}</span></button>`;
   };
   const assets = nw.items.filter((i) => !i.debt), debts = nw.items.filter((i) => i.debt);
-  $("#netBody").innerHTML = `<div class="net-sum">
-      <div><span class="label">${L("Nettovermögen", "Net worth")}</span><b class="${total >= 0 ? "" : "down"}">${amt(total, null, { dec: 0 })}</b></div>
-      <div class="net-parts">
-        <span>${L("Portfolios", "Portfolios")} <b>${amt(pfv, null, { dec: 0 })}</b></span>
-        <span>+ ${L("Vermögen", "Assets")} <b>${amt(nw.assets, null, { dec: 0 })}</b></span>
-        <span>− ${L("Schulden", "Debts")} <b>${amt(nw.debts, null, { dec: 0 })}</b></span>
-      </div></div>`
-    + (nw.items.length ? `<div class="net-list">${assets.map(row).join("")}${debts.map(row).join("")}</div>`
+  $("#netBody").innerHTML = (nw.items.length ? `<div class="net-list">${assets.map(row).join("")}${debts.map(row).join("")}</div>`
       : `<p class="hint">${L("Noch keine Posten. Erfasse z.B. dein Pensionskassen-Guthaben (steht auf dem Vorsorgeausweis), eine Immobilie oder deine Hypothek.",
         "No items yet. Add e.g. your pension fund balance (see your pension statement), a property or your mortgage.")}</p>`);
   for (const b of $("#netBody").querySelectorAll("[data-net]")) b.onclick = () => openNet(Number(b.dataset.net));
@@ -1096,7 +1126,7 @@ function renderAlloc(s) {
   const chips = Object.entries(byClass).sort((a, b) => b[1] - a[1])
     .map(([c, w]) => `<span class="chip">${esc(className(c))} <b>${num(w, 1)} %</b></span>`).join("");
   $("#alloc").innerHTML = `<div class="stack" role="img" aria-label="${L("Aufteilung nach Position", "Allocation by holding")}">${stack}</div>
-    <div class="alloc-list">${rows}</div><div class="class-split">${chips}</div>`;
+    <div class="alloc-list">${rows}</div>${s.kind === "savings" ? "" : `<div class="class-split">${chips}</div>`}`;
 }
 
 /* ---------- Positionen ---------- */
@@ -1252,29 +1282,6 @@ function updateBulk() {
 }
 
 /* ---------- Titel ---------- */
-function editTitle() {
-  if (state.editingTitle) return;
-  state.editingTitle = true;
-  const h = $("#title");
-  const input = document.createElement("input");
-  input.className = "title-input"; input.maxLength = 60; input.value = h.textContent;
-  input.setAttribute("aria-label", L("Titel", "Title"));
-  h.replaceWith(input); input.focus(); input.select();
-  let done = false;
-  const finish = async (save) => {
-    if (done) return; done = true;
-    const val = input.value.trim() || "Portfolio";
-    input.replaceWith(h); state.editingTitle = false;
-    if (save && val !== h.textContent) {
-      h.textContent = val; document.title = val;
-      try { const r = await api("/api/settings", { method: "POST", body: { title: val } }); state.summary.title = r.title; toast(L("Titel gespeichert", "Title saved")); }
-      catch (e) { toast(e.message); }
-    }
-  };
-  input.onkeydown = (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); };
-  input.onblur = () => finish(true);
-}
-
 /* ---------- Import ---------- */
 /* Der Import nennt sein Ziel: vorgewählt ist das geöffnete Portfolio, im Dialog umstellbar */
 const importKind = () => state.portfolios.find((p) => p.id === state.importPid)?.kind || "standard";
@@ -1871,9 +1878,13 @@ $("#btnHide").onclick = () => {
 
 /* ---------- Events ---------- */
 initTheme();
-$("#title").onclick = editTitle;
-$("#title").onkeydown = (e) => { if (e.key === "Enter") editTitle(); };
 $("#btnEmptyImport").onclick = openImport;
+$("#emptyKind").onclick = async (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.classList.contains("on")) return;
+  try { await api("/api/portfolios/kind", { method: "POST", body: { id: state.pid, kind: b.dataset.kind } }); await load(); }
+  catch (err) { toast(err.message, 6000); }
+};
 $("#btnEmptyAdd").onclick = $("#btnAddTx").onclick = openTxNew;
 for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => $("#" + b.dataset.close).close();
 // Importierte Dateien nach dem Schliessen sofort aus dem Browser-Speicher entfernen

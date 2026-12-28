@@ -25,6 +25,14 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   sofort und passt sich der Spaltenzuordnung an; die Zuordnung wird für den nächsten Export derselben Art gemerkt.
 - **Transaktion erfassen:** Unvollständige Angaben (fehlende Menge, Datum in der Zukunft) werden direkt am Feld
   gemeldet, ein Verkauf über dem Bestand fragt nach. Angefangene Eingaben gehen mit Esc nicht mehr verloren.
+- **Gesamt:** Sobald weitere Posten erfasst sind (z.B. Pensionskasse, Hypothek), ist das *Nettovermögen* die Hauptzahl
+  oben, darunter steht die Zusammensetzung.
+- **Sparkonten und Säule 3a:** Töpfe bzw. 3a-Konten stehen direkt unter den Kennzahlen. Sparkonten zeigen Guthaben und
+  Zinsen statt Rendite, Index und leerer Börsen-Spalten.
+- **Klarere Zahlen:** *Erträge netto* enthält nur noch Dividenden und Zinsen nach Steuern und Kontogebühren, realisierte
+  Kursgewinne stehen separat. Spalten sind unter *Was bedeuten die Spalten?* erklärt, auch am Handy.
+- **Leeres Portfolio:** Zuerst Depot, Säule 3a oder Sparkonto wählen. Der Titel oben führt zum Dashboard, umbenannt wird
+  er unter *Einstellungen → Allgemein*.
 - **Laden und Fehler:** Beim Wechsel des Portfolios bleiben keine Zahlen des vorherigen stehen. Klappt das Laden nicht,
   steht der Grund im Dashboard, mit *Erneut versuchen*.
 
@@ -45,7 +53,10 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 measure gain and return between two days. New: undo after deleting transactions and after an import. Improved: the import
 names its target portfolio and lets you change it, previews unknown formats immediately and remembers the column mapping;
 incomplete transactions are flagged at the field and selling more than you hold asks first; switching portfolios never
-leaves the previous figures on screen, and loading errors come with a retry button. Fixed: the tax card in the pension
+leaves the previous figures on screen, and loading errors come with a retry button; net worth is the main figure in
+“Total” once other items exist; pots and pillar 3a accounts come right after the key figures, savings accounts show
+interest instead of returns; “Net income” no longer contains realised price gains; empty portfolios start with choosing
+their type. Fixed: the tax card in the pension
 overview was empty; reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
 bookings); a manual price no longer shows the whole gain as today's change; year typos such as 0025 are rejected;
 amounts like “100.-” and “50.00-” are read and unreadable ones reported; the CSV export includes the pillar 3a account

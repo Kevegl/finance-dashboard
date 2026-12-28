@@ -423,7 +423,8 @@ The field itself tells you whether prices exist for the ticker.
 
 ## Net worth
 
-In the *Total* tab the **Net worth** card adds assets outside your portfolios and subtracts debts: e.g. pension fund
+In the *Total* tab the **Other items** card holds assets outside your portfolios and debts; the **net worth** then
+becomes the main figure at the top, with its composition: e.g. pension fund
 (amount from your pension statement), property, another account or a vehicle, and as debts a mortgage, loan or
 leasing. You enter the amounts yourself (*+ Item*); recording a new balance with a date keeps the history, and the list
 shows the change since the previous balance. Hidden portfolios and pots are excluded here too. With only one

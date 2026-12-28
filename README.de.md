@@ -412,8 +412,8 @@ direkt am Feld.
 
 ## Nettovermögen
 
-Im Reiter *Gesamt* rechnet die Karte **Nettovermögen** zu den Portfolios Vermögen ausserhalb dazu und zieht Schulden
-ab: z.B. Pensionskasse (Betrag vom Vorsorgeausweis), Immobilie, ein weiteres Konto oder Fahrzeug, und als Schulden
+Im Reiter *Gesamt* erfasst die Karte **Weitere Posten** Vermögen ausserhalb der Portfolios und Schulden; das
+**Nettovermögen** steht danach als Hauptzahl oben, mit seiner Zusammensetzung: z.B. Pensionskasse (Betrag vom Vorsorgeausweis), Immobilie, ein weiteres Konto oder Fahrzeug, und als Schulden
 Hypothek, Kredit oder Leasing. Die Beträge trägst du selbst ein (*+ Posten*); mit einem neuen Stand und Datum
 bleibt der Verlauf erhalten, und die Liste zeigt die Veränderung seit dem letzten Stand. Ausgeblendete Portfolios und
 Töpfe zählen auch hier nicht mit. Wer nur ein Portfolio hat, erfasst den ersten Posten unter

@@ -484,10 +484,10 @@ details ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size
   .topbar .btn.primary svg { display: none; }
 }
 
-/* Titel bearbeiten */
-#title { cursor: text; border-radius: 6px; padding: 0 4px; margin: 0 -4px; outline: none; }
-#title:hover, #title:focus-visible { background: var(--surface-2); }
-.title-input { height: 26px; font: 600 18px var(--font); padding: 0 4px; margin: 0 -5px; width: 260px; }
+/* Titel: führt zum Dashboard, umbenennen in den Einstellungen */
+#title { color: inherit; text-decoration: none; border-radius: 6px; }
+#title:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+#title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Mehrfachauswahl */
 .table .chk { width: 28px; padding-right: 0; }
@@ -936,12 +936,20 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 @media (max-width: 640px) { .perf-stats { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Nettovermögen ---------- */
-.net-sum { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 10px 24px;
-  padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--border); }
-.net-sum .label { display: block; color: var(--ink-2); font-size: 13px; }
-.net-sum > div > b { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
-.net-parts { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--ink-2); font-size: 13px; }
-.net-parts b { color: var(--ink); font-weight: 500; }
+/* Sparkonten: ohne Börsen-Spalten, Zinsen statt Rendite */
+@media (min-width: 1001px) { [data-kind="savings"] .kpis { grid-template-columns: 1.4fr 1fr 1fr; } }
+[data-kind="savings"] #holdings :is(th, td):nth-child(n+2):nth-child(-n+5),
+[data-kind="savings"] #txTable :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(7), :nth-child(9)),
+[data-kind="savings"] :is(.no-savings, .perf-years, .inc-legend) { display: none; }
+[data-kind="savings"] .perf-grid { grid-template-columns: minmax(0, 1fr); }
+[data-kind="savings"] .perf-income h3 { display: none; }
+[data-kind="savings"] .perf-income .sub-head { justify-content: flex-end; margin-top: -48px; }
+[data-kind="savings"] #kGainPeak { display: block; }
+.col-help { margin-top: 12px; }
+.col-help dl { margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 24px; font-size: 13px; }
+.col-help dt { font-weight: 600; }
+.col-help dd { margin: 2px 0 0; color: var(--ink-2); }
+.col-note { margin: 12px 0 0; }
 .net-list { display: flex; flex-direction: column; }
 .net-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%;
   padding: 10px 6px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--ink);
@@ -969,7 +977,8 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 @media (max-width: 560px) {
   .perf-years .table { font-size: 13px; }
   .perf-years .table th, .perf-years .table td { padding-left: 4px; padding-right: 4px; }
-  .net-row .pc { max-width: 58%; white-space: normal; }
+  .net-row { grid-template-columns: minmax(0, 1fr) fit-content(58%); }
+  .net-row .pc { white-space: normal; }
 }
 @media (max-width: 560px) { .net-row .nm { white-space: normal; } }
 
@@ -1034,21 +1043,22 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); marg
 .tax h3 { font-size: 15px; margin-bottom: 6px; }
 .tax-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .tax-actions { margin-left: auto; display: flex; gap: 8px; }
-.tax-prov { color: var(--down); }
+.tax-prov { color: var(--warn); }
 .tax-list { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
-.tax-list > div:first-child { flex: 1 1 320px; }
+.tax-list > div:first-child { flex: 1 1 320px; max-width: 75ch; }
 .tax-list a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .tax-owners summary { cursor: pointer; }
 .tax-owners summary h3 { display: inline; }
-.tax-owner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; max-width: 520px; }
+.tax-owner { display: grid; grid-template-columns: minmax(0, 1fr) 168px; align-items: center; gap: 8px; padding: 6px 0; max-width: 520px; }
+.tax-owner select { width: 100%; }
 .tax-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tax-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .tax-table th, .tax-table td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tax-table th { font-weight: 500; font-size: 12px; color: var(--muted); text-align: left; }
-.tax-table th small { display: block; font-size: 11px; }
+.tax-table th small { display: block; font-size: 12px; }
 .tax-table .num { text-align: right; white-space: nowrap; }
 .tax-table tfoot td { font-weight: 600; }
-.tax-name small { display: block; color: var(--muted); margin-left: 26px; overflow-wrap: anywhere; }
+.tax-name small { display: block; font-size: 12px; color: var(--muted); margin-left: 26px; overflow-wrap: anywhere; }
 .tax-name label, .tax-excl label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .tax input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; flex: none; }
 .tax input.tax-isin { width: 138px; height: 28px; font-size: 12px; text-transform: uppercase; }
