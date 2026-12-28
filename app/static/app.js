@@ -116,29 +116,89 @@ const priceSource = (s) => ({ manuell: L("manuell", "manual"), "letzter Kauf": L
 
 /* ---------- API ---------- */
 async function api(path, opts = {}) {
-  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  let r;
+  try {
+    r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts,
+      body: opts.body ? JSON.stringify(opts.body) : undefined });
+  } catch { throw new Error(L("Der Server ist nicht erreichbar.", "The server cannot be reached.")); }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && ["setup_required", "login_required"].includes(data.error)) {
     if (data.error === "setup_required") authSetupCode = !!data.setup_code;
     showAuth(data.error === "setup_required" ? "setup" : "login");
     throw new Error(L("Bitte anmelden", "Please sign in"));
   }
-  if (!r.ok) throw new Error(trErr(data.error || `Fehler ${r.status}`));
+  if (!r.ok) throw Object.assign(new Error(trErr(data.error || `Fehler ${r.status}`)), { status: r.status, data });
   return data;
 }
-function toast(msg, ms = 2800) {
+function toast(msg, ms = 2800, action = null) {
   // Das Element bleibt immer im DOM (leer = unsichtbar): Nur so lesen Screenreader die Meldung zuverlässig vor
   const t = $("#toast"); t.textContent = msg;
-  clearTimeout(toast._t); toast._t = setTimeout(() => (t.textContent = ""), ms);
+  const start = () => { clearTimeout(toast._t); toast._t = setTimeout(() => (t.textContent = ""), ms); };
+  t.onpointerenter = t.onfocusin = t.onpointerleave = t.onfocusout = null;
+  if (action) {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: action.label });
+    b.onclick = () => { clearTimeout(toast._t); t.textContent = ""; action.run(); };
+    t.append(b);
+    t.onpointerenter = () => clearTimeout(toast._t);      // nicht verschwinden, während man auf den Knopf zielt
+    t.onpointerleave = start;
+    b.onfocus = () => clearTimeout(toast._t);
+    b.onblur = start;
+  }
+  start();
+}
+const UNDO_MS = 10000;
+/* Meldung nach dem Löschen mit «Rückgängig» (der Server hält das Gelöschte 10 Minuten bereit) */
+function undoToast(msg, token) {
+  if (!token) return toast(msg);
+  toast(msg, UNDO_MS, { label: L("Rückgängig", "Undo"), run: async () => {
+    try {
+      const r = await api("/api/transactions/undo", { method: "POST", body: { undo: token } });
+      toast(L(`${r.restored} ${r.restored === 1 ? "Transaktion" : "Transaktionen"} wiederhergestellt`, `${r.restored} ${r.restored === 1 ? "transaction" : "transactions"} restored`));
+      await load();
+    } catch (e) { toast(e.message, 6000); }
+  } });
 }
 
 /* ---------- Laden ---------- */
 let lastLoad = 0, loadSeq = 0;
+/* Welche Zahlen gerade im Dashboard stehen ("total" oder die Portfolio-ID). Weicht das von der Auswahl ab, dürfen sie
+   nicht stehen bleiben: Während des Ladens erscheint ein Platzhalter, bei einem Fehler eine Meldung mit Wiederholung. */
+let shownKey = null, waitTimer = null;
+const viewKey = () => (state.total ? "total" : String(state.pid));
+function loadBox(mode, msg = "") {
+  clearTimeout(waitTimer);
+  const box = $("#loadBox"), dash = $("#dashView");
+  dash.setAttribute("aria-busy", mode === "wait");
+  box.hidden = !mode; dash.classList.toggle("pending", !!mode);
+  if (!mode) { box.innerHTML = ""; return; }
+  if (mode === "wait") {
+    box.innerHTML = `<p class="sr-only" role="status">${L("Wird geladen…", "Loading…")}</p><div class="skel" aria-hidden="true">
+      <div class="kpis"><i></i><i></i><i></i><i></i></div><div class="grid"><i class="tall"></i><i class="tall"></i></div><i class="tall"></i></div>`;
+    return;
+  }
+  const p = state.portfolios.find((x) => x.id === state.pid);
+  const name = state.total ? L("Die Gesamtansicht", "The total view") : p ? L(`„${esc(p.name)}“`, `“${esc(p.name)}”`) : L("Das Dashboard", "The dashboard");
+  box.innerHTML = `<div class="card load-err" role="alert"><h2>${name} ${L("konnte nicht geladen werden", "could not be loaded")}</h2>
+    <p>${esc(msg)} ${L("Deine Daten sind davon nicht betroffen.", "Your data is not affected.")}</p>
+    <button class="btn primary" type="button" id="loadRetry">${L("Erneut versuchen", "Try again")}</button></div>`;
+  $("#loadRetry").onclick = () => { loadBox("wait"); load().catch(() => {}); };
+}
 async function load() {
   // Beim schnellen Wechsel kann die Antwort eines früheren Aufrufs später eintreffen: nur der neueste zählt
   const seq = ++loadSeq;
   lastLoad = Date.now();
+  // Erstes Laden: sofort Platzhalter statt leerer Karten; beim Wechsel erst, wenn es spürbar dauert
+  if (shownKey == null) { if ($("#loadBox").hidden) loadBox("wait"); }
+  else if (shownKey !== viewKey()) { clearTimeout(waitTimer); waitTimer = setTimeout(() => loadBox("wait"), 200); }
+  try {
+    await loadData(seq);
+    if (seq === loadSeq) { shownKey = viewKey(); loadBox(null); }
+  } catch (e) {
+    if (seq === loadSeq && (shownKey == null || shownKey !== viewKey())) { shownKey = shownKey && "?"; loadBox("error", e.message); }
+    throw e;
+  }
+}
+async function loadData(seq) {
   await loadPortfolios();
   if (seq !== loadSeq) return;
   if (state.total) {
@@ -146,6 +206,7 @@ async function load() {
     if (seq !== loadSeq) return;
     state.overview = overview;
     state.summary = totalSummary();
+    loadBox(null);                       // vor dem Zeichnen einblenden: das Diagramm misst seine Breite
     render();
     $("#news").hidden = true;
     return;
@@ -154,6 +215,7 @@ async function load() {
   const [summary, txs] = await Promise.all([api("/api/summary" + q), api("/api/transactions" + q)]);
   if (seq !== loadSeq) return;
   state.summary = summary; state.txs = txs;
+  loadBox(null);
   render();
   loadNews();
 }
@@ -222,7 +284,7 @@ function applyLanguage(lang) {
   renderNews();
   if (!$("#settingsView").hidden) loadSettings();
   if (!$("#planView").hidden && typeof renderPlan === "function") renderPlan();
-  if (!$("#taxView").hidden && typeof renderTax === "function") renderTax();
+  if (!$("#taxView").hidden && typeof renderTaxReport === "function") renderTaxReport();
 }
 
 function render() {
@@ -232,7 +294,7 @@ function render() {
   $("#empty").hidden = hasData;
   for (const el of document.querySelectorAll("#dashView > .kpis, #dashView > .grid, #dashView > .card"))
     el.hidden = !hasData || (total ? el.matches(".card:not(.in-total)") : el.matches(".total-only"));
-  $("#btnAdd").hidden = $("#btnImport").hidden = total;
+  $("#btnAdd").hidden = total;
   $("#allocTitle").textContent = total ? L("Portfolios", "Portfolios") : L("Aufteilung", "Allocation");
   $("#allocHint").hidden = !total;
   $("#lastUpdate").textContent = s.last_refresh
@@ -1161,10 +1223,15 @@ function renderTxs() {
   }
   for (const b of document.querySelectorAll("#txTable [data-id]")) {
     b.onclick = async () => {
+      const t = state.txs.find((x) => String(x.id) === b.dataset.id);
+      if (!t) return;
+      const n = names.has(t.asset) ? titleOf(names.get(t.asset)) : t.asset;
       if (!(await confirmDialog(L("Transaktion löschen?", "Delete transaction?"),
-        L("Diese Transaktion wird endgültig gelöscht.", "This transaction will be deleted permanently.")))) return;
-      await api(`/api/transactions/${b.dataset.id}`, { method: "DELETE" });
-      toast(L("Transaktion gelöscht", "Transaction deleted")); load();
+        `${typeName(t.type)} ${n}, ${dateCH(t.date)}, ${amt(t.total, t.currency)}.`))) return;
+      try {
+        const r = await api(`/api/transactions/${t.id}`, { method: "DELETE" });
+        undoToast(L("Transaktion gelöscht", "Transaction deleted"), r.undo); await load();
+      } catch (e) { toast(e.message, 6000); }
     };
   }
 }
@@ -1209,13 +1276,23 @@ function editTitle() {
 }
 
 /* ---------- Import ---------- */
+/* Der Import nennt sein Ziel: vorgewählt ist das geöffnete Portfolio, im Dialog umstellbar */
+const importKind = () => state.portfolios.find((p) => p.id === state.importPid)?.kind || "standard";
+function resetImportButton() { $("#impCommit").disabled = true; $("#impCommit").textContent = L("Importieren", "Import"); }
+function clearMapping() { $("#impMapping").hidden = true; $("#impMapping").innerHTML = ""; }
+function setImportTarget(pid) {
+  state.importPid = pid;
+  const p = state.portfolios.find((x) => x.id === pid);
+  $("#impPortfolio").innerHTML = state.portfolios.map((x) => `<option value="${x.id}"${x.id === pid ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+  $("#impTitle").textContent = p ? L(`In „${p.name}“ importieren`, `Import into “${p.name}”`) : L("Transaktionen importieren", "Import transactions");
+  showAccountField();
+}
 function openImport() {
   state.importText = null; state.importFiles = null; state.importRes = null; state.importAccounts = {};
   $("#impFile").value = ""; $("#dropText").textContent = L("CSV-, PDF- oder ZIP-Dateien hierher ziehen oder klicken", "Drop CSV, PDF or ZIP files here or click");
-  $("#impResult").innerHTML = ""; $("#impMapping").hidden = true; $("#impCommit").disabled = true;
-  showAccountField();
+  $("#impResult").innerHTML = ""; clearMapping(); resetImportButton();
   $("#impAccount").placeholder = L("leer = Name der Bank", "empty = name of the bank");
-  showAccountField();
+  setImportTarget(state.pid);
   $("#dlgImport").showModal();
 }
 window.openImport = openImport;
@@ -1236,7 +1313,7 @@ async function toBase64(file) {
 async function handleFiles(list) {
   const files = [...(list || [])];
   if (!files.length) return;
-  state.mapping = null; state.importAccounts = {};
+  state.importAccounts = {}; clearMapping(); resetImportButton();   // nichts von der vorherigen Datei übernehmen
   const binary = files.length > 1 || files.some((f) => /\.(pdf|zip)$/i.test(f.name) || /pdf|zip/.test(f.type));
   $("#dropText").textContent = files.length === 1 ? files[0].name
     : L(`${files.length} Dateien ausgewählt`, `${files.length} files selected`);
@@ -1252,13 +1329,13 @@ async function handleFiles(list) {
 }
 function importBody(extra) {
   const account = $("#impAccount").value.trim(), accounts = state.importAccounts || {};
-  return state.importFiles ? { files: state.importFiles, portfolio: state.pid, account, accounts }
-    : Object.assign({ text: state.importText, portfolio: state.pid, account, accounts }, extra);
+  return state.importFiles ? { files: state.importFiles, portfolio: state.importPid, account, accounts }
+    : Object.assign({ text: state.importText, portfolio: state.importPid, account, accounts }, extra);
 }
 const curKind = () => state.portfolios.find((p) => p.id === state.pid)?.kind || "standard";
 function showAccountField(provider) {
-  const a3 = curKind() === "3a";
-  $("#impAccountField").hidden = !(a3 || curKind() === "savings" || $("#impProvider").value === "bank" || provider === "bank");
+  const a3 = importKind() === "3a";
+  $("#impAccountField").hidden = !(a3 || importKind() === "savings" || $("#impProvider").value === "bank" || provider === "bank");
   $("#impAccountLbl").textContent = a3 ? L("3a-Konto (optional)", "3a account (optional)") : L("Name des Sparkontos", "Savings account name");
   if (a3) { $("#impAccount").placeholder = L("leer = automatisch", "empty = automatic"); a3AccountList(); }
 }
@@ -1271,31 +1348,52 @@ function mappingPayload() {
   return { mapping, defaults };
 }
 
+let previewSeq = 0;
 async function preview() {
   if (!state.importText && !state.importFiles) return;
-  const res = $("#impResult");
+  const res = $("#impResult"), seq = ++previewSeq;
+  resetImportButton();
+  if (!$("#impMapping").hidden && !mappingReady()) {
+    res.innerHTML = `<p class="hint">${L("Bitte mindestens Datum und Menge oder Betrag zuordnen.", "Please map at least the date and quantity or amount.")}</p>`;
+    return;
+  }
   res.innerHTML = `<p class="hint">${L("Datei wird analysiert…", "Analysing file…")}</p>`;
-  $("#impCommit").disabled = true;
   try {
     const provider = $("#impProvider").value;
     const { mapping, defaults } = mappingPayload();
     const r = await api("/api/import/preview", { method: "POST",
       body: importBody({ provider: mapping ? "generic" : provider, mapping, defaults }) });
+    if (seq !== previewSeq || !$("#dlgImport").open) return;      // inzwischen andere Datei oder Zuordnung
     state.importRes = r;
-    if (r.needs_mapping) { renderMapping(r); res.innerHTML = `<p class="hint">${L("Format nicht automatisch erkannt – bitte Spalten zuordnen und „Vorschau“ klicken.", "Format not detected automatically – please map the columns and click “Preview”.")}</p>`; return; }
+    if (r.needs_mapping) { renderMapping(r); return preview(); }   // erkannte Spalten gleich als Vorschau zeigen
+    if (mapping) rememberMapping(mapping, defaults);
     renderPreview(r);
   } catch (e) {
+    if (seq !== previewSeq) return;
     res.innerHTML = `<p class="err">${esc(e.message)}</p>`;
   }
 }
 
+/* Spaltenzuordnung je Dateiaufbau merken (nur Spaltennamen, im Browser): Der nächste Export passt dann auf Anhieb */
+const MAP_KEY = "fd-import-maps";
+const loadMaps = () => { try { return JSON.parse(localStorage.getItem(MAP_KEY)) || []; } catch { return []; } };
+function rememberMapping(mapping, defaults) {
+  const head = $("#impMapping").dataset.head;
+  if (!head) return;
+  try { localStorage.setItem(MAP_KEY, JSON.stringify([{ head, mapping, defaults }, ...loadMaps().filter((m) => m.head !== head)].slice(0, 12))); } catch {}
+}
+const mappingReady = () => { const v = (k) => $(`#impMapping [data-map="${k}"]`).value; return !!(v("date") && (v("quantity") || v("total"))); };
 function renderMapping(r) {
-  const box = $("#impMapping");
+  const box = $("#impMapping"), head = JSON.stringify(r.headers), known = loadMaps().find((m) => m.head === head);
+  const map = known ? known.mapping : r.mapping;
+  box.dataset.head = head;
   const opts = (sel) => `<option value="">—</option>` + r.headers.map((h) => `<option ${h === sel ? "selected" : ""}>${esc(h)}</option>`).join("");
   const F = { date: L("Datum *", "Date *"), type: L("Typ (Kauf/Verkauf)", "Type (buy/sell)"), asset: "Asset / Symbol",
     quantity: L("Menge *", "Quantity *"), price: L("Kurs", "Price"), total: L("Betrag", "Amount"), fee: L("Gebühr", "Fee"), currency: L("Währung", "Currency") };
-  box.innerHTML = `<div class="map-grid">
-      ${Object.entries(F).map(([k, l]) => `<label class="field">${l}<select data-map="${k}">${opts(r.mapping[k])}</select></label>`).join("")}
+  box.innerHTML = `<p class="hint map-intro">${known ? L("Spalten wie beim letzten Import dieser Art zugeordnet.", "Columns mapped as in your last import of this kind.")
+      : L("Format nicht automatisch erkannt. Bitte prüfe, ob die Spalten richtig zugeordnet sind; die Vorschau darunter passt sich an.", "Format not detected automatically. Please check that the columns are mapped correctly; the preview below updates as you go.")}</p>
+    <div class="map-grid">
+      ${Object.entries(F).map(([k, l]) => `<label class="field">${l}<select data-map="${k}">${opts(map[k])}</select></label>`).join("")}
       <label class="field">${L("Quelle / Anbieter", "Source / provider")}<input data-def="source" placeholder="${L("z.B. Swissquote", "e.g. Swissquote")}"></label>
       <label class="field">${L("Festes Asset (falls keine Spalte)", "Fixed asset (if no column)")}<input data-def="asset" placeholder="${L("z.B. VWRL", "e.g. VWRL")}"></label>
       <label class="field">${L("Standard-Währung", "Default currency")}<input data-def="currency" placeholder="CHF" maxlength="3"></label>
@@ -1303,15 +1401,16 @@ function renderMapping(r) {
     </div>
     <div class="preview" style="margin-top:12px"><table class="table"><thead><tr>${r.headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>
       <tbody>${r.sample.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <div style="margin-top:10px"><button class="btn small" id="mapApply">${L("Vorschau", "Preview")}</button></div>`;
+`;
   box.hidden = false;
-  $("#mapApply").onclick = preview;
+  if (known) for (const el of box.querySelectorAll("[data-def]")) if (known.defaults[el.dataset.def]) el.value = known.defaults[el.dataset.def];
+  for (const el of box.querySelectorAll("select, input")) el.onchange = preview;
 }
 
 function renderPreview(r) {
   const tx = r.transactions;
   showAccountField(r.provider);
-  if (r.provider === "bank" && r.bank && curKind() !== "3a") $("#impAccount").placeholder = r.bank === "Bankkonto" ? L("Sparkonto", "Savings account") : r.bank;
+  if (r.provider === "bank" && r.bank && importKind() !== "3a") $("#impAccount").placeholder = r.bank === "Bankkonto" ? L("Sparkonto", "Savings account") : r.bank;
   const pname = { bank: L(`Kontoauszug ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(Bank)"}`, `Bank statement ${r.bank && r.bank !== "Bankkonto" ? r.bank : "(bank)"}`), relai: "Relai", ibkr: "Interactive Brokers", finpension: "Finpension 3a", finpension_invest: "Finpension Invest", viac: L("VIAC 3a (PDF-Belege)", "VIAC pillar 3a (PDF statements)"),
     pdf: L("PDF-Belege", "PDF statements"), mixed: L("Mehrere Formate", "Several formats"), generic: L("Eigenes Format", "Custom format"), standard: L("Standard-Format", "Standard format") }[r.provider] || r.provider;
   const rows = tx.slice(0, 200).map((t) => `<tr class="${t.duplicate ? "dup" : ""}">
@@ -1320,6 +1419,18 @@ function renderPreview(r) {
       <td class="num">${t.price ? money(t.price, t.currency) : "–"}</td>
       <td class="num">${money(t.fee, t.currency)}</td>
       <td class="num">${money(t.total, t.currency)}</td></tr>`).join("");
+  if (!tx.length) {
+    // Nichts lesbar: den Grund offen nennen, statt «Erkannt … 0 neu» zu melden
+    $("#impResult").innerHTML = `<div class="imp-none" role="alert"><p class="err"><b>${L("In dieser Auswahl wurden keine Buchungen gefunden.", "No bookings were found in this selection.")}</b></p>
+      ${r.skipped.length ? `<ul>${r.skipped.slice(0, 50).map((x) => `<li>${esc(trErr(x))}</li>`).join("")}</ul>` : ""}
+      <p class="hint">${L("Lade am besten die Originaldatei nochmals beim Anbieter herunter: CSV-Export oder PDF-Beleg, kein Scan und kein Foto.",
+        "Please download the original file from your provider again: CSV export or PDF statement, not a scan or photo.")}</p></div>`;
+    return;
+  }
+  // Datei passt nicht zum Zielportfolio: das passende anbieten (Kontoauszug -> Sparkonten, Käufe/Verkäufe -> Depot)
+  const bank = r.provider === "bank", trades = tx.some((t) => t.type === "buy" || t.type === "sell");
+  const better = bank && importKind() !== "savings" ? state.portfolios.find((p) => p.kind === "savings")
+    : !bank && trades && importKind() === "savings" ? state.portfolios.find((p) => p.kind === "standard") : null;
   $("#impResult").innerHTML = `
     <div class="summary">
       <span class="chip">${L("Erkannt", "Detected")}: <b>${esc(pname)}</b></span>
@@ -1329,7 +1440,10 @@ function renderPreview(r) {
       ${r.fixed ? `<span class="chip"><b>${r.fixed}</b> ${L(r.fixed === 1 ? "Steuerkorrektur berichtigt" : "Steuerkorrekturen berichtigt", r.fixed === 1 ? "tax correction repaired" : "tax corrections repaired")}</span>` : ""}
       ${r.skipped.length ? `<span class="chip"><b>${r.skipped.length}</b> ${L("übersprungen", "skipped")}</span>` : ""}
     </div>
-    ${r.provider === "bank" && curKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
+    ${better ? `<p class="hint">${bank ? L("Das ist ein Kontoauszug. Er passt besser zu deinen Sparkonten.", "This is a bank statement. It fits better with your savings accounts.")
+        : L("Die Datei enthält Käufe oder Verkäufe. Sie passt nicht zu deinen Sparkonten.", "The file contains buys or sells. It does not fit with your savings accounts.")}
+      <button class="btn small ghost" id="impBetter">${L(`Ziel auf „${esc(better.name)}“ ändern`, `Change target to “${esc(better.name)}”`)}</button></p>`
+      : r.provider === "bank" && importKind() !== "savings" ? `<p class="hint">${L("Tipp: Für Sparkonten ein Portfolio der Art „Sparkonten mit Töpfen“ verwenden – dann zählen Einzahlungen und Zinsen richtig und du kannst Töpfe anlegen.",
       "Tip: use a portfolio of type “Savings accounts with pots” for savings accounts – deposits and interest are then counted correctly and you can create pots.")}</p>` : ""}
     ${r.tax_check ? `<p class="err">${L("Rückerstattete Quellensteuer: Unter demselben Datum und Betrag steht schon eine Belastung. Stammt sie aus einem Import vor Version 1.13.1 und gehört nicht zu einer echten Steuer, lösche sie nach dem Import: ",
       "Refunded withholding tax: a charge with the same date and amount already exists. If it comes from an import before version 1.13.1 and is not a real tax, delete it after importing: ")}${r.tax_check.map((t) => `${dateCH(t.date)} ${esc(t.asset)} ${money(-t.total, t.currency)}`).join(", ")}</p>` : ""}
@@ -1337,13 +1451,14 @@ function renderPreview(r) {
     ${r.same_account ? `<p class="err">${L(`${r.same_account.matches} von ${r.same_account.total} Buchungen stehen schon beim Konto „${esc(r.same_account.existing)}“. Ist es dasselbe Konto? Sonst würden sie doppelt gezählt.`,
       `${r.same_account.matches} of ${r.same_account.total} bookings already exist on the account “${esc(r.same_account.existing)}”. Is it the same account? Otherwise they would be counted twice.`)}
       <button class="btn small ghost" id="impSameAcc">${L(`Als „${esc(r.same_account.existing)}“ importieren`, `Import as “${esc(r.same_account.existing)}”`)}</button></p>` : ""}
-    ${tx.length ? `<div class="preview"><table class="table"><thead><tr><th>${L("Datum", "Date")}</th><th>${L("Typ", "Type")}</th><th>Asset</th>
+    <div class="preview"><table class="table"><thead><tr><th>${L("Datum", "Date")}</th><th>${L("Typ", "Type")}</th><th>Asset</th>
       <th class="num">${L("Menge", "Quantity")}</th><th class="num">${L("Kurs", "Price")}</th><th class="num">${L("Gebühr", "Fee")}</th><th class="num">${L("Betrag", "Amount")}</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>` : `<p class="hint">${L("Keine importierbaren Transaktionen gefunden.", "No importable transactions found.")}</p>`}
+      <tbody>${rows}</tbody></table></div>
     ${r.skipped.length ? `<details><summary>${L("Übersprungene Zeilen anzeigen", "Show skipped rows")}</summary><ul>${r.skipped.slice(0, 200).map((x) => `<li>${esc(trErr(x))}</li>`).join("")}</ul></details>` : ""}`;
   for (const el of document.querySelectorAll("#impResult [data-acc-file]")) {
     el.onchange = () => { state.importAccounts = { ...(state.importAccounts || {}), [el.dataset.accFile]: el.value.trim() }; preview(); };
   }
+  if (better) $("#impBetter").onclick = () => { setImportTarget(better.id); preview(); };
   const same = $("#impSameAcc");
   if (same) same.onclick = () => { $("#impAccount").value = r.same_account.existing; $("#impAccountField").hidden = false; preview(); };
   $("#impCommit").disabled = !r.count_new && !r.assign && !r.fixed;
@@ -1373,10 +1488,18 @@ async function commitImport() {
     const r = await api("/api/import/commit", { method: "POST",
       body: importBody({ provider: mapping ? "generic" : $("#impProvider").value, mapping, defaults }) });
     $("#dlgImport").close();
+    if (state.total || state.importPid !== state.pid) selectPortfolio(state.importPid);   // dorthin, wo die Buchungen sind
+    // Rückgängig nur, wenn ausschliesslich Neues dazukam – zugeordnete und berichtigte Buchungen gab es schon vorher
+    const undo = r.ids?.length && !r.assigned && !r.fixed ? { label: L("Rückgängig", "Undo"), run: async () => {
+      try {
+        const d = await api("/api/transactions/delete", { method: "POST", body: { ids: r.ids } });
+        toast(L(`Import rückgängig gemacht, ${d.deleted} Transaktionen entfernt`, `Import undone, ${d.deleted} transactions removed`), 4000); await load();
+      } catch (e) { toast(e.message, 6000); }
+    } } : null;
     toast(L(`${r.imported} Transaktionen importiert${r.assigned ? ` · ${r.assigned} dem Konto zugeordnet` : ""}${r.fixed ? ` · ${r.fixed} Steuerkorrekturen berichtigt` : ""}${r.duplicates ? ` · ${r.duplicates} Duplikate ignoriert` : ""}`,
-      `${r.imported} transactions imported${r.assigned ? ` · ${r.assigned} assigned to the account` : ""}${r.fixed ? ` · ${r.fixed} tax corrections repaired` : ""}${r.duplicates ? ` · ${r.duplicates} duplicates ignored` : ""}`));
-    await load();
-    setTimeout(load, 6000); // Kurse werden im Hintergrund geladen
+      `${r.imported} transactions imported${r.assigned ? ` · ${r.assigned} assigned to the account` : ""}${r.fixed ? ` · ${r.fixed} tax corrections repaired` : ""}${r.duplicates ? ` · ${r.duplicates} duplicates ignored` : ""}`), undo ? UNDO_MS : 5000, undo);
+    load().catch(() => {});
+    setTimeout(() => load().catch(() => {}), 6000); // Kurse werden im Hintergrund geladen
   } catch (e) {
     $("#impResult").insertAdjacentHTML("afterbegin", `<p class="err">${esc(e.message)}</p>`);
     btn.disabled = false;
@@ -1450,7 +1573,29 @@ function openTxNew() {
   f.elements.date.value = todayIso();
   txAccountField();
   $("#txTitle").textContent = L("Transaktion erfassen", "Add transaction");
+  showTx();
+}
+/* Felder je nach Typ: Menge und Kurs braucht es nur bei Kauf und Verkauf (oder wenn dort schon etwas steht) */
+const txTrade = () => ["buy", "sell"].includes($("#txForm").elements.type.value);
+function txFields() {
+  const f = $("#txForm").elements, trade = txTrade();
+  $("#txQtyField").hidden = !trade && !Number(f.quantity.value);
+  $("#txPriceField").hidden = !trade && !Number(f.price.value);
+  $("#txTotalLbl").textContent = trade ? L("Betrag total (leer = Menge × Kurs)", "Total amount (empty = quantity × price)") : L("Betrag", "Amount");
+}
+const txSnapshot = () => JSON.stringify([...new FormData($("#txForm"))]);
+let txInitial = "";
+function showTx() {
+  $("#txForm").elements.date.max = todayIso();
+  formErr("#txErr"); txFields();
+  txInitial = txSnapshot();
   $("#dlgTx").showModal();
+}
+/* Schliessen mit Esc, ✕ oder Abbrechen: angefangene Eingaben nicht stumm verwerfen */
+async function closeTx() {
+  if (txSnapshot() !== txInitial && !(await confirmDialog(L("Eingaben verwerfen?", "Discard your entries?"),
+    L("Die Transaktion ist noch nicht gespeichert.", "The transaction has not been saved yet."), L("Verwerfen", "Discard")))) return;
+  $("#dlgTx").close();
 }
 function openTxEdit(t) {
   if (!t) return;
@@ -1462,11 +1607,12 @@ function openTxEdit(t) {
   f.elements.asset_class.value = h?.asset_class || "etf";
   txAccountField(t.account);
   $("#txTitle").textContent = L("Transaktion bearbeiten", "Edit transaction");
-  $("#dlgTx").showModal();
+  showTx();
 }
 /* Säule 3a: Konto der Transaktion (leer = Konto nach Quelle) und Vorschläge aus den vorhandenen Kontonamen */
 function a3AccountList() {
-  const names = [...new Set((state.txs || []).map((t) => t.account).filter(Boolean))].sort();
+  const here = !$("#dlgImport").open || state.importPid === state.pid;     // Kontonamen eines anderen Portfolios sind hier unbekannt
+  const names = here ? [...new Set((state.txs || []).map((t) => t.account).filter(Boolean))].sort() : [];
   $("#a3AccList").innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
 }
 function txAccountField(v = "") {
@@ -1476,16 +1622,37 @@ function txAccountField(v = "") {
   if (on) a3AccountList();
 }
 async function saveTx() {
-  const f = $("#txForm");
-  if (!f.reportValidity()) return;
+  const f = $("#txForm"), el = f.elements;
+  const fail = (m, field) => { formErr("#txErr", m, field); if (field) field.focus(); };
+  formErr("#txErr");
+  if (!el.date.value) return fail(L("Bitte ein gültiges Datum wählen.", "Please choose a valid date."), el.date);
+  if (el.date.value > todayIso()) return fail(L("Das Datum liegt in der Zukunft.", "The date is in the future."), el.date);
+  if (!el.asset.value.trim()) return fail(L("Bitte ein Asset oder Symbol eingeben, z.B. VWRA.", "Please enter an asset or symbol, e.g. VWRA."), el.asset);
+  for (const k of ["quantity", "price", "fee", "total"]) if (el[k].validity.badInput) return fail(L("Bitte eine gültige Zahl eingeben.", "Please enter a valid number."), el[k]);
+  if (txTrade()) {
+    if (!(Number(el.quantity.value) > 0)) return fail(L("Bitte die Menge eingeben.", "Please enter the quantity."), el.quantity);
+    if (el.price.value === "" && el.total.value === "") return fail(L("Bitte den Kurs oder den Betrag eingeben.", "Please enter the price or the amount."), el.price);
+  } else if (!Number(el.total.value) && !Number(el.quantity.value) && !Number(el.fee.value)) return fail(L("Bitte den Betrag eingeben.", "Please enter the amount."), el.total);
   const body = Object.fromEntries(new FormData(f));
   body.portfolio = state.pid;
   const id = body.id; delete body.id;
+  const send = () => api(id ? `/api/transactions/${id}` : "/api/transactions", { method: id ? "PUT" : "POST", body });
+  const btn = $("#txSave"); btn.disabled = true;
   try {
-    await api(id ? `/api/transactions/${id}` : "/api/transactions", { method: id ? "PUT" : "POST", body });
+    try { await send(); } catch (e) {
+      if (e.status !== 409 || e.data?.held == null) throw e;
+      const sym = el.asset.value.trim().toUpperCase(), d = dateCH(el.date.value);
+      if (!(await confirmDialog(L("Mehr verkaufen als vorhanden?", "Sell more than you hold?"),
+        L(`Am ${d} hältst du ${qtyS(e.data.held)} ${sym}, verkauft werden sollen ${qtyS(Number(el.quantity.value))}. Der Überschuss zählt ganz als realisierter Gewinn. Fehlt ein Kauf, erfasse ihn zuerst.`,
+          `On ${d} you hold ${qtyS(e.data.held)} ${sym}, but want to sell ${qtyS(Number(el.quantity.value))}. The excess counts fully as realised gain. If a purchase is missing, add it first.`),
+        L("Trotzdem speichern", "Save anyway")))) { el.quantity.focus(); return; }
+      body.oversell = true;
+      await send();
+    }
     $("#dlgTx").close(); f.reset(); toast(id ? L("Transaktion aktualisiert", "Transaction updated") : L("Transaktion gespeichert", "Transaction saved"));
-    await load(); setTimeout(load, 4000);
-  } catch (e) { toast(e.message); }
+    load().catch(() => {}); setTimeout(() => load().catch(() => {}), 4000);
+  } catch (e) { fail(e.message); }
+  finally { btn.disabled = false; }
 }
 
 /* ---------- Töpfe (Sparkonto-Portfolios) ---------- */
@@ -1699,7 +1866,7 @@ $("#btnHide").onclick = () => {
   applyHide();
   if (state.summary) render();
   if (!$("#planView").hidden && typeof renderPlan === "function") renderPlan();
-  if (!$("#taxView").hidden && typeof renderTax === "function") renderTax();
+  if (!$("#taxView").hidden && typeof renderTaxReport === "function") renderTaxReport();
 };
 
 /* ---------- Events ---------- */
@@ -1721,10 +1888,10 @@ $("#txAll").onchange = (e) => {
 $("#btnBulkDel").onclick = async () => {
   const ids = [...state.sel];
   if (!ids.length || !(await confirmDialog(L(`${ids.length} Transaktionen löschen?`, `Delete ${ids.length} transactions?`),
-    L("Die ausgewählten Transaktionen werden endgültig gelöscht. Das kann nicht rückgängig gemacht werden.", "The selected transactions will be deleted permanently. This cannot be undone.")))) return;
+    L("Die ausgewählten Transaktionen werden aus diesem Portfolio entfernt.", "The selected transactions will be removed from this portfolio.")))) return;
   try {
     const r = await api("/api/transactions/delete", { method: "POST", body: { ids } });
-    state.sel.clear(); toast(L(`${r.deleted} Transaktionen gelöscht`, `${r.deleted} transactions deleted`)); load();
+    state.sel.clear(); undoToast(L(`${r.deleted} Transaktionen gelöscht`, `${r.deleted} transactions deleted`), r.undo); await load();
   } catch (e) { toast(e.message); }
 };
 $("#btnBulkAcc").onclick = () => {
@@ -1753,11 +1920,18 @@ $("#btnTheme").onclick = () => {
 $("#btnImport").onclick = openImport;
 $("#btnAdd").onclick = openTxNew;
 $("#txSave").onclick = saveTx;
+$("#txForm").onsubmit = (e) => { e.preventDefault(); saveTx(); };
+$("#txForm").elements.type.onchange = txFields;
+$("#txCancel").onclick = closeTx;
+$("#dlgTx").querySelector(".dlg-head").onsubmit = (e) => { e.preventDefault(); closeTx(); };
+$("#dlgTx").oncancel = (e) => { if (e.target === e.currentTarget) { e.preventDefault(); closeTx(); } };
+$("#dlgTx").onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); closeTx(); } };   // sonst schliesst ein zweites Esc trotzdem
 $("#aSave").onclick = () => saveAsset().catch((e) => toast(e.message));
 $("#aTarget").oninput = targetHint;
 $("#impCommit").onclick = commitImport;
 $("#impFile").onchange = (e) => handleFiles(e.target.files);
-$("#impProvider").onchange = () => { $("#impMapping").hidden = true; showAccountField(); preview(); };
+$("#impProvider").onchange = () => { clearMapping(); showAccountField(); preview(); };
+$("#impPortfolio").onchange = (e) => { state.importAccounts = {}; setImportTarget(Number(e.target.value)); preview(); };
 $("#impAccount").onchange = () => preview();
 $("#btnPotNew").onclick = () => openPot();
 $("#btnPotMove").onclick = () => openPotMove();
@@ -1783,9 +1957,11 @@ $("#txMore").onclick = () => { state.txLimit += 100; renderTxs(); };
 $("#btnDelSource").onclick = async () => {
   const src = $("#txSource").value;
   if (!src || !(await confirmDialog(L(`Quelle „${src}“ löschen?`, `Delete source “${src}”?`),
-    L(`Alle Transaktionen der Quelle „${src}“ in diesem Portfolio werden endgültig gelöscht.`, `All transactions from source “${src}” in this portfolio will be deleted permanently.`)))) return;
-  const r = await api("/api/transactions/delete-source", { method: "POST", body: { source: src, portfolio: state.pid } });
-  $("#txSource").value = ""; toast(L(`${r.deleted} Transaktionen gelöscht`, `${r.deleted} transactions deleted`)); load();
+    L(`Alle Transaktionen der Quelle „${src}“ in diesem Portfolio werden entfernt, auch solche aus früheren Importen.`, `All transactions from source “${src}” in this portfolio will be removed, including those from earlier imports.`)))) return;
+  try {
+    const r = await api("/api/transactions/delete-source", { method: "POST", body: { source: src, portfolio: state.pid } });
+    $("#txSource").value = ""; undoToast(L(`${r.deleted} Transaktionen gelöscht`, `${r.deleted} transactions deleted`), r.undo); await load();
+  } catch (e) { toast(e.message, 6000); }
 };
 $("#btnRefresh").onclick = async () => {
   const b = $("#btnRefresh"); b.classList.add("loading"); b.disabled = true;
@@ -1838,20 +2014,22 @@ function showApp() {
   appShown = true; state.intro = true;
   $("#authView").hidden = true; $("#topbar").hidden = false; $("#app").hidden = false;
   applyRoute();
-  load().catch((e) => toast(L("Laden fehlgeschlagen: ", "Loading failed: ") + e.message, 6000));
+  load().catch(() => {});        // die Meldung steht im Dashboard (loadBox)
   loadUpdate();
 }
 $("#authForm").onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target, err = $("#authErr");
   const username = f.elements.username.value.trim(), password = f.elements.password.value;
-  const fail = (m) => { err.textContent = m; err.hidden = false; };
-  if (!username || !password) return fail(L("Bitte Benutzername und Passwort eingeben.", "Please enter username and password."));
+  const fail = (m, field) => { formErr("#authErr", m, field); if (field) field.focus(); };
+  formErr("#authErr");
+  if (!username) return fail(password ? L("Bitte den Benutzernamen eingeben.", "Please enter the username.") : L("Bitte Benutzername und Passwort eingeben.", "Please enter username and password."), f.elements.username);
+  if (!password) return fail(L("Bitte das Passwort eingeben.", "Please enter the password."), f.elements.password);
   const isNew = authMode === "setup" || authMode === "register";
   if (isNew) {
-    if (password.length < 8) return fail(L("Das Passwort muss mindestens 8 Zeichen lang sein.", "The password must be at least 8 characters long."));
-    if (password !== f.elements.password2.value) return fail(L("Die Passwörter stimmen nicht überein.", "The passwords do not match."));
-    if (authSetupCode && !f.elements.setupcode.value.trim()) return fail(L("Bitte den Einrichtungscode eingeben.", "Please enter the setup code."));
+    if (password.length < 8) return fail(L("Das Passwort muss mindestens 8 Zeichen lang sein.", "The password must be at least 8 characters long."), f.elements.password);
+    if (password !== f.elements.password2.value) return fail(L("Die Passwörter stimmen nicht überein.", "The passwords do not match."), f.elements.password2);
+    if (authSetupCode && authMode === "setup" && !f.elements.setupcode.value.trim()) return fail(L("Bitte den Einrichtungscode eingeben.", "Please enter the setup code."), f.elements.setupcode);
   }
   $("#authSubmit").disabled = true;
   try {
@@ -1869,8 +2047,8 @@ $("#authForm").onsubmit = async (e) => {
   } catch (ex) {
     if (ex.message === "totp_required") {
       authNeedCode = true;
-      $("#authCodeField").hidden = false; f.elements.code.focus();
-      fail(L("Bitte den Code aus der Authenticator-App eingeben.", "Please enter the code from your authenticator app."));
+      $("#authCodeField").hidden = false;
+      fail(L("Bitte den Code aus der Authenticator-App eingeben.", "Please enter the code from your authenticator app."), f.elements.code);
     } else fail(ex.message);
   }
   $("#authSubmit").disabled = false;
@@ -1891,11 +2069,13 @@ $("#recBack").onclick = () => showAuth("login");
 $("#recForm").onsubmit = async (e) => {
   e.preventDefault();
   const f = e.target, err = $("#recErr");
-  const fail = (m) => { err.textContent = m; err.hidden = false; };
+  const fail = (m, field) => { formErr("#recErr", m, field); if (field) field.focus(); };
   const code = f.elements.rcode.value.trim(), password = f.elements.password.value;
-  if (!code || !password) return fail(L("Bitte Wiederherstellungscode und neues Passwort eingeben.", "Please enter the recovery code and a new password."));
-  if (password.length < 8) return fail(L("Das Passwort muss mindestens 8 Zeichen lang sein.", "The password must be at least 8 characters long."));
-  if (password !== f.elements.password2.value) return fail(L("Die Passwörter stimmen nicht überein.", "The passwords do not match."));
+  formErr("#recErr");
+  if (!code) return fail(L("Bitte den Wiederherstellungscode eingeben.", "Please enter the recovery code."), f.elements.rcode);
+  if (!password) return fail(L("Bitte ein neues Passwort eingeben.", "Please enter a new password."), f.elements.password);
+  if (password.length < 8) return fail(L("Das Passwort muss mindestens 8 Zeichen lang sein.", "The password must be at least 8 characters long."), f.elements.password);
+  if (password !== f.elements.password2.value) return fail(L("Die Passwörter stimmen nicht überein.", "The passwords do not match."), f.elements.password2);
   err.hidden = true;
   const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
   try {
@@ -2046,6 +2226,7 @@ async function loadSettings() {
     }
     if (!accDirty()) a.elements.username.value = s.user || "";
     a.dataset.user = s.user || ""; saveState("#accState", accDirty() ? "open" : ""); state.user = s.user || "";
+    for (const el of document.querySelectorAll("[data-user]")) el.value = s.user || "";   // Passwortmanager: zu welchem Konto das Passwort gehört
     $("#setSessions").textContent = L(`${s.sessions} aktive ${s.sessions === 1 ? "Sitzung" : "Sitzungen"} (angemeldete Browser/Geräte). Sitzungen laufen nach 30 Tagen ab.`,
       `${s.sessions} active ${s.sessions === 1 ? "session" : "sessions"} (signed-in browsers/devices). Sessions expire after 30 days.`);
     renderTotp(s);
@@ -2464,7 +2645,7 @@ async function showTotal() {
   state.total = true; state.intro = true;
   try { localStorage.setItem("fd-total", "1"); } catch {}
   renderTabs();
-  await load().catch((e) => toast(e.message));
+  await load().catch(() => {});
 }
 /* Neues Portfolio: Name + Art (normal / Säule 3a) abfragen */
 function newPortfolioDialog(name = "") {
@@ -2503,14 +2684,17 @@ async function setPortfolioKind(pid, kind) {
     : L("Als normales Portfolio markiert", "Marked as standard portfolio"));
 }
 function savePid() { try { localStorage.setItem("fd-pid", String(state.pid)); } catch {} }
-async function switchPortfolio(pid) {
-  if (pid === state.pid && !state.total) return;
+function selectPortfolio(pid) {
   if (state.total) { state.total = false; try { localStorage.setItem("fd-total", "0"); } catch {} }
   state.pid = pid; savePid(); state.intro = true;
   state.sel.clear(); state.txLimit = TX_PAGE;
   $("#txSearch").value = ""; $("#txSource").value = "";
   renderTabs();
-  await load().catch((e) => toast(e.message));
+}
+async function switchPortfolio(pid) {
+  if (pid === state.pid && !state.total) return;
+  selectPortfolio(pid);
+  await load().catch(() => {});        // die Meldung steht im Dashboard (loadBox)
 }
 function renamePortfolioInline(btn, pid) {
   if (!btn) return;

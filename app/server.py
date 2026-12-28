@@ -24,6 +24,7 @@ import binascii
 import json
 import os
 import re
+import secrets
 import socketserver
 import ssl
 import sys
@@ -39,8 +40,8 @@ import importers
 import local_update
 from config import (APP_VERSION, COOKIE, CURRENCIES, DATA_DIR, DOCKER, LANGS, LOCAL, MAX_BODY, PF_KINDS, PRICE_TTL,
     SESSION_DAYS, STATIC, TLS_CERT, TLS_KEY)
-from validate import BENCH_RX, csv_text, fnum, import_problem, normalize_tx
-from store import (current_uid, db_tx, ensure_asset, get_lang, get_setting, init_db, list_portfolios, make_backup,
+from validate import BENCH_RX, check_entry, csv_text, fnum, import_problem, normalize_tx
+from store import (current_db, current_uid, db_tx, ensure_asset, get_lang, get_setting, init_db, list_portfolios, make_backup,
     restore_backup, set_setting, spawn, tx_hash, use_user, user_context, with_hashes)
 from muni import MUNI_SOURCES, muni_state, refresh_muni_rates, save_muni_rates
 from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, auth_log_summary,
@@ -81,6 +82,9 @@ SETUP_LOCK = threading.Lock()   # Ersteinrichtung: nur eine gleichzeitig
 MAX_FAILS, FAIL_WINDOW = 5, 900   # 5 Fehlversuche in 15 Min. -> 15 Min. gesperrt
 REGISTERED = {}        # IP -> [Zeitpunkte von Registrierungen]
 MAX_REG, REG_WINDOW = 3, 3600     # höchstens 3 neue Konten pro Stunde und IP
+_TRASH = {}            # Kennung -> zuletzt gelöschte Transaktionen für «Rückgängig» (nur im Arbeitsspeicher)
+_TRASH_LOCK = threading.Lock()
+TRASH_TTL = 600        # Sekunden
 
 
 LOOP_SLEEP = 120                  # Hintergrund-Thread: alle 2 Min. prüfen, was fällig ist (Sicherung, Kurse, Steuerfüsse)
@@ -441,6 +445,7 @@ class Handler(BaseHTTPRequestHandler):
         "/api/import/commit": "_post_import",
         "/api/transactions": "_post_transactions",
         "/api/transactions/delete": "_post_transactions_delete",
+        "/api/transactions/undo": "_post_transactions_undo",
         "/api/transactions/account": "_post_transactions_account",
         "/api/plan": "_post_plan",
         "/api/muni-rates": "_post_muni_rates",
@@ -576,11 +581,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "nicht gefunden"})
         try:
             with db_tx() as con:
-                con.execute("DELETE FROM transactions WHERE id=?", (int(m.group(1)),))
-                self._cleanup_assets(con)
+                n, undo = self._delete_txs(con, "id=?", [int(m.group(1))])
         except Exception as e:  # noqa: BLE001
             return self._send(500, {"error": str(e)})
-        return self._send(200, {"ok": True})
+        return self._send(200, {"ok": True, "deleted": n, "undo": undo})
 
     # --- GET-/POST-Endpunkte (über GET_ROUTES/POST_ROUTES aufgerufen)
     def _get_summary(self, path):
@@ -879,13 +883,30 @@ class Handler(BaseHTTPRequestHandler):
         if not ids:
             raise ValueError("Keine Transaktionen ausgewählt")
         with db_tx() as con:
-            n = 0
-            for i in range(0, len(ids), 500):
-                chunk = ids[i:i + 500]
-                n += con.execute(f"DELETE FROM transactions WHERE id IN ({','.join('?' * len(chunk))})",
-                                 chunk).rowcount
+            n, undo = self._delete_txs(con, "id IN (SELECT value FROM json_each(?))", [json.dumps(ids)])
+        return self._send(200, {"deleted": n, "undo": undo})
+
+    def _post_transactions_undo(self, path, body):
+        """Zuletzt gelöschte Transaktionen wiederherstellen (kurz nach dem Löschen, siehe _delete_txs)."""
+        token = str(body.get("undo") or "")
+        with _TRASH_LOCK:
+            item = _TRASH.get(token)
+            if not item or item["db"] != str(current_db()) or time.time() - item["at"] > TRASH_TTL:
+                raise ValueError("Rückgängig machen ist nicht mehr möglich")
+            del _TRASH[token]
+        n = 0
+        with db_tx() as con:
+            have = {r[0] for r in con.execute("SELECT id FROM portfolios")}
+            for table in ("assets", "transactions", "targets"):
+                for r in item[table]:
+                    if table != "assets" and r["portfolio_id"] not in have:
+                        continue                 # Portfolio inzwischen gelöscht
+                    cur = con.execute(f"INSERT OR IGNORE INTO {table} ({','.join(r)}) VALUES ({','.join('?' * len(r))})",
+                                      list(r.values()))
+                    n += cur.rowcount if table == "transactions" else 0
             self._cleanup_assets(con)
-        return self._send(200, {"deleted": n})
+        spawn(refresh_prices)
+        return self._send(200, {"restored": n})
 
     def _post_transactions_account(self, path, body):
         """Ausgewählte Transaktionen eines 3a-Portfolios einem Konto zuordnen (leer = Konto nach Quelle)."""
@@ -1090,11 +1111,10 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, counts)
 
     def _post_transactions_delete_source(self, path, body):
+        pid = self._pid(body)
         with db_tx() as con:
-            n = con.execute("DELETE FROM transactions WHERE source=? AND portfolio_id=?",
-                            (body.get("source"), self._pid(body))).rowcount
-            self._cleanup_assets(con)
-        return self._send(200, {"deleted": n})
+            n, undo = self._delete_txs(con, "source=? AND portfolio_id=?", [body.get("source"), pid])
+        return self._send(200, {"deleted": n, "undo": undo})
 
     def _post_refresh(self, path, body):
         return self._send(200, refresh_prices(force=True))
@@ -1118,6 +1138,28 @@ class Handler(BaseHTTPRequestHandler):
         con.execute("DELETE FROM assets WHERE symbol NOT IN (SELECT DISTINCT asset FROM transactions)")
         con.execute("DELETE FROM targets WHERE symbol NOT IN (SELECT symbol FROM assets) "
                     "OR portfolio_id NOT IN (SELECT id FROM portfolios)")
+
+    def _delete_txs(self, con, where, args):
+        """Transaktionen löschen und für «Rückgängig» kurz im Arbeitsspeicher behalten (samt den Angaben zur
+        Position, die _cleanup_assets mit der letzten Buchung entfernt). Rückgabe: (Anzahl, Kennung oder None)."""
+        rows = [dict(r) for r in con.execute(f"SELECT * FROM transactions WHERE {where}", args)]
+        if not rows:
+            return 0, None
+        syms = json.dumps(sorted({r["asset"] for r in rows}))
+        by_sym = lambda t: [dict(r) for r in con.execute(  # noqa: E731
+            f"SELECT * FROM {t} WHERE symbol IN (SELECT value FROM json_each(?))", (syms,))]
+        item = dict(db=str(current_db()), at=time.time(), transactions=rows, assets=by_sym("assets"),
+                    targets=by_sym("targets"))
+        n = con.execute(f"DELETE FROM transactions WHERE {where}", args).rowcount
+        self._cleanup_assets(con)
+        token = secrets.token_urlsafe(16)
+        with _TRASH_LOCK:
+            for k in [k for k, v in _TRASH.items() if time.time() - v["at"] > TRASH_TTL]:
+                del _TRASH[k]
+            while len(_TRASH) >= 20:             # älteste zuerst
+                del _TRASH[next(iter(_TRASH))]
+            _TRASH[token] = item
+        return n, token
 
     def _import(self, body, commit):
         account = str(body.get("account") or "").strip()[:40] or None    # Name des Sparkontos (Kontoauszug)
@@ -1207,21 +1249,23 @@ class Handler(BaseHTTPRequestHandler):
             if same:
                 res["same_account"] = same
             if commit:
-                new = [t for t in txs if not t["duplicate"]]
+                new, ids = [t for t in txs if not t["duplicate"]], []
                 for t in new:
                     ensure_asset(con, t)
-                    con.execute("""INSERT OR IGNORE INTO transactions
+                    cur = con.execute("""INSERT OR IGNORE INTO transactions
                         (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash,account)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                                 (pid, t["date"], t["type"], t["asset"], t["quantity"], t["price"], t["currency"],
                                  t["fee"], t["total"], t["source"], t.get("note", ""), t["hash"], t["account"]))
+                    if cur.rowcount > 0:
+                        ids.append(cur.lastrowid)
                 for i, a in assign:
                     self._set_account(con, pid, i, a)
                 for i, t in fixes:
                     con.execute("UPDATE transactions SET total=?, hash=? WHERE id=?", (t["total"], t["hash"], i))
                 # Assets für Dividenden ohne Kauf nicht anlegen; neue Kurse laden
                 spawn(refresh_prices)
-                return self._send(200, {"imported": len(new), "duplicates": len(txs) - len(new) - len(assign) - len(fixes),
+                return self._send(200, {"imported": len(new), "ids": ids, "duplicates": len(txs) - len(new) - len(assign) - len(fixes),
                                         "assigned": len(assign), "fixed": len(fixes),
                                         "skipped": len(res["skipped"]), "provider": res["provider"]})
         res["transactions"] = txs
@@ -1335,12 +1379,26 @@ class Handler(BaseHTTPRequestHandler):
                 break
         tx.update(asset=raw, asset_class="cash")
 
+    @staticmethod
+    def _oversold(con, pid, tx, skip=0):
+        """Bestand vor einem Verkauf, der ihn übersteigt (sonst None)."""
+        if tx["type"] != "sell":
+            return None
+        held = con.execute("SELECT COALESCE(SUM(CASE type WHEN 'buy' THEN quantity WHEN 'sell' THEN -quantity END), 0) "
+                           "FROM transactions WHERE portfolio_id=? AND UPPER(asset)=UPPER(?) AND date<=? AND id<>?",
+                           (pid, tx["asset"], tx["date"], skip)).fetchone()[0]
+        return max(0.0, round(held, 8)) if tx["quantity"] > held * (1 + 1e-6) + 1e-8 else None
+
     def _add_manual(self, b):
         tx = normalize_tx(b, config.BASE)
+        check_entry(b, tx)
         tx.update(source=str(b.get("source") or "Manuell"), asset_class=b.get("asset_class", "etf"),
                   name=b.get("name", ""))
         pid = self._pid(b)
         with db_tx() as con:
+            held = None if b.get("oversell") else self._oversold(con, pid, tx)
+            if held is not None:
+                return self._send(409, {"error": "Mehr verkauft als vorhanden", "held": held})
             self._account_name(con, pid, b, tx)
             self._separate_account(con, tx, self._kind(con, pid) == "savings")
             tx["account"] = self._clean_account(b.get("account")) if self._kind(con, pid) == "3a" else ""
@@ -1357,13 +1415,19 @@ class Handler(BaseHTTPRequestHandler):
 
     def _edit_tx(self, tx_id, b):
         tx = normalize_tx(b, config.BASE)
+        check_entry(b, tx)
         with db_tx() as con:
-            row = con.execute("SELECT portfolio_id, asset, type, total FROM transactions WHERE id=?", (tx_id,)).fetchone()
+            row = con.execute("SELECT portfolio_id, asset, type, total, quantity, date FROM transactions WHERE id=?", (tx_id,)).fetchone()
             if not row:
                 return self._send(404, {"error": "Transaktion nicht gefunden"})
             if tx["type"] == row["type"] == "tax" and row["total"] > 0 and fnum(b.get("total")) > 0:
                 tx["total"] = abs(tx["total"])      # Rückbuchung einer Steuer bleibt positiv
             pid, old_asset = row[0], row[1]
+            # Nur nachfragen, wenn sich am Verkauf etwas ändert (Notiz oder Gebühr bearbeiten geht ohne)
+            if not b.get("oversell") and any(tx[k] != row[k] for k in ("asset", "type", "quantity", "date")):
+                held = self._oversold(con, pid, tx, tx_id)
+                if held is not None:
+                    return self._send(409, {"error": "Mehr verkauft als vorhanden", "held": held})
             savings = self._kind(con, pid) == "savings"
             tx["asset_class"] = b.get("asset_class", "etf")
             self._account_name(con, pid, b, tx)

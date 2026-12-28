@@ -243,7 +243,7 @@ const EN = {
   "Verkauf": "Sell",
   "Dividende": "Dividend",
   "Quellensteuer": "Withholding tax",
-  "Betrag total (optional)": "Total amount (optional)",
+  "In dieses Portfolio": "Into this portfolio",
   "Währung": "Currency",
   "Manuell": "Manual",
   "Notiz": "Note",
@@ -334,6 +334,12 @@ const EN_HTML = {
 
 /* Fehlermeldungen des Servers */
 const EN_ERR = {
+  "Das Datum liegt in der Zukunft": "The date is in the future",
+  "Bitte die Menge eingeben": "Please enter the quantity",
+  "Bitte Kurs oder Betrag eingeben": "Please enter the price or the amount",
+  "Bitte den Betrag eingeben": "Please enter the amount",
+  "Mehr verkauft als vorhanden": "More sold than held",
+  "Rückgängig machen ist nicht mehr möglich": "This can no longer be undone",
   "Ungültige Daten": "Invalid data",
   "Ungültige Auswahl": "Invalid selection",
   "Ungültige Anzahl Tage für den Widget-Zugang.": "Invalid number of days for the widget access.",

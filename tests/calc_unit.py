@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import date
 import urllib.error
 import urllib.request
 from unittest import mock
@@ -229,6 +230,22 @@ class NormalizeTx(unittest.TestCase):
                    {"quantity": "1e200", "price": "1e200"}):
             with self.assertRaises(ValueError, msg=kw):
                 validate.normalize_tx(self.base(**kw), "CHF")
+
+    def test_check_entry(self):
+        today = date(2026, 6, 1)
+
+        def check(**kw):
+            b = self.base(**kw)
+            validate.check_entry(b, validate.normalize_tx(b, "CHF"), today)
+        check()
+        check(price="", total="100")
+        check(price="0")                                             # geschenkte Anteile: Kurs 0 ausdrücklich
+        check(date="2026-06-02")                                     # Browser in einer Zeitzone, in der schon morgen ist
+        check(type="dividend", quantity="", price="", total="12")
+        for kw in ({"date": "2026-06-03"}, {"quantity": ""}, {"quantity": "0"}, {"price": ""},
+                   {"type": "sell", "price": "", "total": ""}, {"type": "dividend", "quantity": "", "price": "", "fee": ""}):
+            with self.assertRaises(ValueError, msg=kw):
+                check(**kw)
 
     def test_import_problem(self):
         self.assertIsNone(validate.import_problem({"date": "2026-01-01", "quantity": 1, "price": 1, "fee": 0, "total": 1}))

@@ -57,7 +57,7 @@
     <label class="field" id="authSetupField" hidden>Einrichtungscode<input name="setupcode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX"></label>
     <p class="hint" id="authSetupHint" hidden data-i18n-html="authSetupHint">Den Einrichtungscode zeigt <code>install.sh</code> am Ende an. Er steht auch im Protokoll des Dashboards (<code>journalctl -u finance-dashboard</code> bzw. <code>docker logs</code>) und in der Datei <code>setup-code.txt</code> im Datenordner.</p>
     <label class="field" id="authCodeField" hidden>Code aus der Authenticator-App<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></label>
-    <p class="err" id="authErr" hidden></p>
+    <p class="err" id="authErr" role="alert" hidden></p>
     <button class="btn primary wide" id="authSubmit" type="submit">Anmelden</button>
     <button class="btn ghost wide" id="authForgot" type="button">Passwort vergessen?</button>
     <button class="btn ghost wide" id="authRegister" type="button" hidden>Neues Konto erstellen</button>
@@ -66,11 +66,11 @@
     <span class="logo big" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
     <h2>Passwort vergessen?</h2>
     <p class="hint">Gib deinen Benutzernamen und den Wiederherstellungscode ein, den du bei der Einrichtung bzw. Registrierung erhalten hast, und lege ein neues Passwort fest. Eine Zwei-Faktor-Anmeldung wird dabei ausgeschaltet.</p>
-    <label class="field">Benutzername<input name="username" autocomplete="username"></label>
+    <label class="field">Benutzername<input name="username" autocomplete="username" required></label>
     <label class="field">Wiederherstellungscode<input name="rcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required></label>
     <label class="field">Neues Passwort<input name="password" type="password" autocomplete="new-password" required></label>
     <label class="field">Neues Passwort wiederholen<input name="password2" type="password" autocomplete="new-password" required></label>
-    <p class="err" id="recErr" hidden></p>
+    <p class="err" id="recErr" role="alert" hidden></p>
     <button class="btn primary wide" type="submit">Passwort zurücksetzen</button>
     <button class="btn ghost wide" id="recBack" type="button">Zurück zur Anmeldung</button>
     <p class="hint" data-i18n-html="recNoCode">Kein Code mehr? Im lokalen Betrieb (Programm/Python) bleibt nur ein Neubeginn: im Statusfenster «Passwort vergessen …» → «Neu beginnen» – dabei werden alle Daten gelöscht. Auf einem Server oder in Docker hilft der Befehl <code>python3 server.py --reset-password</code> (auf dem Server ausführen).</p>
@@ -93,6 +93,7 @@
     <div class="news-viewport"><div class="news-track" id="newsTrack"></div></div>
   </section>
   <nav class="pf-tabs" id="pfTabs" role="tablist" aria-label="Portfolios"></nav>
+  <div class="load-box" id="loadBox" hidden></div>
   <div class="banner" id="banner" hidden></div>
 
   <section class="kpis">
@@ -350,6 +351,7 @@
       <p class="hint" id="totpState">–</p>
       <div class="form-actions left" id="totpAsk"><button class="btn ghost" id="btnTotpAsk" type="button"></button></div>
       <form class="settings-form" id="formTotpStart" novalidate hidden>
+        <input class="file-input" type="text" data-user autocomplete="username" readonly tabindex="-1" aria-hidden="true">
         <label class="field full">Aktuelles Passwort<input name="password" type="password" autocomplete="current-password" required></label>
         <p class="err full" id="totpErr" role="alert" hidden></p>
         <div class="form-actions"><button class="btn ghost" type="button" data-pwcancel="totp">Abbrechen</button><button class="btn primary" type="submit">Einschalten</button></div>
@@ -365,6 +367,7 @@
         <div class="form-actions"><button class="btn ghost" id="btnTotpCancel" type="button">Abbrechen</button><button class="btn primary" type="submit">Bestätigen und aktivieren</button></div>
       </form>
       <form class="settings-form" id="formTotpOff" novalidate hidden>
+        <input class="file-input" type="text" data-user autocomplete="username" readonly tabindex="-1" aria-hidden="true">
         <label class="field">Aktuelles Passwort<input name="password" type="password" autocomplete="current-password" required></label>
         <label class="field">Code aus der App (6 Stellen)<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" required></label>
         <p class="err full" id="totpErr3" role="alert" hidden></p>
@@ -377,6 +380,7 @@
       <p class="hint" id="recState">–</p>
       <div class="form-actions left" id="recAsk"><button class="btn ghost" id="btnRecAsk" type="button">Neuen Code erzeugen …</button></div>
       <form class="settings-form" id="formRecNew" novalidate hidden>
+        <input class="file-input" type="text" data-user autocomplete="username" readonly tabindex="-1" aria-hidden="true">
         <label class="field full">Aktuelles Passwort<input name="password" type="password" autocomplete="current-password" required></label>
         <p class="err full" id="recNewErr" role="alert" hidden></p>
         <div class="form-actions"><button class="btn ghost" type="button" data-pwcancel="rec">Abbrechen</button><button class="btn primary" type="submit">Neuen Code erzeugen</button></div>
@@ -501,9 +505,12 @@
 
 <!-- Import -->
 <dialog id="dlgImport" class="dlg wide">
-  <form method="dialog" class="dlg-head"><h3>Transaktionen importieren</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
+  <form method="dialog" class="dlg-head"><h3 id="impTitle">Transaktionen importieren</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
   <div class="dlg-body">
     <div class="row">
+      <label class="field grow">In dieses Portfolio
+        <select id="impPortfolio" data-i18n-skip></select>
+      </label>
       <label class="field grow">Anbieter
         <select id="impProvider">
           <option value="auto">Automatisch erkennen</option>
@@ -564,23 +571,24 @@
 <!-- Manuelle Transaktion -->
 <dialog id="dlgTx" class="dlg">
   <form method="dialog" class="dlg-head"><h3 id="txTitle">Transaktion erfassen</h3><button class="btn icon" aria-label="Schliessen">✕</button></form>
-  <form class="dlg-body form-grid" id="txForm">
+  <form class="dlg-body form-grid" id="txForm" novalidate>
     <label class="field">Datum<input type="date" name="date" required></label>
     <label class="field">Typ<select name="type"><option value="buy">Kauf</option><option value="sell">Verkauf</option><option value="dividend">Dividende</option><option value="tax">Quellensteuer</option><option value="interest">Zins</option><option value="fee">Gebühr</option><option value="deposit">Einzahlung</option><option value="withdrawal">Auszahlung</option><option value="transfer">Transfer</option></select></label>
     <label class="field">Asset / Symbol<input name="asset" required placeholder="BTC, VWRA …"></label>
     <label class="field">Kategorie<select name="asset_class"><option value="etf">ETF / Fonds</option><option value="stock">Aktie</option><option value="crypto">Krypto</option><option value="bond">Anleihe</option><option value="cash">Konto / Cash</option><option value="other">Andere</option></select></label>
-    <label class="field">Menge<input type="number" step="any" name="quantity" inputmode="decimal"></label>
-    <label class="field">Kurs<input type="number" step="any" name="price" inputmode="decimal"></label>
+    <label class="field" id="txQtyField">Menge<input type="number" step="any" name="quantity" inputmode="decimal"></label>
+    <label class="field" id="txPriceField">Kurs<input type="number" step="any" name="price" inputmode="decimal"></label>
     <label class="field">Gebühr<input type="number" step="any" name="fee" inputmode="decimal" value="0"></label>
-    <label class="field">Betrag total (optional)<input type="number" step="any" name="total" inputmode="decimal"></label>
+    <label class="field"><span id="txTotalLbl" data-i18n-skip></span><input type="number" step="any" name="total" inputmode="decimal"></label>
     <label class="field">Währung<input name="currency" maxlength="3" placeholder="CHF"></label>
     <label class="field">Quelle<input name="source" placeholder="Manuell"></label>
     <label class="field" id="txAccountField" hidden>3a-Konto<input name="account" maxlength="40" list="a3AccList" placeholder="leer = Konto nach Quelle"></label>
     <label class="field" style="grid-column: 1 / -1">Notiz<input name="note"></label>
     <input type="hidden" name="id">
+    <p class="err full" id="txErr" role="alert" hidden></p>
   </form>
   <div class="dlg-foot">
-    <button class="btn ghost" data-close="dlgTx">Abbrechen</button>
+    <button class="btn ghost" id="txCancel">Abbrechen</button>
     <button class="btn primary" id="txSave">Speichern</button>
   </div>
 </dialog>

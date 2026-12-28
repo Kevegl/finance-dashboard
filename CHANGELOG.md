@@ -16,8 +16,20 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Karte mit, statt in einem Fenster neben der Maus zu springen.
 - **Zeitraum messen:** Mit gedrückter Maustaste ziehen (am Handy zwei Finger) zeigt Gewinn und Rendite zwischen zwei
   Tagen, ohne Ein- und Auszahlungen. Mit der Tastatur: Pfeiltasten für den Tag, mit Umschalttaste für den Zeitraum.
+- **Rückgängig:** Nach dem Löschen von Transaktionen und nach einem Import steht zehn Sekunden lang ein Knopf
+  *Rückgängig* in der Meldung.
+
+### Verbessert
+- **Import:** Der Dialog nennt das Zielportfolio und lässt es umstellen, auch aus *Gesamt* heraus. Passt die Datei nicht
+  dazu (z.B. ein Kontoauszug im Depot), schlägt er das passende vor. Bei unbekannten Formaten erscheint die Vorschau
+  sofort und passt sich der Spaltenzuordnung an; die Zuordnung wird für den nächsten Export derselben Art gemerkt.
+- **Transaktion erfassen:** Unvollständige Angaben (fehlende Menge, Datum in der Zukunft) werden direkt am Feld
+  gemeldet, ein Verkauf über dem Bestand fragt nach. Angefangene Eingaben gehen mit Esc nicht mehr verloren.
+- **Laden und Fehler:** Beim Wechsel des Portfolios bleiben keine Zahlen des vorherigen stehen. Klappt das Laden nicht,
+  steht der Grund im Dashboard, mit *Erneut versuchen*.
 
 ### Behoben
+- **Vorsorge → Übersicht:** Die Steuerkarte blieb leer, seit es den Jahresabschluss gibt.
 - **IBKR, Quellensteuer:** Eine Rückbuchung (z.B. −15, +15, −10) wurde als weitere Belastung gezählt, die Erträge
   waren dadurch zu tief. Wer den betroffenen Kontoauszug erneut importiert, bekommt falsch gespeicherte Buchungen
   berichtigt. In unklaren Fällen ändert der Import nichts Bestehendes, sondern weist in der Vorschau darauf hin.
@@ -30,7 +42,11 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   Stornierte Dividenden behalten beim Wiederimport ihr Vorzeichen.
 
 *English:* New: year-end tax statement (holdings, tax values, income as of 31 December) with ownership per portfolio or pillar 3a account (me, partner, joint 50/50), deselectable holdings and pots, and import of the Swiss Federal Tax Administration's price list. New: hovering the performance chart glides along the curve with rolling figures; drag (or use two fingers) to
-measure gain and return between two days. Fixed: reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
+measure gain and return between two days. New: undo after deleting transactions and after an import. Improved: the import
+names its target portfolio and lets you change it, previews unknown formats immediately and remembers the column mapping;
+incomplete transactions are flagged at the field and selling more than you hold asks first; switching portfolios never
+leaves the previous figures on screen, and loading errors come with a retry button. Fixed: the tax card in the pension
+overview was empty; reversed IBKR withholding tax was counted as another charge (re-import the statement to repair stored
 bookings); a manual price no longer shows the whole gain as today's change; year typos such as 0025 are rejected;
 amounts like “100.-” and “50.00-” are read and unreadable ones reported; the CSV export includes the pillar 3a account
 and cancelled dividends keep their sign when re-imported.

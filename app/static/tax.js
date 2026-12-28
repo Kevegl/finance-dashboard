@@ -34,7 +34,7 @@ async function loadTax() {
     const data = await api("/api/tax?" + q);
     if (seq !== tax.seq) return;
     tax.data = data; tax.year = data.year;
-    renderTax();
+    renderTaxReport();
   } catch (e) { toast(e.message, 6000); }
 }
 
@@ -103,7 +103,7 @@ function taxOwners(d) {
   </details>`;
 }
 
-function renderTax() {
+function renderTaxReport() {
   const d = tax.data, root = $("#taxView");
   if (!d) return;
   const open = root.querySelector(".tax-owners");
@@ -193,7 +193,7 @@ async function taxUpload(file) {
   if (!file) return;
   // Base64 braucht ein Drittel mehr Platz; der Server nimmt 100 MB an
   if (file.size > 70 * 1024 * 1024) return toast(L("Datei zu gross. Bitte die ZIP-Datei hochladen.", "File too large. Please upload the ZIP file."), 7000);
-  tax.busy = true; renderTax();
+  tax.busy = true; renderTaxReport();
   try {
     const r = await api("/api/tax/kursliste", { method: "POST", body: { name: file.name, data: await toBase64(file) } });
     toast(L(`Kursliste ${r.year} eingelesen: ${r.found} von ${r.wanted} Titeln gefunden`, `Price list ${r.year} loaded: ${r.found} of ${r.wanted} securities found`), 6000);
@@ -201,7 +201,7 @@ async function taxUpload(file) {
   } catch (e) { toast(e.message, 8000); }
   tax.busy = false;
   await loadTax();
-  renderTax();
+  renderTaxReport();
 }
 
 function taxCsv() {

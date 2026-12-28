@@ -40,6 +40,41 @@ def totp_at(secret, step):
     return f"{(struct.unpack('>I', mac[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
+def undo_flow(call):
+    """Unvollständige Eingaben, Verkauf über dem Bestand, Löschen und Import rückgängig machen."""
+    pid = call("/api/portfolios", {"name": "Rückgängig"})["id"]
+    rows = lambda: sorted((t["date"], t["type"], t["asset"], t["quantity"], t["total"], t["note"])  # noqa: E731
+                          for t in call(f"/api/transactions?p={pid}"))
+    tx = {"portfolio": pid, "date": "2024-01-02", "type": "buy", "asset": "undo", "quantity": 3, "price": 5}
+    call("/api/transactions", dict(tx, quantity=""), expect=400)
+    call("/api/transactions", dict(tx, price=""), expect=400)
+    call("/api/transactions", dict(tx, date="2999-01-01"), expect=400)
+    call("/api/transactions", dict(tx, note="eins"))
+    call("/api/assets/UNDO", {"name": "Eigener Name", "ticker": "", "asset_class": "etf", "portfolio": pid}, method="PUT")
+    sell = dict(tx, type="sell", quantity=4, date="2024-02-02")
+    r = call("/api/transactions", sell, expect=409)
+    assert r["held"] == 3, r
+    call("/api/transactions", dict(sell, quantity=3))
+    before = rows()
+    assert len(before) == 2, before
+    r = call("/api/transactions/delete", {"ids": [t["id"] for t in call(f"/api/transactions?p={pid}")]})
+    assert r["deleted"] == 2 and not rows(), r
+    call("/api/transactions", dict(tx, asset="ANDERE"))                     # inzwischen kam eine neue Buchung dazu
+    assert call("/api/transactions/undo", {"undo": r["undo"]})["restored"] == 2
+    assert [x for x in rows() if x[2] == "UNDO"] == before, rows()
+    h = next(x for x in call(f"/api/summary?p={pid}")["holdings"] if x["symbol"] == "UNDO")
+    assert h["name"] == "Eigener Name", h
+    call("/api/transactions/undo", {"undo": r["undo"]}, expect=400)         # nur einmal
+    call("/api/transactions", dict(sell, quantity=1, date="2024-03-03", oversell=True))
+    before = rows()
+    r = call("/api/import/commit", {"text": FINPENSION_CSV, "portfolio": pid})
+    assert r["imported"] == len(r["ids"]) > 0, r
+    call("/api/transactions/delete", {"ids": r["ids"]})
+    assert rows() == before
+    call("/api/portfolios/delete", {"id": pid})
+    print("✓ Eingaben geprüft, Löschen und Import rückgängig")
+
+
 def auth_flow(call, rc):
     """Anmeldeprotokoll, Zwei-Faktor und Wiederherstellungscode (insgesamt < 5 Fehlversuche pro IP)."""
     pw = "testtest123"
@@ -379,6 +414,7 @@ def main():
         assert "'=Quelle" in text and "'+Notiz" in text, text
         assert call("/api/import/preview", {"text": text, "portfolio": pid})["transactions"][0]["source"] == "=Quelle"
         call("/api/portfolios/delete", {"id": pid})
+        undo_flow(call)
         tax_flow(call)
         export_accounts_flow(call, opener)
         savings_flow(call)

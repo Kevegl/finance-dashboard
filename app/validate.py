@@ -1,7 +1,7 @@
 """Prüfung von Transaktionen (Datum, Zahlen, Typ) vor dem Speichern."""
 import math
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from config import TX_TYPES
 
@@ -89,6 +89,22 @@ def normalize_tx(b, base):
         raise ValueError("Unbekannte Währung")
     return dict(date=valid_date(b.get("date")), type=typ, asset=asset, quantity=qty, price=price,
                 currency=ccy, fee=fee, total=total, note=str(b.get("note") or ""))
+
+
+def check_entry(b, tx, today=None):
+    """Von Hand erfasste Buchung auf Vollständigkeit prüfen. Importe prüft import_problem(), dort sind z.B. Käufe
+    ohne Preis (Kapitalmassnahmen) erlaubt. Ein ausdrücklich eingegebener Betrag 0 (z.B. geschenkte Anteile) gilt."""
+    # ein Tag Reserve: der Browser kann in einer Zeitzone sein, in der schon morgen ist
+    if tx["date"] > ((today or date.today()) + timedelta(days=1)).isoformat():
+        raise ValueError("Das Datum liegt in der Zukunft")
+    empty = lambda k: b.get(k) in (None, "")  # noqa: E731
+    if tx["type"] in ("buy", "sell"):
+        if tx["quantity"] <= 0:
+            raise ValueError("Bitte die Menge eingeben")
+        if empty("price") and empty("total"):
+            raise ValueError("Bitte Kurs oder Betrag eingeben")
+    elif not tx["total"] and not tx["quantity"]:
+        raise ValueError("Bitte den Betrag eingeben")
 
 
 def import_problem(t):
