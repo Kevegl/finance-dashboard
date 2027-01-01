@@ -1685,6 +1685,11 @@ function renderPots(s) {
   const stack = total > 0 ? `<div class="stack" role="img" aria-label="${esc(L("Aufteilung auf Töpfe", "Split across pots"))}">${parts.filter((x) => x.v > 0)
     .map((x) => `<div style="flex:${x.v};background:${x.c}" title="${esc(x.n)} ${num(x.v / total * 100, 1)} %"></div>`).join("")}</div>` : "";
   const byAcc = (by) => multi ? `<small class="pot-acc">${Object.entries(by).map(([a, v]) => `${esc(accName[a] || a)} ${amt(v, null, { dec: 0 })}`).join(" · ")}</small>` : "";
+  // Summe der angezeigten Sparraten: ausgeschaltete, erreichte und abgelaufene Töpfe zählen nicht
+  const rates = P.pots.map((p) => potRate(p, todayIso())).filter((r) => r && !r.overdue);
+  const sumRate = rates.reduce((a, r) => a + r.monthly, 0);
+  const totalLine = rates.length ? `<p class="pot-total">${L("Sparrate total", "Total savings rate")}: <b>${amt(sumRate, null, { dec: 0 })}</b> ${L("pro Monat", "per month")}
+      <span class="hint">${rates.length} ${rates.length === 1 ? L("Topf", "pot") : L("Töpfe", "pots")}</span></p>` : "";
   const tiles = P.pots.map((p) => {
     const prog = p.target ? `<div class="pot-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p.progress)}"
         aria-label="${esc(L("Fortschritt zum Sparziel", "Progress to savings goal"))}"><i style="width:${p.progress.toFixed(1)}%;background:${colorOf(p)}"></i></div>
@@ -1722,7 +1727,7 @@ function renderPots(s) {
         <td class="hint">${esc(m.note || "")}</td><td class="num">${amt(m.amount)}</td>
         <td class="num"><button class="del" data-move-del="${m.id}" title="${L("Rückgängig machen", "Undo")}" aria-label="${L("Verschiebung rückgängig machen", "Undo transfer")}">↺</button></td></tr>`).join("")}
       </tbody></table></div></details>` : "";
-  $("#pots").innerHTML = `${stack}${over}<div class="pot-grid">${tiles}${freeTile}</div>${empty}${moves}`;
+  $("#pots").innerHTML = `${totalLine}${stack}${over}<div class="pot-grid">${tiles}${freeTile}</div>${empty}${moves}`;
   potDrag();
   for (const b of document.querySelectorAll("[data-pot-edit]")) b.onclick = () => openPot(Number(b.dataset.potEdit));
   for (const b of document.querySelectorAll("[data-pot-in]")) b.onclick = () => openPotMove({ to: Number(b.dataset.potIn) });

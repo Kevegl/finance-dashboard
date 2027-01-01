@@ -321,6 +321,9 @@ div.ret { display: block; }
 .pot-bar i { display: block; height: 100%; border-radius: inherit; }
 .pot-act { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }
 .pot-act .btn { flex: 1; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.pot-total { margin: 0 0 10px; }
+.pot-total b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.pot-total .hint { margin-left: 6px; }
 .pot-moves { margin-top: 14px; }
 /* Säule-3a-Konten */
 .a3-sum { margin-bottom: 10px; }

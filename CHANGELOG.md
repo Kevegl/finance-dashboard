@@ -7,7 +7,7 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 
 ### Neu
 - **Sparrate pro Topf:** Mit Sparziel und neuem Feld *Ziel erreichen bis* zeigt der Topf, wie viel pro Monat nötig ist.
-  Beim Bearbeiten eines Topfs lässt sich die Anzeige ausschalten.
+  Beim Bearbeiten eines Topfs lässt sich die Anzeige ausschalten. Über den Töpfen steht die Summe aller angezeigten Raten.
 - **Jahresabschluss für die Steuererklärung** (Knopf *Steuern*): Bestände, Steuerwerte, Erträge und Quellensteuer per
   31.12. als Ausfüllhilfe fürs Wertschriftenverzeichnis, mit CSV-Export und Druck. Pro Portfolio bzw. 3a-Konto
   festlegen, wem es gehört (ich, Partner:in, gemeinsam 50/50); Positionen und Spartöpfe lassen sich abwählen.
@@ -56,7 +56,7 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
 - **CSV-Export:** Die neue Spalte *Konto* enthält das 3a-Konto, und der Wiederimport ordnet die Buchungen danach zu.
   Stornierte Dividenden behalten beim Wiederimport ihr Vorzeichen.
 
-*English:* New: savings pots with a goal and a target date show the monthly amount needed (can be switched off per pot). New: year-end tax statement (holdings, tax values, income as of 31 December) with ownership per portfolio or pillar 3a account (me, partner, joint 50/50), deselectable holdings and pots, and import of the Swiss Federal Tax Administration's price list. New: hovering the performance chart glides along the curve with rolling figures; drag (or use two fingers) to
+*English:* New: savings pots with a goal and a target date show the monthly amount needed (can be switched off per pot), plus the total of all shown rates. New: year-end tax statement (holdings, tax values, income as of 31 December) with ownership per portfolio or pillar 3a account (me, partner, joint 50/50), deselectable holdings and pots, and import of the Swiss Federal Tax Administration's price list. New: hovering the performance chart glides along the curve with rolling figures; drag (or use two fingers) to
 measure gain and return between two days. New: undo after deleting transactions and after an import. Improved: the import
 names its target portfolio and lets you change it, previews unknown formats immediately and remembers the column mapping;
 incomplete transactions are flagged at the field and selling more than you hold asks first; switching portfolios never
