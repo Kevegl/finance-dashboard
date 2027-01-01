@@ -190,6 +190,14 @@ def savings_flow(call):
     call("/api/pots/update", {"portfolio": pid, "id": pot, "name": "Reisen", "target": 1600})
     st = call(f"/api/summary?p={pid}")["pots"]
     assert st["pots"][0]["name"] == "Reisen" and st["pots"][0]["amount"] == 800 and st["pots"][0]["progress"] == 50, st
+    # Sparrate: Zieldatum und Schalter; fehlen die Felder beim Ändern, bleiben sie
+    assert st["pots"][0]["target_date"] is None and st["pots"][0]["show_rate"] is True, st
+    upd = {"portfolio": pid, "id": pot, "name": "Reisen", "target": 1600}
+    call("/api/pots/update", {**upd, "target_date": "2031-06-30", "show_rate": False})
+    call("/api/pots/update", upd)
+    p0 = call(f"/api/summary?p={pid}")["pots"]["pots"][0]
+    assert p0["target_date"] == "2031-06-30" and p0["show_rate"] is False, p0
+    call("/api/pots/update", {**upd, "target_date": "2031-13-01"}, expect=400)
     call("/api/pots/move/delete", {"portfolio": pid, "id": st["moves"][0]["id"]})
     call("/api/pots/delete", {"portfolio": pid, "id": pot})
     st = call(f"/api/summary?p={pid}")["pots"]

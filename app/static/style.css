@@ -316,6 +316,7 @@ div.ret { display: block; }
 .pot-amt { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .pot small { color: var(--muted); font-size: 12px; }
 .pot small.pot-acc { font-size: 11.5px; }
+.pot small.pot-rate b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pot-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .pot-bar i { display: block; height: 100%; border-radius: inherit; }
 .pot-act { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; flex-wrap: wrap; }

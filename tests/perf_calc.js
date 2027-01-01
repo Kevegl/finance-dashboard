@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm"), assert = r
 const ctx = { Date, Math, Number, String, Object, Array, Set, Map, JSON, isFinite, Infinity, console };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "app", "static", "perf.js"), "utf8")
-  + "\n;globalThis.T = { dayNum, xirr, annualize, perfOf, incomeBuckets, benchLookup, rangeTwr, rangeGain };", ctx);
+  + "\n;globalThis.T = { dayNum, xirr, annualize, perfOf, incomeBuckets, benchLookup, rangeTwr, rangeGain, potRate };", ctx);
 const X = ctx.T;
 
 let n = 0;
@@ -125,5 +125,16 @@ function build(days, flowAt, d0 = [2024, 0, 1]) {
   const values = h.map((_, k) => 100 * Math.pow(g, k));
   const p = X.perfOf(h, { start: h[0][0], values });
   n++; assert.ok(p.line[730] > h[730][1] && p.bMwr > 0.09 && Math.abs(p.ownMwr) < 0.002, `Index vorne: ${p.bMwr} / ${p.ownMwr}`);
+}
+// --- Sparrate eines Topfs
+{
+  const p = { amount: 400, target: 1600, target_date: "2027-07-01", show_rate: true };
+  eq(X.potRate(p, "2027-01-01"), { months: 6, monthly: 200 }, "Rate über 6 Monate");
+  eq(X.potRate(p, "2027-01-02"), { months: 5, monthly: 240 }, "angebrochener Monat zählt nicht");
+  eq(X.potRate({ ...p, target_date: "2027-01-20" }, "2027-01-01"), { months: 1, monthly: 1200 }, "mindestens 1 Monat");
+  eq(X.potRate({ ...p, amount: 599.99, target_date: "2027-04-01" }, "2027-01-01"), { months: 3, monthly: 334 }, "aufgerundet");
+  eq(X.potRate(p, "2027-07-01"), { overdue: true }, "Zieldatum erreicht");
+  for (const x of [{ show_rate: false }, { target: null }, { target_date: null }, { amount: 1600 }])
+    eq(X.potRate({ ...p, ...x }, "2027-01-01"), null, `keine Rate: ${JSON.stringify(x)}`);
 }
 console.log(`perf_calc: ${n} Prüfungen OK`);

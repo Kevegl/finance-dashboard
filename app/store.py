@@ -132,7 +132,7 @@ BACKUP_TABLES = {
                      "total", "source", "note", "hash", "created_at", "account"],
     "price_meta": ["ticker", "currency", "fetched_at", "error"],
     "targets": ["portfolio_id", "symbol", "quantity"],
-    "pots": ["id", "portfolio_id", "name", "target", "sort"],
+    "pots": ["id", "portfolio_id", "name", "target", "sort", "target_date", "show_rate"],
     "pot_moves": ["id", "portfolio_id", "date", "account", "from_pot", "to_pot", "amount", "note"],
     "networth_items": ["id", "name", "category", "sort"],
     "networth_values": ["id", "item_id", "date", "value"],
@@ -293,6 +293,11 @@ def init_db():
                 name TEXT, created REAL, expires REAL, last_used REAL
             );
             """)
+        pot_cols = [r[1] for r in con.execute("PRAGMA table_info(pots)")]
+        if "target_date" not in pot_cols:     # Sparrate: Datum, bis wann das Sparziel erreicht sein soll
+            con.execute("ALTER TABLE pots ADD COLUMN target_date TEXT")
+        if "show_rate" not in pot_cols:       # Sparrate pro Topf ausschaltbar
+            con.execute("ALTER TABLE pots ADD COLUMN show_rate INTEGER DEFAULT 1")
         if "news_query" not in [r[1] for r in con.execute("PRAGMA table_info(assets)")]:
             con.execute("ALTER TABLE assets ADD COLUMN news_query TEXT DEFAULT ''")
         if "account" not in [r[1] for r in con.execute("PRAGMA table_info(transactions)")]:

@@ -112,3 +112,15 @@ function incomeBuckets(inc, g, now = new Date()) {
   }
   return keys.map((k) => [k, ...(map.get(k) || [0, 0])]);
 }
+
+/* Monatliche Sparrate eines Topfs: fehlender Betrag durch die vollen Monate bis zum Zieldatum (mindestens 1), auf
+   ganze Beträge aufgerundet. null = nichts anzuzeigen (ausgeschaltet, kein Ziel/Datum oder Ziel erreicht). */
+function potRate(p, today) {
+  if (p.show_rate === false || !p.target || !p.target_date) return null;
+  const open = Math.round((p.target - p.amount) * 100) / 100;
+  if (open <= 0) return null;
+  if (p.target_date <= today) return { overdue: true };
+  const [y, m, d] = today.split("-").map(Number), [ty, tm, td] = p.target_date.split("-").map(Number);
+  const months = Math.max(1, (ty - y) * 12 + tm - m - (td < d ? 1 : 0));
+  return { months, monthly: Math.ceil(open / months) };
+}

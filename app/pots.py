@@ -2,7 +2,7 @@
 verteilt. Eine Verschiebung bewegt einen Betrag eines Kontos von «nicht zugeteilt» bzw. einem Topf in einen anderen
 Topf bzw. zurück. Das Geld bleibt auf dem Konto – Kontostand, Zinsen und Wertentwicklung ändern sich dadurch nicht.
 
-Datenmodell: pots (Topf mit optionalem Sparziel) und pot_moves (account, from_pot, to_pot, amount > 0; NULL = nicht
+Datenmodell: pots (Topf mit optionalem Sparziel, Zieldatum für die Sparrate und Schalter, ob die Rate erscheint) und pot_moves (account, from_pot, to_pot, amount > 0; NULL = nicht
 zugeteilt). Der Betrag eines Topfs pro Konto ist die Summe der Zugänge minus der Abgänge."""
 import math
 
@@ -38,7 +38,7 @@ def pot_state(con, pid, balances, names=None):
     balances: {konto: saldo in Basiswährung} aus den Transaktionen."""
     names = names or {}
     pots = [dict(r) for r in con.execute(
-        "SELECT id, name, target FROM pots WHERE portfolio_id=? ORDER BY sort, id", (pid,))]
+        "SELECT id, name, target, target_date, show_rate FROM pots WHERE portfolio_id=? ORDER BY sort, id", (pid,))]
     moves = _moves(con, pid)
     alloc = _allocations(moves)
     accounts = list(balances) + sorted({m["account"] for m in moves} - set(balances))
@@ -48,6 +48,8 @@ def pot_state(con, pid, balances, names=None):
         p["amount"] = round(sum(by.values()), 2)
         t = p["target"]
         p["target"] = t if isinstance(t, (int, float)) and math.isfinite(t) and t > 0 else None
+        p["target_date"] = p["target_date"] if is_iso_date(p["target_date"]) else None
+        p["show_rate"] = p["show_rate"] != 0
         p["progress"] = min(100.0, p["amount"] / p["target"] * 100) if p["target"] else None
     acc_out = []
     for a in accounts:
@@ -104,6 +106,10 @@ def _target(v):
     return t or None
 
 
+def _target_date(v):
+    return valid_date(str(v)) if v else None
+
+
 def _pot(con, pid, pot_id):
     if pot_id in (None, "", "free"):
         return None
@@ -120,8 +126,9 @@ def create_pot(con, pid, body):
     if con.execute("SELECT COUNT(*) FROM pots WHERE portfolio_id=?", (pid,)).fetchone()[0] >= MAX_POTS:
         raise ValueError("Zu viele Töpfe")
     sort = con.execute("SELECT COALESCE(MAX(sort),0)+1 FROM pots WHERE portfolio_id=?", (pid,)).fetchone()[0]
-    cur = con.execute("INSERT INTO pots(portfolio_id, name, target, sort) VALUES (?,?,?,?)",
-                      (pid, _name(body.get("name")), _target(body.get("target")), sort))
+    cur = con.execute("INSERT INTO pots(portfolio_id, name, target, sort, target_date, show_rate) VALUES (?,?,?,?,?,?)",
+                      (pid, _name(body.get("name")), _target(body.get("target")), sort,
+                       _target_date(body.get("target_date")), int(body.get("show_rate") is not False)))
     return cur.lastrowid
 
 
@@ -131,6 +138,11 @@ def update_pot(con, pid, body):
         raise ValueError("Topf nicht gefunden")
     con.execute("UPDATE pots SET name=?, target=? WHERE id=?",
                 (_name(body.get("name")), _target(body.get("target")), pot_id))
+    # nur ändern, wenn mitgeschickt: eine noch offene Seite der Vorversion löscht so nichts
+    if "target_date" in body:
+        con.execute("UPDATE pots SET target_date=? WHERE id=?", (_target_date(body["target_date"]), pot_id))
+    if "show_rate" in body:
+        con.execute("UPDATE pots SET show_rate=? WHERE id=?", (int(body["show_rate"] is not False), pot_id))
 
 
 def order_pots(con, pid, order):

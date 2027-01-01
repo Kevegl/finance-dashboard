@@ -476,7 +476,8 @@ Für Sparkonten ein Portfolio der Art **Sparkonten mit Töpfen** anlegen (Tab *+
 - **Wertentwicklung:** wie bei der Säule 3a – Gesamtwert, *Selbst einbezahlt*, *Gewinn seit Beginn* (= Zinsen minus
   Gebühren) und der Verlauf über die Zeit. Jedes Konto erscheint als eigene Position mit seinem Zins.
 - **Töpfe:** Mit *+ Topf* z.B. „Notgroschen“, „Ferien“ oder „Auto“ anlegen, optional mit Sparziel und
-  Fortschrittsbalken. Mit *Geld verschieben* (bzw. *+ Einlegen* / *− Entnehmen* am Topf) einen Betrag eines Kontos
+  Fortschrittsbalken. Mit Sparziel und *Ziel erreichen bis* zeigt der Topf die nötige Sparrate pro Monat (fehlender
+  Betrag durch die vollen Monate bis zum Datum, aufgerundet); pro Topf ausschaltbar. Mit *Geld verschieben* (bzw. *+ Einlegen* / *− Entnehmen* am Topf) einen Betrag eines Kontos
   aus „nicht zugeteilt“ in einen Topf, zwischen Töpfen oder zurück verschieben. Ein Topf kann Geld von mehreren Konten
   enthalten. Das Geld bleibt auf dem Konto – Kontostand und Zinsen ändern sich nicht; neue Zinsen landen bei „nicht
   zugeteilt“. Verschiebungen lassen sich rückgängig machen; ein gelöschter Topf gibt sein Geld wieder frei.

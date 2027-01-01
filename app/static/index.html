@@ -631,6 +631,9 @@
     <label class="field">Name<input id="potName" maxlength="40" placeholder="z.B. Ferien, Notgroschen, Auto"></label>
     <label class="field">Sparziel (optional)<input id="potTarget" type="number" step="any" min="0" inputmode="decimal">
       <span class="hint">Betrag, den du in diesem Topf ansparen möchtest. Leer = kein Ziel.</span></label>
+    <label class="field">Ziel erreichen bis (optional)<input id="potDate" type="date">
+      <span class="hint">Mit Sparziel und Datum zeigt der Topf, wie viel du pro Monat zurücklegen musst.</span></label>
+    <label class="check full"><input type="checkbox" id="potRate" checked> <span>Monatliche Sparrate anzeigen</span></label>
   </div>
   <div class="dlg-foot">
     <button class="btn ghost danger" id="potDelete" hidden>Topf löschen</button>

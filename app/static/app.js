@@ -1691,11 +1691,16 @@ function renderPots(s) {
       <small>${p.progress >= 100 ? `<span class="up">✓ ${L("Ziel erreicht", "Goal reached")}</span> · ${amt(p.target, null, { dec: 0 })}`
         : L(`${num(p.progress, 0)} % von ${amt(p.target, null, { dec: 0 })} · noch ${amt(p.target - p.amount, null, { dec: 0 })}`,
           `${num(p.progress, 0)} % of ${amt(p.target, null, { dec: 0 })} · ${amt(p.target - p.amount, null, { dec: 0 })} to go`)}</small>` : "";
+    const r = potRate(p, todayIso());
+    const rate = !r ? "" : r.overdue
+      ? `<small class="pot-rate">${L(`Zieldatum ${dateCH(p.target_date)} ist erreicht – bitte neu setzen`, `Target date ${dateCH(p.target_date)} has passed – please set a new one`)}</small>`
+      : `<small class="pot-rate"><b>${amt(r.monthly, null, { dec: 0 })}</b> ${L(`pro Monat bis ${dateCH(p.target_date)} (${r.months}\u00a0${r.months === 1 ? "Monat" : "Monate"})`,
+          `per month until ${dateCH(p.target_date)} (${r.months}\u00a0${r.months === 1 ? "month" : "months"})`)}</small>`;
     return `<div class="pot" draggable="${P.pots.length > 1}" data-pot="${p.id}" style="--pc:${colorOf(p)}"
         ${P.pots.length > 1 ? `title="${L("Mit der Maus ziehen, um die Reihenfolge zu ändern", "Drag with the mouse to change the order")}"` : ""}>
         <div class="pot-head"><i></i><b title="${esc(p.name)}">${esc(p.name)}</b>
           <button class="del edit" data-pot-edit="${p.id}" title="${L("Topf bearbeiten", "Edit pot")}" aria-label="${L("Topf bearbeiten", "Edit pot")}: ${esc(p.name)}">✎</button></div>
-        <div class="pot-amt">${amt(p.amount)}</div>${prog}${byAcc(p.by_account)}
+        <div class="pot-amt">${amt(p.amount)}</div>${prog}${rate}${byAcc(p.by_account)}
         <div class="pot-act"><button class="btn small ghost" data-pot-in="${p.id}">${L("+ Einlegen", "+ Add")}</button>
           <button class="btn small ghost" data-pot-out="${p.id}" ${p.amount > 0 ? "" : "disabled"}>${L("− Entnehmen", "− Take out")}</button></div>
       </div>`;
@@ -1775,13 +1780,16 @@ function openPot(id = null) {
   $("#potTitle").textContent = p ? L("Topf bearbeiten", "Edit pot") : L("Neuer Topf", "New pot");
   $("#potName").value = p ? p.name : "";
   $("#potTarget").value = p?.target ?? "";
+  $("#potDate").value = p?.target_date ?? "";
+  $("#potRate").checked = p?.show_rate ?? true;
   $("#potDelete").hidden = !p;
   $("#dlgPot").showModal(); $("#potName").focus();
 }
 async function savePot() {
   const name = $("#potName").value.trim();
   if (!name) return $("#potName").focus();
-  const body = { name, target: $("#potTarget").value, portfolio: state.pid };
+  const body = { name, target: $("#potTarget").value, target_date: $("#potDate").value,
+    show_rate: $("#potRate").checked, portfolio: state.pid };
   try {
     if (state.editPot != null) await api("/api/pots/update", { method: "POST", body: { ...body, id: state.editPot } });
     else await api("/api/pots", { method: "POST", body });

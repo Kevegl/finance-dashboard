@@ -483,7 +483,8 @@ For savings accounts, create a portfolio of type **Savings accounts with pots** 
 - **Performance:** as for pillar 3a – total value, *Paid in*, *Gain since start* (= interest minus fees) and the
   development over time. Each account appears as its own holding with its interest.
 - **Pots:** use *+ Pot* to create e.g. “Emergency fund”, “Holidays” or “Car”, optionally with a savings goal and a
-  progress bar. *Move money* (or *+ Add* / *− Take out* on a pot) moves an amount of one account from “unallocated”
+  progress bar. With a goal and a date under *Reach goal by*, the pot shows the monthly savings rate needed (missing
+  amount divided by the full months until that date, rounded up); it can be switched off per pot. *Move money* (or *+ Add* / *− Take out* on a pot) moves an amount of one account from “unallocated”
   into a pot, between pots or back. A pot can hold money from several accounts. The money stays on the account –
   balance and interest do not change; new interest goes to “unallocated”. Transfers can be undone; a deleted pot
   releases its money. If a withdrawal leaves more money in the pots than on the account, a notice appears. A transfer
