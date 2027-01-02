@@ -872,5 +872,51 @@ class IbkrCorporateActions(unittest.TestCase):
             self.assertEqual((res["fixed"], state), (1, (10 if sym == "DDD" else 100, 1000, 0)))
 
 
+class OwnExportAndNames(unittest.TestCase):
+    def handler(self):
+        class H(server.Handler):
+            def __init__(h):
+                h.path, h.out = "/", None
+
+            def _send(h, code, body, *a, **k):
+                h.out = body
+        return H()
+
+    def new_again(self, pid):
+        h = self.handler()
+        h._export_csv(pid)
+        h2 = self.handler()
+        h2._import({"text": h.out.lstrip("\ufeff"), "portfolio": pid}, False)
+        return h2.out["count_new"]
+
+    def test_manual_edit_and_reimport(self):
+        pid = new_portfolio("Namen")
+        name = "Some World Index Fund"
+        base = dict(portfolio=pid, type="buy", asset=name, quantity=1.5, price=12345.123456, date="2025-01-02",
+                    currency="CHF")
+        with mock.patch.object(server, "spawn", lambda *a: None):
+            for _ in range(2):                          # zwei gleiche Buchungen von Hand
+                self.handler()._add_manual(dict(base))
+            with store.db_tx() as con:
+                tx = dict(con.execute("SELECT * FROM transactions WHERE portfolio_id=?", (pid,)).fetchone())
+            self.assertEqual(tx["asset"], name)
+            self.assertEqual(self.new_again(pid), 0)
+            self.handler()._edit_tx(tx["id"], dict(tx, note="nur Notiz", quantity=2, total=""))
+            self.handler()._add_manual(dict(base, asset=name.lower()))
+        with store.db_tx() as con:
+            assets = {r[0] for r in con.execute("SELECT asset FROM transactions WHERE portfolio_id=?", (pid,))}
+        self.assertEqual(assets, {name})
+        self.assertEqual(self.new_again(pid), 0)
+
+    def test_savings_account_name_survives_reimport(self):
+        pid = new_portfolio("Spar")
+        with store.db_tx() as con:
+            con.execute("UPDATE portfolios SET kind='savings' WHERE id=?", (pid,))
+        with mock.patch.object(server, "spawn", lambda *a: None):
+            self.handler()._add_manual(dict(portfolio=pid, type="deposit", asset="Will Be", total=500,
+                                            date="2025-02-01", currency="CHF"))
+        self.assertEqual(self.new_again(pid), 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

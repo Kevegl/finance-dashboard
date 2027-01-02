@@ -583,12 +583,17 @@ def parse_generic(rows, mapping, defaults):
             total = -abs(total or 0.0)
         elif typ != "transfer":          # Transfer behält das Vorzeichen (+ ein, − aus)
             total = abs(total or 0.0)
-        asset = (csv_untext(cell(r, idx.get("asset"))) or defaults.get("asset", "")).upper()
+        asset = csv_untext(cell(r, idx.get("asset"))) or defaults.get("asset", "")
+        if not own:                 # eigener Export: Schreibweise behalten («Will Be», Fondsnamen)
+            asset = asset.upper()
         out.append(dict(date=d, type=typ, asset=asset,
                         asset_class="crypto" if asset in CRYPTO else "cash" if asset == "CASH"
                         else (defaults.get("asset_class") or "etf"), quantity=qty or 0.0, price=price or 0.0,
                         currency=(cell(r, idx.get("currency")) or defaults.get("currency") or "CHF").upper()[:3],
-                        fee=fee, total=total, source=csv_untext(cell(r, idx.get("source"))) or src, note=""))
+                        fee=fee, total=total, source=csv_untext(cell(r, idx.get("source"))) or src,
+                        note=csv_untext(cell(r, EXPORT_HEAD.index("Notiz"))) if own else ""))
+        if own:
+            out[-1]["own_export"] = True
         if has_acc:
             out[-1]["csv_account"] = csv_untext(cell(r, i_acc))
     return out, skipped

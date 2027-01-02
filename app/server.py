@@ -51,7 +51,7 @@ from auth import (SETUP_CODE_FILE, ServerBusy, TOTP_LOCK, _th, auth_configured, 
     widget_days, set_widget_days, WIDGET_FOREVER,
     session_lookup, setup_code, setup_code_clear, setup_code_ok, setup_code_pending, setup_code_required, totp_active,
     totp_match, totp_new_secret, totp_off, totp_uri, totp_verify_login, user_ids, verify_dummy, verify_pw)
-from prices import PRICE_INTERVALS, price_ttl, refresh_prices
+from prices import PRICE_INTERVALS, price_ttl, refresh_prices, is_fund_name
 from news import portfolio_news
 from portfolio import benchmark_series, benchmark_state, compute_summary
 from widget import overview, set_hidden_portfolios, set_hidden_pots, widget_summary
@@ -1230,6 +1230,8 @@ class Handler(BaseHTTPRequestHandler):
                 ids_by_hash[h] = i
                 if not a:
                     unassigned[h] = i
+            if any(t.get("own_export") for t in txs):
+                existing |= self._content_hashes(con, pid)
             assign = []          # bereits ohne Konto importiert -> nur dem Konto zuordnen, nicht doppelt anlegen
             for t in txs:
                 t["duplicate"] = t["hash"] in existing
@@ -1286,6 +1288,29 @@ class Handler(BaseHTTPRequestHandler):
         res["count_new"] = sum(1 for t in txs if not t["duplicate"])
         res["count_dup"] = len(txs) - res["count_new"] - len(assign) - len(fixes) - replaced
         return self._send(200, res)
+
+    @staticmethod
+    def _content_hashes(con, pid):
+        """Hashes aus dem heutigen Inhalt der Buchungen, gerundet wie im eigenen CSV-Export. Von Hand erfasste oder
+        bearbeitete Buchungen haben einen anderen gespeicherten Hash und erschienen beim Wiedereinlesen als neu."""
+        num = lambda v: float(f"{v:.10g}") if isinstance(v, (int, float)) else 0.0  # noqa: E731
+        rows = [dict(r, quantity=num(r["quantity"]), price=num(r["price"]), total=num(r["total"])) for r in con.execute(
+            "SELECT date, type, asset, quantity, price, total, source, COALESCE(account,'') AS account "
+            "FROM transactions WHERE portfolio_id=? ORDER BY date, id", (pid,))]
+        return {t["hash"] for t in with_hashes(rows)}
+
+    @staticmethod
+    def _asset_case(con, b, tx):
+        """Schreibweise eines bestehenden Wertpapiers bzw. eines Fondsnamens behalten, sonst würde aus «Some World
+        Index Fund» beim Speichern eine zweite Position in Grossbuchstaben. Ticker bleiben gross."""
+        raw = str(b.get("asset") or "").strip()
+        known = con.execute("SELECT symbol, asset_class FROM assets").fetchall()
+        if any(r[0] == raw for r in known):
+            tx["asset"] = raw
+            return
+        same = next((r[0] for r in known if r[1] != "cash" and r[0].upper() == raw.upper()), None)
+        if same or is_fund_name(raw):
+            tx["asset"] = same or raw
 
     @staticmethod
     def _split_legs(txs, ids_by_hash):
@@ -1427,6 +1452,7 @@ class Handler(BaseHTTPRequestHandler):
                   name=b.get("name", ""))
         pid = self._pid(b)
         with db_tx() as con:
+            self._asset_case(con, b, tx)
             held = None if b.get("oversell") else self._oversold(con, pid, tx)
             if held is not None:
                 return self._send(409, {"error": "Mehr verkauft als vorhanden", "held": held})
@@ -1454,6 +1480,7 @@ class Handler(BaseHTTPRequestHandler):
             if tx["type"] == row["type"] == "tax" and row["total"] > 0 and fnum(b.get("total")) > 0:
                 tx["total"] = abs(tx["total"])      # Rückbuchung einer Steuer bleibt positiv
             pid, old_asset = row[0], row[1]
+            self._asset_case(con, b, tx)
             # Nur nachfragen, wenn sich am Verkauf etwas ändert (Notiz oder Gebühr bearbeiten geht ohne)
             if not b.get("oversell") and any(tx[k] != row[k] for k in ("asset", "type", "quantity", "date")):
                 held = self._oversold(con, pid, tx, tx_id)

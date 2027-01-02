@@ -44,6 +44,10 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   steht der Grund im Dashboard, mit *Erneut versuchen*.
 
 ### Behoben
+- **Eigener CSV-Export:** Beim Wiedereinlesen werden Sparkonten, Fonds ohne ISIN sowie von Hand erfasste und
+  bearbeitete Buchungen als vorhanden erkannt statt doppelt angelegt.
+- **Fonds ohne ISIN:** Bearbeiten und Erfassen behalten die Schreibweise, statt eine zweite Position in
+  Grossbuchstaben anzulegen.
 - **IBKR-Import:** Reverse Split und neue ISIN verändern den Einstandswert nicht mehr. Wer so einen Auszug früher
   importiert hat, lädt ihn nochmals hoch: die falschen Buchungen werden ersetzt.
 - **Transaktion bearbeiten:** Wer Menge, Kurs oder Gebühr ändert, speichert nicht mehr den alten Betrag. Käufe und
