@@ -221,7 +221,7 @@ class Launcher:
             if f.exists():
                 left.append(name)
         # Datenbanken weiterer Benutzer (inkl. deren automatischer Sicherungen) und Sicherungen des Administrators
-        for folder in ("users", "backups"):
+        for folder in ("users", "backups", "kursliste"):
             d = self.data / folder
             if d.is_dir():
                 shutil.rmtree(d, ignore_errors=True)

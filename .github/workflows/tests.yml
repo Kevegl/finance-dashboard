@@ -36,6 +36,8 @@ jobs:
         run: node tests/ui_globals.js
       - name: Signaturprüfung des Update-Dienstes
         run: python tests/update_verify.py
+      - name: Jahresabschluss für die Steuererklärung
+        run: python tests/tax_report.py
       - name: Server-Modus mit Beispiel-CSV
         run: python tests/smoke_server.py
       - name: Mehrere Benutzer (Registrierung, getrennte Daten)

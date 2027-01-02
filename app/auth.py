@@ -335,6 +335,8 @@ def _remove_db_files(uid):
             pass
     # automatische Sicherungen des Benutzers (siehe backups.py) gehören ebenfalls ihm
     shutil.rmtree(base.with_name(f"u{int(uid)}-backups"), ignore_errors=True)
+    for f in (DATA_DIR / "kursliste").glob(f"u{int(uid)}-*.zip"):      # hochgeladene Kurslisten (taxreport.py)
+        f.unlink(missing_ok=True)
 
 
 def delete_user(uid):

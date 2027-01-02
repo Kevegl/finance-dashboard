@@ -342,6 +342,9 @@ const EN_HTML = {
 
 /* Fehlermeldungen des Servers */
 const EN_ERR = {
+  "Ungültige ISIN": "Invalid ISIN",
+  "Ungültige Datei": "Invalid file",
+  "Datei zu gross": "File too large",
   "Das Datum liegt in der Zukunft": "The date is in the future",
   "Bitte die Menge eingeben": "Please enter the quantity",
   "Bitte Kurs oder Betrag eingeben": "Please enter the price or the amount",

@@ -223,18 +223,20 @@ def build(year=None, who="me", today=None):
         info = dict(id=pid, name=pf["name"], kind=kind, owner=owner(str(pid)), accounts=[])
         portfolios.append(info)
         if kind == "3a":
-            accounts = {}
+            accounts, no_fx = {}, set()
             for t in ptx:
                 accounts.setdefault(account_key(t), 0.0)
                 if t["type"] == "deposit" and t["date"] >= start:
                     r = rate(t["currency"], t["date"])
                     accounts[account_key(t)] += abs(t["total"]) * (r or 1.0)
+                    if r is None:
+                        no_fx.add(account_key(t))
             for name, paid in sorted(accounts.items()):
                 o = owner(f"{pid}:{name}", str(pid))
                 o = "me" if o == "joint" else o          # ein 3a-Konto gehört immer genau einer Person
                 info["accounts"].append(dict(name=name, owner=o))
                 if paid and share_of(o, who):
-                    a3.append(dict(portfolio=pf["name"], account=name, amount=round(paid, 2)))
+                    a3.append(dict(portfolio=pf["name"], account=name, amount=round(paid, 2), fx_missing=name in no_fx))
             continue
 
         by_asset = {}
@@ -248,11 +250,13 @@ def build(year=None, who="me", today=None):
                 pots = {r["id"]: r["name"] for r in con.execute("SELECT id, name FROM pots WHERE portfolio_id=?", (pid,))}
             alloc = _allocations(moves)
             for sym, at in sorted(by_asset.items()):
-                bal, inc, tax, missing = {}, 0.0, 0.0, False
+                bal, inc, tax, missing, no_rate = {}, 0.0, 0.0, False, False
                 for t in at:
                     bal[t["currency"]] = bal.get(t["currency"], 0.0) + cash_effect(t, t["total"])
                     if t["date"] >= start and t["type"] in ("interest", "tax"):
-                        r = rate(t["currency"], t["date"]) or 1.0
+                        r = rate(t["currency"], t["date"])
+                        if r is None:
+                            r, no_rate = 1.0, True
                         if t["type"] == "interest":
                             inc += t["total"] * r
                         else:
@@ -279,7 +283,7 @@ def build(year=None, who="me", today=None):
                 vst = tax > 0.005
                 add(dict(key=key, title=title, isin="", portfolio=pf["name"], symbol=sym, quantity=None, price=None,
                          currency="CHF", fx=None, value=value, inc_a=inc if vst else 0.0,
-                         inc_b=0.0 if vst else inc, wht=0.0, source="account", flags=["fx"] if missing else [],
+                         inc_b=0.0 if vst else inc, wht=0.0, source="account", flags=(["fx"] if missing else []) + (["fx_income"] if no_rate else []),
                          pots=chips, needs_isin=False), share)
             continue
 
@@ -325,6 +329,8 @@ def build(year=None, who="me", today=None):
                     fx, value = (r if ccy != "CHF" else None), qty * price * r
 
             wht = -booked_chf(("tax",))
+            if not entry and any(rate(t["currency"], t["date"]) is None for t in booked):
+                flags.append("fx_income")
             if entry:
                 inc_a = inc_b = 0.0
                 for p in entry["payments"]:

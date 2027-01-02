@@ -44,6 +44,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   steht der Grund im Dashboard, mit *Erneut versuchen*.
 
 ### Behoben
+- **Kleinigkeiten:** Der Jahresabschluss weist auf fehlende Devisenkurse hin, hochgeladene Kurslisten werden beim
+  Löschen eines Benutzers und bei *Neu beginnen* mitgelöscht, drei Fehlermeldungen gibt es nun auch auf Englisch.
 - **Eigener CSV-Export:** Beim Wiedereinlesen werden Sparkonten, Fonds ohne ISIN sowie von Hand erfasste und
   bearbeitete Buchungen als vorhanden erkannt statt doppelt angelegt.
 - **Fonds ohne ISIN:** Bearbeiten und Erfassen behalten die Schreibweise, statt eine zweite Position in

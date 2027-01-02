@@ -15,6 +15,7 @@ const TAX_SOURCE = () => ({ estv: L("Kursliste ESTV", "FTA price list"), market:
   account: L("Kontostand", "account balance"), sold: L("verkauft", "sold"), none: L("kein Kurs", "no price") });
 const TAX_FLAG = () => ({ price: L("Kein Kurs: Wert fehlt im Total", "No price: value missing from the total"),
   fx: L("Kein Devisenkurs: Wert fehlt im Total", "No exchange rate: value missing from the total"),
+  fx_income: L("Kein Devisenkurs: Ertrag 1:1 in CHF gerechnet", "No exchange rate: income counted 1:1 as CHF"),
   open: L("Steuerbarer Ertrag laut ESTV noch nicht festgelegt", "Taxable income not yet set by the FTA"),
   choice: L("Wahldividende: Ertrag prüfen", "Optional dividend: check the income"),
   percent: L("In Prozent notiert: Wert prüfen", "Quoted in percent: check the value"),
@@ -147,7 +148,7 @@ function renderTaxReport() {
       <span class="num">${taxMoney(x.value)}</span></div>`).join("")}</article>`;
   const a3 = !d.portfolios.some((p) => p.kind === "3a") ? "" : `<article class="card"><h3>${L("Säule 3a (nicht ins Wertschriftenverzeichnis)", "Pillar 3a (not part of the securities schedule)")}</h3>
     <p>${L("Einzahlungen", "Contributions")} ${d.year}: <b>CHF ${taxMoney(d.a3.total)}</b></p>
-    ${d.a3.accounts.map((a) => `<p class="hint">${esc(a.portfolio)} · ${esc(a.account)}: CHF ${taxMoney(a.amount)}</p>`).join("")}
+    ${d.a3.accounts.map((a) => `<p class="hint">${esc(a.portfolio)} · ${esc(a.account)}: CHF ${taxMoney(a.amount)}${a.fx_missing ? ` <span class="tax-flag">${esc(L("Kein Devisenkurs: 1:1 in CHF gerechnet", "No exchange rate: counted 1:1 as CHF"))}</span>` : ""}</p>`).join("")}
     <p class="hint">${L("Massgebend ist die Bescheinigung des Anbieters.", "The provider's certificate is authoritative.")}</p></article>`;
   const checks = [
     d.list ? L("Positionen ohne «Kursliste ESTV» selbst nachschlagen.", "Look up holdings not marked “FTA price list” yourself.")
