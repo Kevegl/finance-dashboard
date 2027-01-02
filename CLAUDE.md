@@ -5,17 +5,21 @@ Sprache im Projekt: Deutsch (Schweizer Schreibweise, „ss“ statt „ß“), U
 
 ## GitHub ist die einzige Quelle
 - Repository: `Kevegl/finance-dashboard`, Branch `main`. Keine Zips erstellen oder verteilen.
-- Zu Beginn jeder Sitzung das Repo hinzufügen (`add_repo`, Zugriff `push`) und klonen; immer auf dem aktuellen `main` arbeiten.
+- Zu Beginn jeder Sitzung das Repo hinzufügen (`add_repo`, Zugriff `push`) und klonen; jeden Arbeits-Branch vom aktuellen `main` aus starten.
 - Jede Änderung als eigener, nachvollziehbarer Commit mit deutscher Commit-Nachricht
-  (Zusammenfassung + Stichpunkte), Autor `Kevegl <Kevegl@users.noreply.github.com>`, danach pushen.
-- Direkt auf `main` committen und pushen, auch wenn die Sitzung einen anderen Arbeits-Branch vorgibt.
-- Nicht direkt auf `main` force-pushen und keine Historie umschreiben – das Update im Container akzeptiert nur Fast-Forwards.
+  (Zusammenfassung + Stichpunkte), Autor `Kevegl <Kevegl@users.noreply.github.com>`.
+- Jede Änderung kommt als Pull Request: auf einem Arbeits-Branch committen (den der Sitzung, falls vorgegeben),
+  pushen und einen PR gegen `main` öffnen. Nie direkt auf `main` committen oder pushen.
+- Mergen tut der Benutzer selbst; Claude mergt nur auf dessen ausdrücklichen Wunsch.
+- Nutzerrelevante Änderungen bringen ihren CHANGELOG-Eintrag (und falls nötig `app/VERSION`) im selben PR mit.
+  Bei Konflikten mit einem inzwischen gemergten PR den aktuellen `main` in den Branch mergen und dort auflösen.
+- `main` nie force-pushen und seine Historie nicht umschreiben – das Update im Container akzeptiert nur Fast-Forwards.
 
 ## Auslieferung
 - Der Container `finance` (Debian-LXC) ist per `git clone` installiert (`/root/finance-dashboard`, Deploy Key, nur lesend).
 - Updates installiert der Benutzer im Dashboard unter *Einstellungen → Updates* (Dienst `finance-dashboard-update`).
   Fallback im Container: `cd /root/finance-dashboard && git pull && bash install.sh`.
-- Nach einem Push dem Benutzer kurz sagen, was sich ändert und dass er es über *Updates* installieren kann.
+- Zum PR dem Benutzer kurz sagen, was sich ändert; nach dem Merge kann er es über *Updates* installieren.
 - Andere Nutzer (Programm/.exe, Python-Variante mit `start.*`, Docker, neue Proxmox-Installationen) erhalten nur
   veröffentlichte Releases: Tag `vX.Y.Z` muss zu `app/VERSION` passen. Releases nur auf ausdrücklichen Wunsch des
   Benutzers: annotierter Tag `vX.Y.Z` (Nachricht = Release-Notizen) pushen oder Release auf GitHub veröffentlichen;
@@ -62,7 +66,7 @@ Sprache im Projekt: Deutsch (Schweizer Schreibweise, „ss“ statt „ß“), U
 - Bei UI-Änderungen einen Screenshot (hell/dunkel, Desktop/Handy) ansehen; README bei neuen Funktionen ergänzen, und zwar in beiden Sprachen: `README.md` (Englisch, Standardansicht auf GitHub) und `README.de.md` (Deutsch) parallel pflegen.
 
 ## Arbeitsteilung (Projektleiter und Arbeiter)
-- Die Hauptsitzung ist der Projektleiter: Sie plant, zerlegt Aufgaben, delegiert, prüft die Ergebnisse und ist allein für Commit und Push zuständig.
+- Die Hauptsitzung ist der Projektleiter: Sie plant, zerlegt Aufgaben, delegiert, prüft die Ergebnisse und ist allein für Commit, Push und Pull Request zuständig.
 - Arbeiter sind Subagenten (Modell laut `model:` im Frontmatter), definiert in `.claude/agents/`: `umsetzer` (Code schreiben) und `tester` (Tests nach dem Abschnitt «Testen vor dem Push»).
 - Kleine Änderungen macht der Projektleiter direkt; Subagenten lohnen sich erst bei grösseren Umbauten oder mehreren unabhängigen Teilaufgaben.
 - Vor jedem Commit prüft der Projektleiter den Diff selbst (Datenschutz-Abschnitt), auch wenn der `tester` gemeldet hat, alles sei in Ordnung.
