@@ -451,6 +451,7 @@ const EN_ERR = {
   "Das Passwort muss mindestens 8 Zeichen lang sein.": "The password must be at least 8 characters long.",
 };
 const EN_ERR_RX = [
+  [/^Symbolwechsel (.+) → (.+): Der Bestand bleibt unter (.+), bitte prüfen$/, "Symbol change $1 → $2: the holding stays under $3, please check"],
   [/^Steuerfüsse konnten nicht geladen werden: /, "Tax rates could not be loaded: "],
   [/^Zeile (\d+): Betrag unlesbar$/, "Row $1: unreadable amount"],
   [/^Zeile (\d+): Datum unlesbar$/, "Row $1: unreadable date"],

@@ -44,6 +44,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   steht der Grund im Dashboard, mit *Erneut versuchen*.
 
 ### Behoben
+- **IBKR-Import:** Reverse Split und neue ISIN verändern den Einstandswert nicht mehr. Wer so einen Auszug früher
+  importiert hat, lädt ihn nochmals hoch: die falschen Buchungen werden ersetzt.
 - **Transaktion bearbeiten:** Wer Menge, Kurs oder Gebühr ändert, speichert nicht mehr den alten Betrag. Käufe und
   Verkäufe, deren Betrag nicht zu Menge × Kurs passt, sind unter *Transaktionen* mit ⚠ markiert.
 - **Vorsorge → Übersicht:** Die Steuerkarte blieb leer, seit es den Jahresabschluss gibt.

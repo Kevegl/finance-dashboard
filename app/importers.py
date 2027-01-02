@@ -16,7 +16,7 @@ import math
 import re
 from datetime import datetime
 
-from validate import csv_untext
+from validate import SPLIT_NOTE, csv_untext
 
 
 class ImportErrorDetail(Exception):
@@ -405,6 +405,7 @@ def parse_ibkr_statement(rows):
                         listing_exchange=_g(inf, "Listing Exch", "Börse")))
 
     # Kapitalmassnahmen (z.B. Aktiensplit): zusätzliche Stücke ohne Kosten bzw. Abgänge
+    groups = {}          # Abgang alter und Zugang neuer Stücke (Reverse Split, neue ISIN) gehören zusammen
     for c in recs["ca"]:
         cat = _g(c, "Asset Category", "Vermögenswertkategorie")
         if cat.lower().startswith(("total", "gesamt")):
@@ -418,11 +419,30 @@ def parse_ibkr_statement(rows):
         sym = m.group(1)
         proceeds = abs(parse_num(_g(c, "Proceeds", "Erlös")) or 0.0)
         inf = info.get(sym, {})
-        out.append(dict(date=d, type="buy" if qty > 0 else "sell", asset=sym, asset_class=asset_class(sym, cat),
-                        quantity=abs(qty), price=(proceeds / abs(qty)) if proceeds else 0.0,
-                        currency=_g(c, "Currency", "Währung", default="USD"), fee=0.0, total=proceeds,
-                        source="IBKR", note=desc[:120], name=_g(inf, "Description", "Beschreibung"),
-                        listing_exchange=_g(inf, "Listing Exch", "Börse")))
+        # «SYM(ISIN) Split 1 for 10 (EIGENES_SYMBOL, Name, ISIN)»: gleicher Anfang = gleiche Massnahme
+        cut = desc.find(" (", desc.find(")") + 1)
+        head = desc[:cut] if cut > 0 else desc
+        own = desc[cut + 2:].split(",")[0].strip() if cut > 0 else sym
+        groups.setdefault((d, sym, head), []).append((qty, own, dict(
+            date=d, type="buy" if qty > 0 else "sell", asset=sym, asset_class=asset_class(sym, cat),
+            quantity=abs(qty), price=(proceeds / abs(qty)) if proceeds else 0.0,
+            currency=_g(c, "Currency", "Währung", default="USD"), fee=0.0, total=proceeds,
+            source="IBKR", note=desc[:120], name=_g(inf, "Description", "Beschreibung"),
+            listing_exchange=_g(inf, "Listing Exch", "Börse"))))
+    for (d, sym, head), legs in groups.items():
+        rows_ = [t for _, _, t in legs]
+        if not (any(q > 0 for q, _, _ in legs) and any(q < 0 for q, _, _ in legs)) or any(t["total"] for t in rows_):
+            out.extend(rows_)            # einzelne Zeile (Split, Spin-off, Abgang) oder Barabfindung: unverändert
+            continue
+        # Nur die Stückzahl ändert sich, der Einstandswert bleibt: eine Buchung über die Differenz
+        net = round(sum(q for q, _, _ in legs), 8)
+        merged = dict(rows_[0], type="buy" if net >= 0 else "sell", quantity=abs(net), price=0.0, total=0.0,
+                      note=(SPLIT_NOTE + head)[:120], legs=rows_, drop_only=not net)
+        out.append(merged)
+        for q, own, _ in legs:
+            new = re.sub(r"^\d+|\.OLD$", "", own)
+            if q > 0 and new and new != sym:
+                skipped.append(f"Symbolwechsel {sym} → {new}: Der Bestand bleibt unter {sym}, bitte prüfen")
     return out, skipped
 
 

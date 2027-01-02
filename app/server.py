@@ -1224,9 +1224,10 @@ class Handler(BaseHTTPRequestHandler):
             for t in txs:
                 self._separate_account(con, t, savings or bool(t.get("statement")), commit)
             rows = con.execute("SELECT id, hash, COALESCE(account,'') FROM transactions WHERE portfolio_id=?", (pid,))
-            existing, unassigned = set(), {}
+            existing, unassigned, ids_by_hash = set(), {}, {}
             for i, h, a in rows:
                 existing.add(h)
+                ids_by_hash[h] = i
                 if not a:
                     unassigned[h] = i
             assign = []          # bereits ohne Konto importiert -> nur dem Konto zuordnen, nicht doppelt anlegen
@@ -1238,11 +1239,13 @@ class Handler(BaseHTTPRequestHandler):
                     assign.append((old, t["account"]))
             if assign:
                 res["assign"] = len(assign)
+            replaced = self._split_legs(txs, ids_by_hash)
+            txs = [t for t in txs if not (t.get("drop_only") and not t.get("replaces"))]
             fixes, unclear = self._tax_reversals(con, pid, txs, existing)
             for _, t in fixes:
                 t["duplicate"] = True
-            if fixes:
-                res["fixed"] = len(fixes)
+            if fixes or replaced:
+                res["fixed"] = len(fixes) + replaced
             if unclear:
                 res["tax_check"] = unclear
             same = self._same_account(con, pid, [t for t in txs if t.get("statement") and not t["duplicate"]])
@@ -1250,6 +1253,16 @@ class Handler(BaseHTTPRequestHandler):
                 res["same_account"] = same
             if commit:
                 new, ids = [t for t in txs if not t["duplicate"]], []
+                for t in txs:
+                    for i in t.get("replaces", ()):
+                        con.execute("DELETE FROM transactions WHERE id=?", (i,))
+                    if t.get("replaces") and not t.get("drop_only"):
+                        new_row = dict(t, duplicate=False)
+                        con.execute("""INSERT OR IGNORE INTO transactions
+                            (portfolio_id,date,type,asset,quantity,price,currency,fee,total,source,note,hash,account)
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                                    tuple([pid] + [new_row[k] for k in ("date", "type", "asset", "quantity", "price",
+                                          "currency", "fee", "total", "source", "note", "hash", "account")]))
                 for t in new:
                     ensure_asset(con, t)
                     cur = con.execute("""INSERT OR IGNORE INTO transactions
@@ -1265,13 +1278,31 @@ class Handler(BaseHTTPRequestHandler):
                     con.execute("UPDATE transactions SET total=?, hash=? WHERE id=?", (t["total"], t["hash"], i))
                 # Assets für Dividenden ohne Kauf nicht anlegen; neue Kurse laden
                 spawn(refresh_prices)
-                return self._send(200, {"imported": len(new), "ids": ids, "duplicates": len(txs) - len(new) - len(assign) - len(fixes),
-                                        "assigned": len(assign), "fixed": len(fixes),
+                return self._send(200, {"imported": len(new), "ids": ids,
+                                        "duplicates": len(txs) - len(new) - len(assign) - len(fixes) - replaced,
+                                        "assigned": len(assign), "fixed": len(fixes) + replaced,
                                         "skipped": len(res["skipped"]), "provider": res["provider"]})
         res["transactions"] = txs
         res["count_new"] = sum(1 for t in txs if not t["duplicate"])
-        res["count_dup"] = len(txs) - res["count_new"] - len(assign) - len(fixes)
+        res["count_dup"] = len(txs) - res["count_new"] - len(assign) - len(fixes) - replaced
         return self._send(200, res)
+
+    @staticmethod
+    def _split_legs(txs, ids_by_hash):
+        """Bis 1.13.0 wurden Reverse Split und neue ISIN als Kauf plus Verkauf zum Preis 0 gespeichert. Stehen diese
+        Buchungen noch da, ersetzt die zusammengefasste Buchung sie. Rückgabe: Anzahl berichtigter Massnahmen."""
+        n = 0
+        for t in txs:
+            legs = t.pop("legs", None)
+            if not legs:
+                continue
+            old = [ids_by_hash[x["hash"]] for x in with_hashes([dict(x) for x in legs]) if x["hash"] in ids_by_hash]
+            if old and not (t["duplicate"] and not t.get("drop_only")):
+                t.update(replaces=old, duplicate=True)
+                n += 1
+            elif t.get("drop_only"):
+                t["duplicate"] = True
+        return n
 
     @staticmethod
     def _tax_reversals(con, pid, txs, existing):

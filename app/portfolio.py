@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 import config
 from config import FLOW_TYPES
-from validate import BENCH_RX, import_problem, sane_price
+from validate import BENCH_RX, import_problem, sane_price, keeps_cost
 from store import db_tx, get_setting
 from prices import Series
 import pots as pots_mod
@@ -223,7 +223,9 @@ def compute_summary(pid):
             if t["price"]:
                 p["last_tx_price"], p["last_tx_ccy"] = t["price"], t["currency"]
         elif t["type"] == "sell":
-            if p["qty"] > 0:
+            if keeps_cost(t):
+                pass                       # nur weniger Stücke, Einstandswert und realisierter Gewinn bleiben
+            elif p["qty"] > 0:
                 share = min(1.0, t["quantity"] / p["qty"])
                 removed = p["cost"] * share
                 p["cost_ccy"] -= p["cost_ccy"] * share
@@ -395,7 +397,7 @@ def compute_summary(pid):
                 elif t["type"] == "sell":
                     q = qty.get(s, 0)
                     if q > 0:
-                        cost[s] = cost.get(s, 0) * (1 - min(1.0, t["quantity"] / q))
+                        cost[s] = cost.get(s, 0) * (1 if keeps_cost(t) else 1 - min(1.0, t["quantity"] / q))
                     rest = q - t["quantity"]
                     qty[s] = rest if rest > max(1e-8, q * 1e-3) else 0.0
                     if t["price"]:

@@ -823,5 +823,54 @@ class MuniCsv(unittest.TestCase):
         self.assertEqual((len(rates["2027"]), len(rates["2026"])), (3, 60))
 
 
+class IbkrCorporateActions(unittest.TestCase):
+    STMT = ("Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,Proceeds,Comm/Fee\n"
+            'Trades,Data,Order,Stocks,CHF,{s},"2025-01-10, 10:00:00",100,10,-1000,0\n'
+            "Corporate Actions,Header,Asset Category,Currency,Report Date,Date/Time,Description,Quantity,Proceeds,Value\n")
+    LEG = 'Corporate Actions,Data,Stocks,CHF,2025-06-02,"2025-06-02, 20:25:00","{s}(US1) Split 1 for 10 ({own}, CORP, US2)",{q},0,0\n'
+
+    def run_import(self, sym, legs, legacy=False):
+        pid = new_portfolio("CA " + sym)
+        text = self.STMT.format(s=sym) + "".join(self.LEG.format(s=sym, own=o, q=q) for o, q in legs)
+
+        class H(server.Handler):
+            def __init__(h):
+                h.path, h.out = "/", None
+
+            def _send(h, code, body, *a, **k):
+                h.out = body
+
+        def imp():
+            with mock.patch.object(server, "spawn", lambda *a: None):
+                h = H()
+                h._import({"text": text, "portfolio": pid}, True)
+            return h.out
+
+        if legacy:          # Stand vor der Korrektur: Kauf und Verkauf zum Preis 0
+            old = [dict(date="2025-06-02", type="buy" if q > 0 else "sell", asset=sym, quantity=float(abs(q)),
+                        price=0.0, total=0.0, source="IBKR") for _, q in legs]
+            with store.db_tx() as con:
+                for t in store.with_hashes(old):
+                    con.execute("""INSERT INTO transactions (portfolio_id,date,type,asset,quantity,price,currency,fee,
+                                   total,source,hash) VALUES (?,?,?,?,?,0,'CHF',0,0,'IBKR',?)""",
+                                (pid, t["date"], t["type"], sym, t["quantity"], t["hash"]))
+        res = imp()
+        h = portfolio.compute_summary(pid)["holdings"][0]
+        self.assertEqual(imp()["imported"], 0)                 # nochmals importieren ändert nichts
+        return res, (h["quantity"], round(h["cost"], 2), round(h["realized"], 2))
+
+    def test_reverse_split_keeps_cost_in_any_order(self):
+        for sym, legs in (("AAA", [("AAA", 10), ("AAA.OLD", -100)]), ("BBB", [("BBB.OLD", -100), ("BBB", 10)])):
+            self.assertEqual(self.run_import(sym, legs)[1], (10, 1000, 0))
+
+    def test_new_isin_changes_nothing(self):
+        self.assertEqual(self.run_import("CCC", [("CCC", 100), ("CCC.OLD", -100)])[1], (100, 1000, 0))
+
+    def test_old_broken_rows_are_replaced(self):
+        for sym, legs in (("DDD", [("DDD", 10), ("DDD.OLD", -100)]), ("EEE", [("EEE", 100), ("EEE.OLD", -100)])):
+            res, state = self.run_import(sym, legs, legacy=True)
+            self.assertEqual((res["fixed"], state), (1, (10 if sym == "DDD" else 100, 1000, 0)))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -44,6 +44,14 @@ def valid_date(s):
     return s
 
 
+# Reverse Split bzw. Umbuchung aus einem IBKR-Auszug: Abgang ohne Erlös, der Einstandswert bleibt erhalten
+SPLIT_NOTE = "Split/Umbuchung: "
+
+
+def keeps_cost(t):
+    return t["type"] == "sell" and not t["total"] and not t["price"] and str(t["note"] or "").startswith(SPLIT_NOTE)
+
+
 MAX_ABS = 1e15     # grösster erlaubter Betrag (Menge, Kurs, Summe): Produkte und Summen bleiben endlich
 
 
