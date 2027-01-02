@@ -30,6 +30,8 @@ jobs:
         run: node tests/plan_3a.js
       - name: Rendite (zeitgewichtet, XIRR), Index, Erträge
         run: node tests/perf_calc.js
+      - name: Betrag beim Bearbeiten von Transaktionen
+        run: node tests/tx_total.js
       - name: Globale Namen der Oberfläche (keine doppelt)
         run: node tests/ui_globals.js
       - name: Signaturprüfung des Update-Dienstes

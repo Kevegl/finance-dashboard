@@ -44,6 +44,8 @@ Neue Versionen oben. Den Abschnitt einer Version beim Veröffentlichen auf GitHu
   steht der Grund im Dashboard, mit *Erneut versuchen*.
 
 ### Behoben
+- **Transaktion bearbeiten:** Wer Menge, Kurs oder Gebühr ändert, speichert nicht mehr den alten Betrag. Käufe und
+  Verkäufe, deren Betrag nicht zu Menge × Kurs passt, sind unter *Transaktionen* mit ⚠ markiert.
 - **Vorsorge → Übersicht:** Die Steuerkarte blieb leer, seit es den Jahresabschluss gibt.
 - **IBKR, Quellensteuer:** Eine Rückbuchung (z.B. −15, +15, −10) wurde als weitere Belastung gezählt, die Erträge
   waren dadurch zu tief. Wer den betroffenen Kontoauszug erneut importiert, bekommt falsch gespeicherte Buchungen

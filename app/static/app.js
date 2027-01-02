@@ -1224,7 +1224,16 @@ function renderTxs() {
   const names = txNames();
   const q = $("#txSearch").value.trim().toLowerCase();
   const src = $("#txSource").value;
-  const list = state.txs.filter((t) => (!src || t.source === src) &&
+  const off = state.txs.filter(totalOff).length, hint = $("#txOff");
+  if (!off) state.txOnlyOff = false;
+  hint.hidden = !off;
+  if (off) {
+    hint.innerHTML = `⚠ ${L(`Bei ${off} ${off === 1 ? "Kauf/Verkauf passt" : "Käufen/Verkäufen passt"} der Betrag nicht zu Menge × Kurs – bitte prüfen.`,
+      `${off} ${off === 1 ? "buy/sell has" : "buys/sells have"} an amount that does not match quantity × price – please check.`)}
+      <button type="button" class="btn small ghost" id="txOffBtn">${state.txOnlyOff ? L("Alle anzeigen", "Show all") : L("Nur diese anzeigen", "Show only these")}</button>`;
+    $("#txOffBtn").onclick = () => { state.txOnlyOff = !state.txOnlyOff; state.txLimit = TX_PAGE; renderTxs(); };
+  }
+  const list = state.txs.filter((t) => (!src || t.source === src) && (!state.txOnlyOff || totalOff(t)) &&
     (!q || `${t.asset} ${names.get(t.asset)?.name || ""} ${names.has(t.asset) ? titleOf(names.get(t.asset)) : ""} ${t.source} ${t.account || ""} ${t.note} ${typeName(t.type)} ${t.date}`.toLowerCase().includes(q)));
   state.filtered = list;
   $("#txTable tbody").innerHTML = list.slice(0, state.txLimit).map((t) => `<tr class="${state.sel.has(t.id) ? "selected" : ""}">
@@ -1235,7 +1244,7 @@ function renderTxs() {
       <td class="num c-qty">${["buy", "sell"].includes(t.type) ? qtyS(t.quantity) : "–"}</td>
       <td class="num c-price">${t.price ? money(t.price, t.currency) : "–"}</td>
       <td class="num">${t.fee ? amt(t.fee, t.currency) : "–"}</td>
-      <td class="num c-value">${amt(t.total, t.currency)}</td>
+      <td class="num c-value">${totalOff(t) ? `<span class="warn" title="${esc(L("Betrag passt nicht zu Menge × Kurs", "Amount does not match quantity × price"))}">⚠</span> ` : ""}${amt(t.total, t.currency)}</td>
       ${perfCell(t)}
       <td class="c-src"><span class="src-tag">${esc(t.source)}</span>${t.account ? `<div class="src-tag" title="${L("3a-Konto", "3a account")}"><b>${esc(t.account)}</b></div>` : ""}</td>
       <td class="num nowrap c-act"><button class="del edit" data-edit="${t.id}" title="${L("Bearbeiten", "Edit")}" aria-label="${L("Transaktion bearbeiten", "Edit transaction")}">✎</button><button class="del" data-id="${t.id}" title="${L("Löschen", "Delete")}" aria-label="${L("Transaktion löschen", "Delete transaction")}">✕</button></td>
@@ -1596,7 +1605,25 @@ function txFields() {
 }
 const txSnapshot = () => JSON.stringify([...new FormData($("#txForm"))]);
 let txInitial = "";
+/* Betrag mitrechnen, wenn Menge, Kurs oder Gebühr geändert werden – sonst bliebe beim Bearbeiten der alte stehen.
+   Nicht, sobald der Betrag selbst eingetippt wurde; ein leeres Feld rechnet der Server. */
+let txTotalTyped = false;
+function txRecalc() {
+  const f = $("#txForm").elements, q = Number(f.quantity.value), p = Number(f.price.value);
+  if (!txTrade() || txTotalTyped || f.total.value === "" || !(q > 0 && p > 0)) return;
+  const fee = Number(f.fee.value) || 0;
+  f.total.value = +(q * p + (f.type.value === "sell" ? -fee : fee)).toFixed(8);
+}
+/* Kauf/Verkauf, dessen Betrag nicht zu Menge × Kurs (± Gebühr) passt. Faktor 100 ist normal (Obligationen, Optionen). */
+function totalOff(t) {
+  if (!["buy", "sell"].includes(t.type) || !(t.price > 0) || !(t.quantity > 0)) return false;
+  const gross = t.quantity * t.price, net = gross + (t.type === "sell" ? -1 : 1) * (t.fee || 0);
+  if (Math.min(Math.abs(t.total - net), Math.abs(t.total - gross)) <= Math.max(1, gross * 0.02)) return false;
+  const f = t.total / gross;
+  return !(Math.abs(f - 100) < 5 || Math.abs(f - 0.01) < 0.0005);
+}
 function showTx() {
+  txTotalTyped = false;
   $("#txForm").elements.date.max = todayIso();
   formErr("#txErr"); txFields();
   txInitial = txSnapshot();
@@ -1949,7 +1976,9 @@ $("#btnImport").onclick = openImport;
 $("#btnAdd").onclick = openTxNew;
 $("#txSave").onclick = saveTx;
 $("#txForm").onsubmit = (e) => { e.preventDefault(); saveTx(); };
-$("#txForm").elements.type.onchange = txFields;
+$("#txForm").elements.type.onchange = () => { txFields(); txRecalc(); };
+for (const k of ["quantity", "price", "fee"]) $("#txForm").elements[k].oninput = txRecalc;
+$("#txForm").elements.total.oninput = () => { txTotalTyped = true; };
 $("#txCancel").onclick = closeTx;
 $("#dlgTx").querySelector(".dlg-head").onsubmit = (e) => { e.preventDefault(); closeTx(); };
 $("#dlgTx").oncancel = (e) => { if (e.target === e.currentTarget) { e.preventDefault(); closeTx(); } };
